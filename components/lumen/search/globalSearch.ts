@@ -43,7 +43,7 @@ export function searchAll(query: string, index: SearchIndex): SearchResult[] {
 
   for (const lineup of index.lineups) {
     if (lineup.name.toLowerCase().includes(q)) {
-      results.push({ kind: "lineup", id: lineup.id, title: lineup.name, subtitle: lineup.songIds.length + " songs" });
+      results.push({ kind: "lineup", id: lineup.id, title: lineup.name, subtitle: lineup.entries.length === 1 ? "1 song" : lineup.entries.length + " songs" });
     }
   }
 

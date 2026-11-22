@@ -1,7 +1,5 @@
 ## Beta notes
 
-- **Song editor moved to a side panel** — Adding a song or editing lyrics now opens in a side panel instead of a pop-up, so clicking outside it or pressing Escape no longer closes it and discards your work.
-- **Resizable song editor** — Drag the left edge of the song editor panel to make it wider or narrower. Your preferred width is remembered.
-- **Resizable Backgrounds panel** — The Backgrounds panel below the slides can now be made much shorter by dragging the divider above it, giving more room to the slides.
+- **Repeat a song in a lineup** — The same song can now be added to a lineup more than once, for example as an opening and a closing song. Each copy keeps its own slide backgrounds, while lyric and song detail edits are shared by every copy. Removing or reordering affects only the copy you touch, and Next/Previous during a live presentation steps through the copies in order. Existing lineups and their backgrounds are converted automatically the first time you open the app.
 
 ⚠️ This is a beta build — expect rough edges. Please report anything broken.

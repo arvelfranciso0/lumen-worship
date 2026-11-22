@@ -1,4 +1,4 @@
-import type { BibleHighlights, BibleTranslation, CustomBackground, DownloadedBibleTranslation, Lineup, LayoutSizes, LayoutVisibility, LyricFontId, LyricStyle, Section, Song, TourSeenFlags } from "@/components/lumen/data";
+import type { BibleHighlights, BibleTranslation, CustomBackground, DownloadedBibleTranslation, Lineup, LineupEntry, LayoutSizes, LayoutVisibility, LyricFontId, LyricStyle, Section, Song, TourSeenFlags } from "@/components/lumen/data";
 
 export type PersistedPrefs = Partial<{
   favs: Record<string, boolean>;
@@ -6,6 +6,8 @@ export type PersistedPrefs = Partial<{
   scale: number;
   theme: "dark" | "light" | null;
   font: LyricFontId;
+  setEntries: LineupEntry[];
+  // Superseded by setEntries; migrated by loadAll(), never written.
   setIds: string[];
   setName: string;
   layoutSizes: LayoutSizes;
@@ -26,7 +28,7 @@ export type PersistedPrefs = Partial<{
   operatorNotes: string;
   tourSeen: TourSeenFlags;
   deletedLookIds: string[];
-  // Per-lineup slide background overrides, keyed by lineup id then song id.
+  // Per-lineup slide background overrides, keyed by lineup id then entry id.
   lineupSongLooks: Record<string, Record<string, (string | null)[]>>;
 }>;
 

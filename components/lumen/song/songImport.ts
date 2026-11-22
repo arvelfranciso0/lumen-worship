@@ -13,16 +13,18 @@ export type ParsedSong = {
 
 const SECTION_LABEL_WORDS = [
   "Verse", "Chorus", "Pre-Chorus", "Bridge", "Intro", "Outro", "Tag", "Interlude", "Refrain", "Ending",
-  // Spanish equivalents.
-  "Verso", "Coro", "Puente",
 ];
+// Spanish section words, accepted when typing but saved as their English label.
+const SECTION_LABEL_ALIASES: Record<string, string> = { verso: "Verse", coro: "Chorus", puente: "Bridge" };
 const SECTION_LABEL_PATTERN = new RegExp(
-  "^(" + SECTION_LABEL_WORDS.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")\\s*(\\d+)?$",
+  "^(" + [...SECTION_LABEL_WORDS, ...Object.keys(SECTION_LABEL_ALIASES)].map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")\\s*(\\d+)?$",
   "i"
 );
 
 function normalizeSectionLabel(word: string, number?: string): string {
-  const canonical = SECTION_LABEL_WORDS.find((candidate) => candidate.toLowerCase() === word.toLowerCase()) || word;
+  const canonical = SECTION_LABEL_ALIASES[word.toLowerCase()]
+    || SECTION_LABEL_WORDS.find((candidate) => candidate.toLowerCase() === word.toLowerCase())
+    || word;
   return number ? canonical + " " + number : canonical;
 }
 

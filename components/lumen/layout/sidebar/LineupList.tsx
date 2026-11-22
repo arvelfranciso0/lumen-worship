@@ -40,7 +40,7 @@ export function LineupList({ lumen }: { lumen: UseLumen }) {
                   {lineup.name}
                 </div>
                 <div className="text-[12px] text-muted mt-0.5">
-                  {lineup.songIds.length === 1 ? "1 song" : lineup.songIds.length + " songs"}
+                  {lineup.entries.length === 1 ? "1 song" : lineup.entries.length + " songs"}
                 </div>
               </div>
               {lineup.id === state.activeLineupId ? (

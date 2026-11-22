@@ -1,4 +1,4 @@
-import type { BibleBook, BibleVerse } from "../data";
+import type { BibleBook, BibleVerse, LineupEntry } from "../data";
 
 // Boundary rules for where Next/Previous land or refuse to move.
 
@@ -71,17 +71,25 @@ export function resolvePreviousVerse(
   return null;
 }
 
+export type SetSongPosition = { entryId: string; songId: string; idx: number };
+
+// Position of the live song in the set: its tracked entry, or the song's first entry if that's stale.
+export function findSetEntryIndex(setEntries: LineupEntry[], currentEntryId: string | null, currentSongId: string): number {
+  const trackedIndex = setEntries.findIndex((entry) => entry.id === currentEntryId && entry.songId === currentSongId);
+  return trackedIndex !== -1 ? trackedIndex : setEntries.findIndex((entry) => entry.songId === currentSongId);
+}
+
 // Only ever called for the Lineups tab.
 export function resolveAdjacentSetSong(
-  setIds: string[], currentSongId: string, direction: number, sectionCountOf: (songId: string) => number
-): { songId: string; idx: number } | null {
-  const setIndex = setIds.indexOf(currentSongId);
+  setEntries: LineupEntry[], currentEntryId: string | null, currentSongId: string, direction: number,
+  sectionCountOf: (songId: string) => number
+): SetSongPosition | null {
+  const setIndex = findSetEntryIndex(setEntries, currentEntryId, currentSongId);
   if (setIndex === -1) return null;
-  const neighbourIndex = setIndex + (direction > 0 ? 1 : -1);
-  const neighbourId = setIds[neighbourIndex];
-  if (neighbourId === undefined) return null;
-  const sectionCount = sectionCountOf(neighbourId);
+  const neighbour = setEntries[setIndex + (direction > 0 ? 1 : -1)];
+  if (!neighbour) return null;
+  const sectionCount = sectionCountOf(neighbour.songId);
   if (sectionCount <= 0) return null;
   // Forward lands on the neighbour's first slide, backward on its last.
-  return { songId: neighbourId, idx: direction > 0 ? 0 : sectionCount - 1 };
+  return { entryId: neighbour.id, songId: neighbour.songId, idx: direction > 0 ? 0 : sectionCount - 1 };
 }

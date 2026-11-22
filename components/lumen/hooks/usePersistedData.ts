@@ -75,7 +75,7 @@ export function usePersistedData(state: LumenState, patch: PatchFn<LumenState>, 
       patch({ saveStatus: "saving" });
       getRepository().setPrefs({
         favs: state.favs, look: state.look, scale: state.scale, theme: state.theme,
-        font: state.font, setIds: state.setIds, setName: state.setName,
+        font: state.font, setEntries: state.setEntries, setName: state.setName,
         layoutSizes: state.layoutSizes, layoutVisibility: state.layoutVisibility, lyricStyle: state.lyricStyle,
         // outputEnabled is not persisted; only outputDisplayId is saved.
         bibleHighlights: state.bibleHighlights, outputDisplayId: state.outputDisplayId,
@@ -93,7 +93,7 @@ export function usePersistedData(state: LumenState, patch: PatchFn<LumenState>, 
     return () => clearTimeout(persistTimeout);
   }, [
     prefsLoaded, patch,
-    state.favs, state.look, state.scale, state.theme, state.font, state.setIds, state.setName,
+    state.favs, state.look, state.scale, state.theme, state.font, state.setEntries, state.setName,
     state.layoutSizes, state.layoutVisibility, state.lyricStyle, state.bibleHighlights,
     state.outputDisplayId, state.autoUpdateEnabled, state.betaUpdatesEnabled, state.hasSeenOnboarding,
     state.performanceMode, state.transitionType, state.transitionDurationMs,

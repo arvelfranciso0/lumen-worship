@@ -20,7 +20,7 @@ export function LineupModal({ lumen }: { lumen: UseLumen }) {
     const editing = state.lineups.find((l) => l.id === state.editingLineupId);
     if (editing) {
       setName(editing.name);
-      setSelected(Object.fromEntries(editing.songIds.map((id) => [id, true])));
+      setSelected(Object.fromEntries(editing.entries.map((entry) => [entry.songId, true])));
     } else {
       setName("");
       setSelected({});

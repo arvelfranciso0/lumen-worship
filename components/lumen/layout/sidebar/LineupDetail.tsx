@@ -3,18 +3,19 @@
 import { useState } from "react";
 import { cx } from "../../cx";
 import { InteractiveButton, InteractiveInput } from "../../ui/Interactive";
+import type { Lineup } from "../../data";
 import type { UseLumen } from "../../useLumen";
 
-// Editable view of a lineup's song membership (drag-and-drop, remove, add).
+// Editable view of a lineup's entries (drag-and-drop, remove, add); a song may appear more than once.
 export function LineupDetail({
   lumen, lineup, onBack,
 }: {
   lumen: UseLumen;
-  lineup: { id: string; name: string; songIds: string[] };
+  lineup: Lineup;
   onBack: () => void;
 }) {
   const {
-    state, patch, allSongs, activateLineup, reorderLineupSongs, addSongToLineup, removeSongFromLineup,
+    state, patch, allSongs, lineupScope, activateLineup, reorderLineupSongs, addSongToLineup, removeSongFromLineup,
     renameLineup, deleteLineup, askConfirm,
   } = lumen;
   const [renaming, setRenaming] = useState(false);
@@ -24,14 +25,16 @@ export function LineupDetail({
   const [draggedLibrarySongId, setDraggedLibrarySongId] = useState<string | null>(null);
   const [draggedSongIndex, setDraggedSongIndex] = useState<number | null>(null);
 
-  const lineupSongs = lineup.songIds
-    .map((songId) => allSongs.find((candidate) => candidate.id === songId))
-    .filter((maybeSong): maybeSong is (typeof allSongs)[number] => !!maybeSong);
+  // Keeps each entry's index in lineup.entries so reorder/insert positions stay correct if a song is missing.
+  const lineupSongs = lineup.entries.flatMap((entry, entryIndex) => {
+    const entrySong = allSongs.find((candidate) => candidate.id === entry.songId);
+    return entrySong ? [{ entry, entryIndex, song: entrySong }] : [];
+  });
+  const entryCount = lineup.entries.length;
 
-  const availableSongs = allSongs.filter((songEntry) => !lineup.songIds.includes(songEntry.id));
   const filteredLibrary = libraryQuery.trim()
-    ? availableSongs.filter((songEntry) => (songEntry.title + " " + songEntry.artist).toLowerCase().includes(libraryQuery.trim().toLowerCase()))
-    : availableSongs;
+    ? allSongs.filter((songEntry) => (songEntry.title + " " + songEntry.artist).toLowerCase().includes(libraryQuery.trim().toLowerCase()))
+    : allSongs;
 
   const commitRename = () => {
     const trimmed = nameDraft.trim();
@@ -67,8 +70,8 @@ export function LineupDetail({
             </button>
           )}
           <div className="text-[11.5px] text-faint mt-0.5">
-            {lineup.songIds.length === 1 ? "1 song" : lineup.songIds.length + " songs"}
-            {lineup.songIds.length > 1 && " · drag ⠿ to reorder"}
+            {entryCount === 1 ? "1 song" : entryCount + " songs"}
+            {entryCount > 1 && " · drag ⠿ to reorder"}
           </div>
         </div>
         {lineup.id === state.activeLineupId ? (
@@ -99,26 +102,26 @@ export function LineupDetail({
         </div>
       ) : (
         <div className="flex flex-col gap-1.5">
-          {lineupSongs.map((lineupSong, lineupSongIndex) => {
-            const on = lineupSong.id === state.songId;
-            const isDragging = draggedSongIndex === lineupSongIndex;
+          {lineupSongs.map(({ entry, entryIndex, song: lineupSong }) => {
+            const on = lineupScope?.lineupId === lineup.id && lineupScope.entryId === entry.id;
+            const isDragging = draggedSongIndex === entryIndex;
             return (
               <div
-                key={lineupSong.id}
+                key={entry.id}
                 draggable
-                onDragStart={() => setDraggedSongIndex(lineupSongIndex)}
+                onDragStart={() => setDraggedSongIndex(entryIndex)}
                 onDragOver={(dragEvent) => dragEvent.preventDefault()}
                 onDrop={() => {
                   if (draggedSongIndex !== null) {
-                    reorderLineupSongs(lineup.id, draggedSongIndex, lineupSongIndex);
+                    reorderLineupSongs(lineup.id, draggedSongIndex, entryIndex);
                   } else if (draggedLibrarySongId) {
-                    addSongToLineup(lineup.id, draggedLibrarySongId, lineupSongIndex);
+                    addSongToLineup(lineup.id, draggedLibrarySongId, entryIndex);
                   }
                   setDraggedSongIndex(null);
                   setDraggedLibrarySongId(null);
                 }}
                 onDragEnd={() => setDraggedSongIndex(null)}
-                onClick={() => patch({ songId: lineupSong.id, idx: 0 })}
+                onClick={() => patch({ songId: lineupSong.id, liveEntryId: entry.id, idx: 0 })}
                 className={cx(
                   "flex items-start gap-2 p-[11px_12px_10px] rounded-xl cursor-pointer border",
                   on ? "border-accent bg-accent-soft shadow-[0_0_0_3px_var(--accent-soft)]" : "border-border bg-panel2 shadow-none",
@@ -143,7 +146,7 @@ export function LineupDetail({
                   </div>
                 </div>
                 <button
-                  onClick={(clickEvent) => { clickEvent.stopPropagation(); removeSongFromLineup(lineup.id, lineupSong.id); }}
+                  onClick={(clickEvent) => { clickEvent.stopPropagation(); removeSongFromLineup(lineup.id, entry.id); }}
                   className="border-none cursor-pointer text-[12px] leading-none p-0.5 text-faint hover:text-danger"
                   title="Remove from lineup"
                 >
@@ -210,7 +213,7 @@ export function LineupDetail({
                 </div>
               ))}
               {filteredLibrary.length === 0 && (
-                <div className="text-[11.5px] text-faint p-[8px_2px]">Every song is already in this lineup.</div>
+                <div className="text-[11.5px] text-faint p-[8px_2px]">No songs match “{libraryQuery.trim()}”.</div>
               )}
             </div>
           </div>

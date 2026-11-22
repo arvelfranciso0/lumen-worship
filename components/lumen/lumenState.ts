@@ -1,7 +1,7 @@
 import {
   DEFAULT_LAYOUT_SIZES, DEFAULT_LAYOUT_VISIBILITY, DEFAULT_LYRIC_FONT, DEFAULT_LYRIC_STYLE, DEFAULT_TRANSLATION,
   type BibleHighlights, type CustomBackground, type DownloadedBibleTranslation, type HighlightRange,
-  type LayoutSizes, type LayoutVisibility, type Lineup, type LiveHighlightSelection, type LyricFontId,
+  type LayoutSizes, type LayoutVisibility, type Lineup, type LineupEntry, type LiveHighlightSelection, type LyricFontId,
   type LyricStyle, type Section, type Song, type TourMode, type TourSeenFlags,
 } from "./data";
 import { DEFAULT_TRANSITION_MS } from "./hooks/useSlideTransition";
@@ -15,6 +15,9 @@ export type ConfirmDialogState = {
   confirmLabel?: string;
   onConfirm: () => void;
 };
+
+// The lineup entry that background edits on the current song apply to.
+export type LineupScope = { lineupId: string; entryId: string };
 
 const TOUR_SEEN_DEFAULT: TourSeenFlags = { songs: false, bible: false, lineups: false };
 
@@ -39,7 +42,9 @@ export type LumenState = {
   book: string;
   chapter: number;
   trans: string;
-  setIds: string[];
+  setEntries: LineupEntry[];
+  // Which set entry the live song was reached through, so repeated songs navigate in order. Not persisted.
+  liveEntryId: string | null;
   setName: string;
   activeLineupId: string | null;
   setPanelOpen: boolean;
@@ -77,7 +82,7 @@ export type LumenState = {
   tourSeen: TourSeenFlags;
   deletedLookIds: string[];
   songMetaOverrides: Record<string, Partial<Song>>;
-  // Per-lineup slide background overrides, kept separate from songOverrides.
+  // Per-lineup slide background overrides keyed by lineup id then entry id, kept separate from songOverrides.
   lineupSongLooks: Record<string, Record<string, (string | null)[]>>;
 
   // ---- Redesign additions (ephemeral — never persisted) ----
@@ -125,7 +130,7 @@ export const UNDO_STACK_CAP = 50;
 
 // State keys tracked for undo/redo — content edits only, not navigation/UI state.
 export const HISTORY_TRACKED_KEYS: (keyof LumenState)[] = [
-  "songOverrides", "songMetaOverrides", "setIds", "setName", "lyricStyle",
+  "songOverrides", "songMetaOverrides", "setEntries", "setName", "lyricStyle",
   "customBackgrounds", "bibleHighlights", "favs", "lineups", "lineupSongLooks",
   "customSongs", "font", "scale", "transitionType", "transitionDurationMs",
   "downloadedTranslations",
@@ -137,7 +142,8 @@ export const INITIAL_STATE: LumenState = {
   look: "aurora", scale: 1, presenting: false, presentCountdown: null, blank: false, black: false,
   settingsOpen: false, font: DEFAULT_LYRIC_FONT, theme: null,
   mode: "songs", book: "Genesis", chapter: 1, trans: DEFAULT_TRANSLATION,
-  setIds: ["s1", "s3", "s4", "s6"], setName: "Set 1", activeLineupId: null, setPanelOpen: false,
+  setEntries: ["s1", "s3", "s4", "s6"].map((songId) => ({ id: "entry-" + songId, songId })), liveEntryId: null,
+  setName: "Set 1", activeLineupId: null, setPanelOpen: false,
   songOverrides: {}, lyricsEditorOpen: false,
   customSongs: [], uploadOpen: false,
   lineups: [], lineupModalOpen: false, editingLineupId: null, viewingLineupId: null,

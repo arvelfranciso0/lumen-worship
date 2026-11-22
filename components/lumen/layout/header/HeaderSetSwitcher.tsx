@@ -53,13 +53,14 @@ export function HeaderSetSwitcher({
               </div>
             ) : (
               <div className="flex flex-col p-1.5 max-h-70 overflow-y-auto">
-                {setSongs.map((setSong, setSongIndex) => (
+                {setSongs.map(({ entryId, song: setSong }, setSongIndex) => (
                   <button
-                    key={setSong.id}
+                    key={entryId}
                     onClick={() => {
                       patch({
                         mode: "songs",
                         songId: setSong.id,
+                        liveEntryId: entryId,
                         idx: 0,
                         setPanelOpen: false,
                       });

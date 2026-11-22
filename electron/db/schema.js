@@ -6,7 +6,7 @@ const SCHEMA = `
     cat TEXT, tags TEXT, fav INTEGER, when_used TEXT, sections TEXT
   );
   CREATE TABLE IF NOT EXISTS lineups (
-    id TEXT PRIMARY KEY, name TEXT, song_ids TEXT
+    id TEXT PRIMARY KEY, name TEXT, song_ids TEXT, entries TEXT
   );
   CREATE TABLE IF NOT EXISTS song_overrides (
     song_id TEXT PRIMARY KEY, sections TEXT
@@ -35,6 +35,8 @@ function migrateSchema(db) {
     // Backfills existing rows to the 'json' format default.
     "ALTER TABLE bible_translations ADD COLUMN format TEXT DEFAULT 'json'",
     "ALTER TABLE songs ADD COLUMN ccli TEXT DEFAULT ''",
+    // Null until loadAll() migrates the row's song_ids into entries.
+    "ALTER TABLE lineups ADD COLUMN entries TEXT",
   ]) {
     try { db.exec(statement); } catch { /* column already exists */ }
   }

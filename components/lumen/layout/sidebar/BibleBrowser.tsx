@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BibleComparePanel } from "../../bible/BibleComparePanel";
 import { cx } from "../../cx";
+import { ResizeHandle } from "../ResizeHandle";
 import { InteractiveButton } from "../../ui/Interactive";
 import type { UseLumen } from "../../useLumen";
 
@@ -19,7 +20,7 @@ type BibleBrowserProps = {
 
 // Book/chapter picker, translation switcher, and verse passage/compare view.
 export function BibleBrowser({ lumen, hasBibleTranslations, visibleBibleBooks }: BibleBrowserProps) {
-  const { state, patch, ref, passage, vlabel, idx, currentBook, currentTransMeta, shortTransLabel } = lumen;
+  const { state, patch, ref, passage, vlabel, idx, currentBook, currentTransMeta, shortTransLabel, adjustLayoutSize } = lumen;
 
   // Languages derived from imported Bible translations.
   const bibleLanguages = useMemo(
@@ -70,7 +71,11 @@ export function BibleBrowser({ lumen, hasBibleTranslations, visibleBibleBooks }:
 
   return (
     <>
-      <div data-tour="bible-nav" className="flex-none flex border-b border-border h-43">
+      <div
+        data-tour="bible-nav"
+        className="flex-none flex"
+        style={{ height: state.layoutSizes.bibleNavHeight }}
+      >
         <div className="w-29.5 flex-none border-r border-border overflow-y-auto p-1.5">
           {visibleBibleBooks.length === 0 ? (
             <div className="text-[11px] text-faint p-[6px_8px] leading-normal">No books match “{state.query.trim()}”</div>
@@ -109,6 +114,10 @@ export function BibleBrowser({ lumen, hasBibleTranslations, visibleBibleBooks }:
           </div>
         </div>
       </div>
+      <ResizeHandle
+        axis="vertical"
+        onResizeDelta={(deltaPixels) => adjustLayoutSize("bibleNavHeight", deltaPixels)}
+      />
 
       {/* Language, then version-within-language, filter rows. */}
       <div className="flex-none flex flex-col gap-2 p-[10px_14px] border-b border-border">

@@ -102,10 +102,13 @@ export type Song = {
   sections: Section[];
 };
 
+// One slot in a lineup; the same song can fill several entries.
+export type LineupEntry = { id: string; songId: string };
+
 export type Lineup = {
   id: string;
   name: string;
-  songIds: string[];
+  entries: LineupEntry[];
 };
 
 // Which sidebar tab a product tour belongs to; shown once, then remembered.
@@ -120,6 +123,7 @@ export type LayoutSizes = {
   previewWidth: number;
   slidesStripHeight: number;
   songEditorWidth: number;
+  bibleNavHeight: number;
 };
 
 export type LayoutVisibility = Record<LayoutPanelId, boolean>;
@@ -129,6 +133,7 @@ export const DEFAULT_LAYOUT_SIZES: LayoutSizes = {
   previewWidth: 440,
   slidesStripHeight: 260,
   songEditorWidth: 640,
+  bibleNavHeight: 172,
 };
 
 export const DEFAULT_LAYOUT_VISIBILITY: LayoutVisibility = {
@@ -142,6 +147,7 @@ export const LAYOUT_SIZE_LIMITS: Record<keyof LayoutSizes, { min: number; max: n
   previewWidth: { min: 300, max: 640 },
   slidesStripHeight: { min: 120, max: 1600 },
   songEditorWidth: { min: 420, max: 1100 },
+  bibleNavHeight: { min: 90, max: 600 },
 };
 
 export const LAYOUT_PANELS: { id: LayoutPanelId; label: string; description: string }[] = [

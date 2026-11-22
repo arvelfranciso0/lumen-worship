@@ -84,37 +84,71 @@ describe("resolvePreviousVerse", () => {
 
 describe("resolveAdjacentSetSong", () => {
   const sectionCountOf = (songId: string) => ({ a: 2, b: 3, c: 1 }[songId] ?? 0);
-  const setIds = ["a", "b", "c"];
+  // Builds set entries whose ids are "<songId><occurrence>", e.g. a1, a2.
+  const entriesOf = (songIds: string[]) => {
+    const seen: Record<string, number> = {};
+    return songIds.map((songId) => {
+      seen[songId] = (seen[songId] ?? 0) + 1;
+      return { id: songId + seen[songId], songId };
+    });
+  };
+  const setEntries = entriesOf(["a", "b", "c"]);
 
   test("forward lands on the next set song's FIRST slide", () => {
-    assert.deepEqual(resolveAdjacentSetSong(setIds, "a", 1, sectionCountOf), { songId: "b", idx: 0 });
+    assert.deepEqual(resolveAdjacentSetSong(setEntries, "a1", "a", 1, sectionCountOf), { entryId: "b1", songId: "b", idx: 0 });
   });
 
   test("backward lands on the previous set song's LAST slide", () => {
-    assert.deepEqual(resolveAdjacentSetSong(setIds, "b", -1, sectionCountOf), { songId: "a", idx: 1 });
+    assert.deepEqual(resolveAdjacentSetSong(setEntries, "b1", "b", -1, sectionCountOf), { entryId: "a1", songId: "a", idx: 1 });
   });
 
   test("returns null at both ends of the set", () => {
-    assert.equal(resolveAdjacentSetSong(setIds, "c", 1, sectionCountOf), null);
-    assert.equal(resolveAdjacentSetSong(setIds, "a", -1, sectionCountOf), null);
+    assert.equal(resolveAdjacentSetSong(setEntries, "c1", "c", 1, sectionCountOf), null);
+    assert.equal(resolveAdjacentSetSong(setEntries, "a1", "a", -1, sectionCountOf), null);
   });
 
   // Only consulted from the Lineups tab.
   test("a song that isn't in the set never continues in either direction", () => {
-    assert.equal(resolveAdjacentSetSong(setIds, "not-in-set", 1, sectionCountOf), null);
-    assert.equal(resolveAdjacentSetSong(setIds, "not-in-set", -1, sectionCountOf), null);
+    assert.equal(resolveAdjacentSetSong(setEntries, null, "not-in-set", 1, sectionCountOf), null);
+    assert.equal(resolveAdjacentSetSong(setEntries, null, "not-in-set", -1, sectionCountOf), null);
   });
 
   test("skips over a neighbour with no slides rather than landing on an empty one", () => {
-    assert.equal(resolveAdjacentSetSong(["a", "empty"], "a", 1, sectionCountOf), null);
+    assert.equal(resolveAdjacentSetSong(entriesOf(["a", "empty"]), "a1", "a", 1, sectionCountOf), null);
   });
 
   test("honours an overridden slide count when landing on the last slide", () => {
     // "b" edited down from 3 sections to 2 — backward must land on index 1.
     assert.deepEqual(
-      resolveAdjacentSetSong(["b", "c"], "c", -1, (songId) => (songId === "b" ? 2 : 1)),
-      { songId: "b", idx: 1 }
+      resolveAdjacentSetSong(entriesOf(["b", "c"]), "c1", "c", -1, (songId) => (songId === "b" ? 2 : 1)),
+      { entryId: "b1", songId: "b", idx: 1 }
     );
+  });
+
+  describe("with a repeated song", () => {
+    const repeated = entriesOf(["a", "b", "a", "c"]);
+
+    test("next from the second copy goes to the following entry, never back to the first copy", () => {
+      assert.deepEqual(resolveAdjacentSetSong(repeated, "a2", "a", 1, sectionCountOf), { entryId: "c1", songId: "c", idx: 0 });
+    });
+
+    test("next from the first copy goes to the entry after it", () => {
+      assert.deepEqual(resolveAdjacentSetSong(repeated, "a1", "a", 1, sectionCountOf), { entryId: "b1", songId: "b", idx: 0 });
+    });
+
+    test("stepping into a repeat lands on that specific entry", () => {
+      assert.deepEqual(resolveAdjacentSetSong(repeated, "b1", "b", 1, sectionCountOf), { entryId: "a2", songId: "a", idx: 0 });
+      assert.deepEqual(resolveAdjacentSetSong(repeated, "c1", "c", -1, sectionCountOf), { entryId: "a2", songId: "a", idx: 1 });
+    });
+
+    test("previous from the second copy goes to the entry before it", () => {
+      assert.deepEqual(resolveAdjacentSetSong(repeated, "a2", "a", -1, sectionCountOf), { entryId: "b1", songId: "b", idx: 2 });
+    });
+
+    test("an untracked or stale entry id falls back to the song's first entry", () => {
+      assert.deepEqual(resolveAdjacentSetSong(repeated, null, "a", 1, sectionCountOf), { entryId: "b1", songId: "b", idx: 0 });
+      assert.deepEqual(resolveAdjacentSetSong(repeated, "b1", "a", 1, sectionCountOf), { entryId: "b1", songId: "b", idx: 0 });
+    });
   });
 });
 

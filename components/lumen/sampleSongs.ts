@@ -68,8 +68,8 @@ export const SONGS: Song[] = [
     id: "s7", title: "Noche De Paz", artist: "Trad. · Español", key: "F", bpm: "62 BPM",
     cat: "Español", tags: ["Español", "Christmas"], fav: false, when: "Dec",
     sections: [
-      { label: "Verso 1", lines: ["Noche de paz, noche de amor", "Todo duerme en derredor"] },
-      { label: "Verso 2", lines: ["Entre los astros que esparcen su luz"] },
+      { label: "Verse 1", lines: ["Noche de paz, noche de amor", "Todo duerme en derredor"] },
+      { label: "Verse 2", lines: ["Entre los astros que esparcen su luz"] },
     ],
   },
 ];

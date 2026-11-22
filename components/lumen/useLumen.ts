@@ -5,13 +5,15 @@ import {
   bibleHighlightKey, bookAbbreviation, LOOKS, LYRIC_FONTS, SONGS, type LyricFontId,
 } from "./data";
 import {
-  formatVerseLabel, PAST_START_INDEX, resolveAdjacentSetSong, resolveDeckStep, resolveNextVerse,
-  resolvePreviousVerse, type VersePosition,
+  findSetEntryIndex, formatVerseLabel, PAST_START_INDEX, resolveAdjacentSetSong, resolveDeckStep, resolveNextVerse,
+  resolvePreviousVerse, type SetSongPosition, type VersePosition,
 } from "./song/navigation";
 import { getElectronDisplay, type OutputState } from "./electron-bridges/electronDisplay";
 import { fitForLines } from "./presentation/stage";
 import { chipBase, pill, tabStyle, toolBtn } from "./styles/lumenStyles";
-import { BLANK_SLIDE, HISTORY_TRACKED_KEYS, INITIAL_STATE, UNDO_STACK_CAP, type ConfirmDialogState, type Slide } from "./lumenState";
+import {
+  BLANK_SLIDE, HISTORY_TRACKED_KEYS, INITIAL_STATE, UNDO_STACK_CAP, type ConfirmDialogState, type LineupScope, type Slide,
+} from "./lumenState";
 import { useUndoRedoHistory } from "./hooks/useUndoRedoHistory";
 import { usePersistedData } from "./hooks/usePersistedData";
 import { useBibleCache } from "./hooks/useBibleCache";
@@ -29,7 +31,7 @@ import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useAppUpdater } from "./hooks/useAppUpdater";
 import { useGpuCompat } from "./hooks/useGpuCompat";
 
-export type { ConfirmDialogState } from "./lumenState";
+export type { ConfirmDialogState, LineupScope } from "./lumenState";
 
 const shortTransLabel = (code: string) => code.replace(/^(English|Cebuano)/, "") || code;
 
@@ -80,33 +82,39 @@ export function useLumen(props: LumenProps = {}) {
     [state.customBackgrounds, state.deletedLookIds]
   );
 
-  // Which lineup the currently-viewed song's background edits should be scoped to.
-  const lineupScopeId = useMemo(() => {
+  // Which lineup entry the currently-viewed song's background edits should be scoped to.
+  const lineupScope = useMemo<LineupScope | null>(() => {
     const candidateId = state.viewingLineupId ?? state.activeLineupId;
     if (!candidateId) return null;
-    const candidateLineup = state.lineups.find((entry) => entry.id === candidateId);
-    return candidateLineup && candidateLineup.songIds.includes(state.songId) ? candidateId : null;
-  }, [state.viewingLineupId, state.activeLineupId, state.lineups, state.songId]);
+    const candidateLineup = state.lineups.find((lineup) => lineup.id === candidateId);
+    if (!candidateLineup) return null;
+    const entryIndex = findSetEntryIndex(candidateLineup.entries, state.liveEntryId, state.songId);
+    return entryIndex === -1 ? null : { lineupId: candidateId, entryId: candidateLineup.entries[entryIndex].id };
+  }, [state.viewingLineupId, state.activeLineupId, state.lineups, state.songId, state.liveEntryId]);
 
   const song = useMemo(() => {
     const baseSong = allSongs.find((candidate) => candidate.id === state.songId) || allSongs[0];
     const override = state.songOverrides[baseSong.id];
     const baseSections = override ?? baseSong.sections;
-    if (!lineupScopeId) return override ? { ...baseSong, sections: baseSections } : baseSong;
+    if (!lineupScope) return override ? { ...baseSong, sections: baseSections } : baseSong;
     // Lineup-scoped backgrounds layer on top of, but never overwrite, songOverrides.
-    const lineupLookIds = state.lineupSongLooks[lineupScopeId]?.[baseSong.id];
+    const lineupLookIds = state.lineupSongLooks[lineupScope.lineupId]?.[lineupScope.entryId];
     const sections = baseSections.map((section, sectionIndex) => {
       const lineupLookId = lineupLookIds?.[sectionIndex];
       const lookId = lineupLookId != null ? lineupLookId : (section.lookId ?? allLooks[0]?.id);
       return { ...section, lookId };
     });
     return { ...baseSong, sections };
-  }, [state.songId, state.songOverrides, allSongs, lineupScopeId, state.lineupSongLooks, allLooks]);
+  }, [state.songId, state.songOverrides, allSongs, lineupScope, state.lineupSongLooks, allLooks]);
   const look = useMemo(() => allLooks.find((lookEntry) => lookEntry.id === state.look) || allLooks[0] || LOOKS[0], [allLooks, state.look]);
 
+  // The running set's entries paired with their songs; entries whose song no longer exists are skipped.
   const setSongs = useMemo(
-    () => state.setIds.map((songId) => allSongs.find((candidate) => candidate.id === songId)).filter((maybeSong): maybeSong is typeof allSongs[number] => !!maybeSong),
-    [state.setIds, allSongs]
+    () => state.setEntries.flatMap((entry) => {
+      const setSong = allSongs.find((candidate) => candidate.id === entry.songId);
+      return setSong ? [{ entryId: entry.id, song: setSong }] : [];
+    }),
+    [state.setEntries, allSongs]
   );
 
   const { createLineup, updateLineup, deleteLineup, activateLineup, reorderLineupSongs, addSongToLineup, removeSongFromLineup, renameLineup } =
@@ -119,7 +127,7 @@ export function useLumen(props: LumenProps = {}) {
   const { addSong, toggleFavorite, deleteSong, setSongMetaOverride, duplicateSongAsReprise } = useSongActions(patch, allSongs, state.songOverrides);
 
   const { saveLyrics, duplicateSlide, mergeSlideWithNext, splitSlide, reorderSlides, setSlideLook, applySlideLookToLabel, applyLookToAllSlides } =
-    useSlideEditing(song, patch, lineupScopeId);
+    useSlideEditing(song, patch, lineupScope);
 
   const askConfirm = useCallback((options: ConfirmDialogState) => {
     patch({ confirmDialog: options });
@@ -190,9 +198,11 @@ export function useLumen(props: LumenProps = {}) {
           return { ...previousState, book: position.book, chapter: position.chapter, idx: position.verseIndex };
         }
       } else if (previousState.mode === "lineups") {
-        const neighbour = resolveAdjacentSetSong(previousState.setIds, previousState.songId, direction, sectionCountOf);
+        const neighbour = resolveAdjacentSetSong(
+          previousState.setEntries, previousState.liveEntryId, previousState.songId, direction, sectionCountOf
+        );
         if (neighbour) {
-          return { ...previousState, songId: neighbour.songId, idx: neighbour.idx };
+          return { ...previousState, songId: neighbour.songId, liveEntryId: neighbour.entryId, idx: neighbour.idx };
         }
       }
 
@@ -249,16 +259,16 @@ export function useLumen(props: LumenProps = {}) {
   }, [bibleBooks, state.trans, state.bibleHighlights, bibleLanguage, compareTextAt, compareTranslationBCode]);
 
   // Builds a preview Slide for a neighbouring song in the running set.
-  const setSongSlideAt = useCallback((neighbour: { songId: string; idx: number } | null): Slide | undefined => {
+  const setSongSlideAt = useCallback((neighbour: SetSongPosition | null): Slide | undefined => {
     if (!neighbour) return undefined;
     const baseSong = allSongs.find((candidate) => candidate.id === neighbour.songId);
     if (!baseSong) return undefined;
     const sections = state.songOverrides[neighbour.songId] ?? baseSong.sections;
     const section = sections[neighbour.idx];
     if (!section) return undefined;
-    // Uses activeLineupId, not lineupScopeId, since this only previews the running set's neighbour.
+    // Uses activeLineupId, not lineupScope, since this only previews the running set's neighbour.
     const lineupLookId = state.activeLineupId
-      ? state.lineupSongLooks[state.activeLineupId]?.[neighbour.songId]?.[neighbour.idx]
+      ? state.lineupSongLooks[state.activeLineupId]?.[neighbour.entryId]?.[neighbour.idx]
       : undefined;
     const lookId = lineupLookId != null
       ? lineupLookId
@@ -276,17 +286,23 @@ export function useLumen(props: LumenProps = {}) {
     if (atEndOverflow) return undefined;
     if (idx + 1 < slideCount) return slides[idx + 1];
     if (bible) return bibleSlideAt(resolveNextVerse(bibleBooks, state.book, state.chapter, idx));
-    if (lineups) return setSongSlideAt(resolveAdjacentSetSong(state.setIds, song.id, 1, sectionCountOf));
+    if (lineups) return setSongSlideAt(resolveAdjacentSetSong(state.setEntries, state.liveEntryId, song.id, 1, sectionCountOf));
     return undefined;
-  }, [atEndOverflow, idx, slideCount, slides, bible, lineups, bibleBooks, state.book, state.chapter, state.setIds, song.id, sectionCountOf, bibleSlideAt, setSongSlideAt]);
+  }, [
+    atEndOverflow, idx, slideCount, slides, bible, lineups, bibleBooks, state.book, state.chapter, state.setEntries,
+    state.liveEntryId, song.id, sectionCountOf, bibleSlideAt, setSongSlideAt,
+  ]);
 
   const prv = useMemo(() => {
     if (atStartOverflow) return undefined;
     if (idx - 1 >= 0) return slides[idx - 1];
     if (bible) return bibleSlideAt(resolvePreviousVerse(bibleBooks, state.book, state.chapter, idx));
-    if (lineups) return setSongSlideAt(resolveAdjacentSetSong(state.setIds, song.id, -1, sectionCountOf));
+    if (lineups) return setSongSlideAt(resolveAdjacentSetSong(state.setEntries, state.liveEntryId, song.id, -1, sectionCountOf));
     return undefined;
-  }, [atStartOverflow, idx, slides, bible, lineups, bibleBooks, state.book, state.chapter, state.setIds, song.id, sectionCountOf, bibleSlideAt, setSongSlideAt]);
+  }, [
+    atStartOverflow, idx, slides, bible, lineups, bibleBooks, state.book, state.chapter, state.setEntries,
+    state.liveEntryId, song.id, sectionCountOf, bibleSlideAt, setSongSlideAt,
+  ]);
 
   const hidden = state.black || state.blank;
 
@@ -366,7 +382,7 @@ export function useLumen(props: LumenProps = {}) {
   return {
     state, patch, theme, accent, ref, passage, vnum, vlabel, song, look, allLooks, slides, go, idx, cur, nxt, prv, hidden,
     bible, list, chipBase, tabStyle, pill, toolBtn, lyricFamily, fit,
-    setSongs, saveLyrics, applyLiveHighlight, removeLiveHighlight, addSong, deleteSong, allSongs, toggleFavorite,
+    setSongs, lineupScope, saveLyrics, applyLiveHighlight, removeLiveHighlight, addSong, deleteSong, allSongs, toggleFavorite,
     createLineup, updateLineup, deleteLineup, activateLineup, reorderLineupSongs,
     addSongToLineup, removeSongFromLineup, renameLineup,
     adjustLayoutSize, toggleLayoutPanel, resetLayout, addBackground, deleteBackground,

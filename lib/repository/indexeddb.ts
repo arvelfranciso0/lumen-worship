@@ -2,6 +2,7 @@ import type { BibleTranslation, Lineup, Section, Song } from "@/components/lumen
 import type { AppRepository, NewBackgroundInput, NewBibleTranslationInput, PersistedData, PersistedPrefs } from "./types";
 // Plain CJS module shared verbatim with electron/preload.js.
 import { parseBibleXml } from "../../electron/bibleXml.js";
+import { migratePersistedLineups } from "../../electron/lineupEntries.js";
 import { del, getAll, getOne, openDb, put } from "./idbHelpers";
 
 type StoredBackground = {
@@ -11,6 +12,8 @@ type StoredBackground = {
   mimeType: string;
   data: ArrayBuffer;
 };
+
+type LegacyLineup = { id: string; name: string; songIds: string[] };
 
 type StoredBibleTranslation = {
   code: string;
@@ -27,15 +30,29 @@ type StoredBibleTranslation = {
   format?: "json" | "xml";
 };
 
+// Writes every key of a prefs patch in one transaction.
+async function writePrefs(db: IDBDatabase, patch: PersistedPrefs) {
+  const tx = db.transaction("prefs", "readwrite");
+  const store = tx.objectStore("prefs");
+  for (const [key, value] of Object.entries(patch)) {
+    store.put({ key, value });
+  }
+  await new Promise<void>((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
 export function createIndexedDbRepository(): AppRepository {
   const dbPromise = openDb();
 
   return {
     async loadAll(): Promise<PersistedData> {
       const db = await dbPromise;
-      const [customSongs, lineups, overrideRows, prefRows, backgroundRows, bibleTranslationRows, songMetaOverrideRows] = await Promise.all([
+      const [customSongs, rawLineups, overrideRows, prefRows, backgroundRows, bibleTranslationRows, songMetaOverrideRows] = await Promise.all([
         getAll<Song>(db, "songs"),
-        getAll<Lineup>(db, "lineups"),
+        // Lineups saved before entries existed still carry songIds.
+        getAll<Lineup | LegacyLineup>(db, "lineups"),
         getAll<{ songId: string; sections: Section[] }>(db, "songOverrides"),
         getAll<{ key: string; value: unknown }>(db, "prefs"),
         getAll<StoredBackground>(db, "backgrounds"),
@@ -44,7 +61,12 @@ export function createIndexedDbRepository(): AppRepository {
       ]);
       const songOverrides = Object.fromEntries(overrideRows.map((r) => [r.songId, r.sections]));
       const songMetaOverrides = Object.fromEntries(songMetaOverrideRows.map((r) => [r.songId, r.patch]));
-      const prefs = Object.fromEntries(prefRows.map((r) => [r.key, r.value])) as PersistedPrefs;
+      const rawPrefs = Object.fromEntries(prefRows.map((r) => [r.key, r.value])) as PersistedPrefs;
+      const migration = migratePersistedLineups(rawLineups, rawPrefs);
+      const lineups = migration.lineups as Lineup[];
+      const prefs = migration.prefs as PersistedPrefs;
+      await Promise.all((migration.changedLineups as Lineup[]).map((lineup) => put(db, "lineups", lineup)));
+      if (Object.keys(migration.prefsPatch).length > 0) await writePrefs(db, migration.prefsPatch as PersistedPrefs);
       const customBackgrounds = backgroundRows.map((row) => ({
         id: row.id,
         name: row.name,
@@ -89,16 +111,7 @@ export function createIndexedDbRepository(): AppRepository {
     },
 
     async setPrefs(patch: PersistedPrefs) {
-      const db = await dbPromise;
-      const tx = db.transaction("prefs", "readwrite");
-      const store = tx.objectStore("prefs");
-      for (const [key, value] of Object.entries(patch)) {
-        store.put({ key, value });
-      }
-      await new Promise<void>((resolve, reject) => {
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
+      await writePrefs(await dbPromise, patch);
     },
 
     async addBackground(input: NewBackgroundInput) {

@@ -5,6 +5,7 @@ const path = require("node:path");
 const { DatabaseSync } = require("node:sqlite");
 const { parseBibleXml } = require("../bibleXml.js");
 const { SCHEMA, migrateSchema } = require("./schema.js");
+const { migratePersistedLineups } = require("../lineupEntries.js");
 const { rowToSong, rowToLineup, rowToBackground, rowToDownloadedBibleTranslation } = require("./mappers.js");
 const { resolveWithinDir, sanitizeFileNameSegment } = require("../fsSecurity.js");
 
@@ -19,16 +20,47 @@ function createDb(dbPath) {
   const bibleTranslationsDir = path.join(path.dirname(dbPath), "bibleTranslations");
   fs.mkdirSync(bibleTranslationsDir, { recursive: true });
 
+  function upsertLineup(lineup) {
+    db.prepare(
+      `INSERT INTO lineups (id, name, song_ids, entries) VALUES (?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET name=excluded.name, song_ids=excluded.song_ids, entries=excluded.entries`
+    ).run(
+      // song_ids is still written so an older build can read the lineup.
+      lineup.id, lineup.name, JSON.stringify(lineup.entries.map((entry) => entry.songId)), JSON.stringify(lineup.entries)
+    );
+  }
+
+  function setPrefs(patch) {
+    const stmt = db.prepare(
+      `INSERT INTO prefs (key, value) VALUES (?, ?)
+       ON CONFLICT(key) DO UPDATE SET value=excluded.value`
+    );
+    // Wraps all key writes in a single transaction.
+    db.exec("BEGIN");
+    try {
+      for (const [key, value] of Object.entries(patch)) {
+        stmt.run(key, JSON.stringify(value));
+      }
+      db.exec("COMMIT");
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
   return {
     loadAll() {
       const customSongs = db.prepare("SELECT * FROM songs").all().map(rowToSong);
-      const lineups = db.prepare("SELECT * FROM lineups").all().map(rowToLineup);
+      const rawLineups = db.prepare("SELECT * FROM lineups").all().map(rowToLineup);
       const overrideRows = db.prepare("SELECT * FROM song_overrides").all();
       const songOverrides = Object.fromEntries(
         overrideRows.map((r) => [r.song_id, JSON.parse(r.sections)])
       );
       const prefRows = db.prepare("SELECT * FROM prefs").all();
-      const prefs = Object.fromEntries(prefRows.map((r) => [r.key, JSON.parse(r.value)]));
+      const rawPrefs = Object.fromEntries(prefRows.map((r) => [r.key, JSON.parse(r.value)]));
+      const { lineups, prefs, changedLineups, prefsPatch } = migratePersistedLineups(rawLineups, rawPrefs);
+      for (const lineup of changedLineups) upsertLineup(lineup);
+      if (Object.keys(prefsPatch).length > 0) setPrefs(prefsPatch);
       const customBackgrounds = db.prepare("SELECT * FROM backgrounds").all().map(rowToBackground);
       const downloadedBibleTranslations = db.prepare("SELECT * FROM bible_translations").all().map(rowToDownloadedBibleTranslation);
       const songMetaOverrideRows = db.prepare("SELECT * FROM song_meta_overrides").all();
@@ -56,12 +88,7 @@ function createDb(dbPath) {
       db.prepare("DELETE FROM songs WHERE id = ?").run(id);
     },
 
-    upsertLineup(lineup) {
-      db.prepare(
-        `INSERT INTO lineups (id, name, song_ids) VALUES (?, ?, ?)
-         ON CONFLICT(id) DO UPDATE SET name=excluded.name, song_ids=excluded.song_ids`
-      ).run(lineup.id, lineup.name, JSON.stringify(lineup.songIds));
-    },
+    upsertLineup,
 
     deleteLineup(id) {
       db.prepare("DELETE FROM lineups WHERE id = ?").run(id);
@@ -74,23 +101,7 @@ function createDb(dbPath) {
       ).run(songId, JSON.stringify(sections));
     },
 
-    setPrefs(patch) {
-      const stmt = db.prepare(
-        `INSERT INTO prefs (key, value) VALUES (?, ?)
-         ON CONFLICT(key) DO UPDATE SET value=excluded.value`
-      );
-      // Wraps all key writes in a single transaction.
-      db.exec("BEGIN");
-      try {
-        for (const [key, value] of Object.entries(patch)) {
-          stmt.run(key, JSON.stringify(value));
-        }
-        db.exec("COMMIT");
-      } catch (error) {
-        db.exec("ROLLBACK");
-        throw error;
-      }
-    },
+    setPrefs,
 
     // Writes the uploaded media file asynchronously.
     async addBackground({ id, name, mediaType, mimeType, data }) {

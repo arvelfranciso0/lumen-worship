@@ -8,7 +8,9 @@ function rowToSong(row) {
   };
 }
 
+// Rows written before entries existed come back in the legacy songIds shape for loadAll() to migrate.
 function rowToLineup(row) {
+  if (row.entries) return { id: row.id, name: row.name, entries: JSON.parse(row.entries) };
   return { id: row.id, name: row.name, songIds: JSON.parse(row.song_ids || "[]") };
 }
 

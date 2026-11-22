@@ -3,26 +3,35 @@
 import { useCallback } from "react";
 import { getRepository } from "@/lib/repository";
 import type { Section, Song } from "../data";
-import type { LumenState } from "../lumenState";
+import type { LineupScope, LumenState } from "../lumenState";
 import type { PatchFn } from "./useUndoRedoHistory";
 
 // Slide filmstrip editing for the active song: duplicate/merge/split/reorder slides and their backgrounds.
-export function useSlideEditing(song: Song, patch: PatchFn<LumenState>, lineupScopeId: string | null) {
+export function useSlideEditing(song: Song, patch: PatchFn<LumenState>, lineupScope: LineupScope | null) {
   const saveLyrics = useCallback((sections: Section[]) => {
     getRepository().setSongOverride(song.id, sections);
     patch((previousState) => ({ songOverrides: { ...previousState.songOverrides, [song.id]: sections } }));
   }, [patch, song.id]);
 
-  // Keeps each lineup's per-slide background array in sync with song.sections after slide edits.
+  // Keeps the per-slide background arrays of every lineup entry of this song in sync after slide edits.
   const reindexLineupSongLooks = useCallback((songId: string, transform: (lookIds: (string | null)[]) => (string | null)[]) => {
     patch((previousState) => {
       let changed = false;
-      const nextLineupSongLooks: typeof previousState.lineupSongLooks = {};
-      for (const [lineupId, songLooks] of Object.entries(previousState.lineupSongLooks)) {
-        const lookIds = songLooks[songId];
-        if (!lookIds) { nextLineupSongLooks[lineupId] = songLooks; continue; }
+      const nextLineupSongLooks: typeof previousState.lineupSongLooks = { ...previousState.lineupSongLooks };
+      for (const lineup of previousState.lineups) {
+        const entryLooks = previousState.lineupSongLooks[lineup.id];
+        if (!entryLooks) continue;
+        const nextEntryLooks = { ...entryLooks };
+        let lineupChanged = false;
+        for (const entry of lineup.entries) {
+          const lookIds = entryLooks[entry.id];
+          if (entry.songId !== songId || !lookIds) continue;
+          nextEntryLooks[entry.id] = transform(lookIds);
+          lineupChanged = true;
+        }
+        if (!lineupChanged) continue;
+        nextLineupSongLooks[lineup.id] = nextEntryLooks;
         changed = true;
-        nextLineupSongLooks[lineupId] = { ...songLooks, [songId]: transform(lookIds) };
       }
       return changed ? { lineupSongLooks: nextLineupSongLooks } : {};
     });
@@ -100,18 +109,18 @@ export function useSlideEditing(song: Song, patch: PatchFn<LumenState>, lineupSc
 
   // Writes a lookId to slides, scoped to the lineup when editing inside one.
   const setSectionLooks = useCallback((sectionIndexes: number[], lookId: string | undefined) => {
-    if (lineupScopeId) {
-      const targetSongId = song.id;
+    if (lineupScope) {
+      const { lineupId, entryId } = lineupScope;
       patch((previousState) => {
-        const forLineup = previousState.lineupSongLooks[lineupScopeId] ?? {};
+        const forLineup = previousState.lineupSongLooks[lineupId] ?? {};
         // song.sections is already the lineup-aware view, so its length is always correct here.
-        const currentLookIds: (string | null)[] = forLineup[targetSongId] ?? song.sections.map(() => null);
+        const currentLookIds: (string | null)[] = forLineup[entryId] ?? song.sections.map(() => null);
         const nextLookIds = currentLookIds.slice();
         for (const sectionIndex of sectionIndexes) nextLookIds[sectionIndex] = lookId ?? null;
         return {
           lineupSongLooks: {
             ...previousState.lineupSongLooks,
-            [lineupScopeId]: { ...forLineup, [targetSongId]: nextLookIds },
+            [lineupId]: { ...forLineup, [entryId]: nextLookIds },
           },
         };
       });
@@ -119,7 +128,7 @@ export function useSlideEditing(song: Song, patch: PatchFn<LumenState>, lineupSc
     }
     const sectionIndexSet = new Set(sectionIndexes);
     saveLyrics(song.sections.map((section, index) => (sectionIndexSet.has(index) ? { ...section, lookId } : section)));
-  }, [lineupScopeId, song.id, song.sections, patch, saveLyrics]);
+  }, [lineupScope, song.sections, patch, saveLyrics]);
 
   const setSlideLook = useCallback((sectionIndex: number, lookId: string | undefined) => {
     setSectionLooks([sectionIndex], lookId);

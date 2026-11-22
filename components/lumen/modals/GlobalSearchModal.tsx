@@ -32,7 +32,7 @@ export function GlobalSearchModal({ lumen }: { lumen: UseLumen }) {
       patch({ mode: "bible", book: result.id, chapter: 1, idx: 0, globalSearchOpen: false, globalSearchQuery: "" });
     } else if (result.kind === "lineup") {
       const lineup = state.lineups.find((entry) => entry.id === result.id);
-      if (lineup) patch({ setIds: lineup.songIds, setName: lineup.name, activeLineupId: lineup.id, mode: "lineups", globalSearchOpen: false, globalSearchQuery: "" });
+      if (lineup) patch({ setEntries: lineup.entries, setName: lineup.name, activeLineupId: lineup.id, mode: "lineups", globalSearchOpen: false, globalSearchQuery: "" });
     } else if (result.kind === "background") {
       patch({ look: result.id, globalSearchOpen: false, globalSearchQuery: "" });
     }
