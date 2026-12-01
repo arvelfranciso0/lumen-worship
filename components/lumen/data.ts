@@ -102,8 +102,15 @@ export type Song = {
   sections: Section[];
 };
 
-// One slot in a lineup; the same song can fill several entries.
-export type LineupEntry = { id: string; songId: string };
+// Non-song lineup steps; scripture stores its verse text so it shows without loading a translation.
+export type LineupItem =
+  | { type: "standby" }
+  | { type: "scripture"; reference: string; translation: string; verses: { label: string; text: string }[] };
+
+export type LineupItemType = LineupItem["type"];
+
+// One slot in a lineup; the same song can fill several entries. Item entries use a synthetic "item:" songId.
+export type LineupEntry = { id: string; songId: string; item?: LineupItem };
 
 export type Lineup = {
   id: string;
@@ -121,9 +128,10 @@ export type LayoutPanelId = "sidebar" | "preview" | "slidesStrip";
 export type LayoutSizes = {
   sidebarWidth: number;
   previewWidth: number;
-  slidesStripHeight: number;
   songEditorWidth: number;
   bibleNavHeight: number;
+  lineupEditorWidth: number;
+  lineupLibraryHeight: number;
 };
 
 export type LayoutVisibility = Record<LayoutPanelId, boolean>;
@@ -131,9 +139,10 @@ export type LayoutVisibility = Record<LayoutPanelId, boolean>;
 export const DEFAULT_LAYOUT_SIZES: LayoutSizes = {
   sidebarWidth: 328,
   previewWidth: 440,
-  slidesStripHeight: 260,
   songEditorWidth: 640,
   bibleNavHeight: 172,
+  lineupEditorWidth: 480,
+  lineupLibraryHeight: 240,
 };
 
 export const DEFAULT_LAYOUT_VISIBILITY: LayoutVisibility = {
@@ -145,12 +154,24 @@ export const DEFAULT_LAYOUT_VISIBILITY: LayoutVisibility = {
 export const LAYOUT_SIZE_LIMITS: Record<keyof LayoutSizes, { min: number; max: number }> = {
   sidebarWidth: { min: 310, max: 480 },
   previewWidth: { min: 300, max: 640 },
-  slidesStripHeight: { min: 120, max: 1600 },
   songEditorWidth: { min: 420, max: 1100 },
   bibleNavHeight: { min: 90, max: 600 },
+  lineupEditorWidth: { min: 380, max: 900 },
+  lineupLibraryHeight: { min: 100, max: 800 },
 };
 
-export const LAYOUT_PANELS: { id: LayoutPanelId; label: string; description: string }[] = [
+export const UI_SCALE_OPTIONS: { value: number; label: string }[] = [
+  { value: 0.8, label: "Compact" },
+  { value: 0.9, label: "Small" },
+  { value: 1, label: "Default" },
+  { value: 1.1, label: "Large" },
+];
+
+// Viewport-relative caps that keep the main panel usable on narrow windows.
+export const SIDEBAR_VIEWPORT_SHARE = "26vw";
+export const PREVIEW_VIEWPORT_SHARE = "30vw";
+
+export const LAYOUT_PANELS:{ id: LayoutPanelId; label: string; description: string }[] = [
   { id: "sidebar", label: "Show Library panel", description: "Songs, Bible, and lineups browser on the left." },
   { id: "preview", label: "Show Preview panel", description: "Live output, Previous/Next up, and the transport controls." },
 ];

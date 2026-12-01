@@ -6,7 +6,7 @@ import type { UseLumen } from "../useLumen";
 
 // Owns the create/edit song form's fields, file import, and submit handling.
 export function useSongEditorForm(lumen: UseLumen) {
-  const { state, patch, song, saveLyrics, setSongMetaOverride, addSong } = lumen;
+  const { state, patch, song, saveEditedLyrics, setSongMetaOverride, addSong } = lumen;
   const isEdit = state.songEditorMode === "edit";
 
   const [title, setTitle] = useState("");
@@ -54,7 +54,7 @@ export function useSongEditorForm(lumen: UseLumen) {
   const submit = () => {
     const tags = tagsText.split(",").map((tag) => tag.trim()).filter(Boolean);
     if (isEdit) {
-      saveLyrics(parseLyricsBlock(lyricsText));
+      saveEditedLyrics(parseLyricsBlock(lyricsText));
       setSongMetaOverride(song.id, {
         title: title.trim() || song.title, artist: artist.trim(), key: key.trim(), bpm: bpm.trim(),
         cat: cat.trim() || song.cat, tags, ccli: ccli.trim(),

@@ -4,14 +4,18 @@ import { useMemo, useRef } from "react";
 import { cx } from "../cx";
 import { isCustomBackground, LOOK_CATEGORIES } from "../data";
 import { InteractiveButton } from "../ui/Interactive";
+import { ApplyToAllIcon, ApplyToRemainingIcon, UploadIcon } from "../ui/icons";
 import { LookBackground } from "../presentation/LookBackground";
 import type { UseLumen } from "../useLumen";
 
-// Inline panel filling the bottom of the main column, below the slides grid.
+const BACKGROUND_ACTION_CLASS =
+  "w-7 h-7 flex-none flex items-center justify-center border-none bg-transparent p-0 transition-colors disabled:opacity-40 not-disabled:cursor-pointer";
+
+// Backgrounds library shown in the sidebar's Media tab.
 export function BackgroundsPanel({ lumen }: { lumen: UseLumen }) {
   const {
     state, patch, bible, idx, cur, slideCount, allLooks, addBackground, deleteBackground, askConfirm,
-    setSlideLook, applySlideLookToLabel, applyLookToAllSlides,
+    setSlideLook, applySlideLookToLabel, applyLookToAllSlides, outputAspectRatio,
   } = lumen;
   const backgroundFileInputRef = useRef<HTMLInputElement>(null);
   const category = state.backgroundCategory;
@@ -25,9 +29,15 @@ export function BackgroundsPanel({ lumen }: { lumen: UseLumen }) {
   const targetLookId = (!bible && cur.lookId) || state.look;
 
   const selectLook = (lookId: string) => {
-    if (armed || bible) {
+    // Bible verses have no per-slide backgrounds, so the pick becomes the deck-wide look.
+    if (bible) {
       patch({ look: lookId, backgroundApplyAllArmed: false });
-      if (!bible) applyLookToAllSlides(lookId);
+      return;
+    }
+    // Apply to all: every slide of the current song only; other songs are untouched.
+    if (armed) {
+      patch({ backgroundApplyAllArmed: false });
+      applyLookToAllSlides(lookId);
       return;
     }
     setSlideLook(slideIndex, lookId);
@@ -48,7 +58,7 @@ export function BackgroundsPanel({ lumen }: { lumen: UseLumen }) {
 
   return (
     <div
-      className="flex-1 flex flex-col border border-t-0 border-border bg-panel2 p-3.5 overflow-y-auto overflow-x-hidden min-h-45"
+      className="flex-1 min-h-0 flex flex-col p-3.5 overflow-y-auto overflow-x-hidden"
       data-tour="backgrounds"
     >
       <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -62,34 +72,37 @@ export function BackgroundsPanel({ lumen }: { lumen: UseLumen }) {
               Restore hidden
             </InteractiveButton>
           )}
+          {armed && !bible && <span className="text-[11px] text-accent">Pick a background…</span>}
           <button
-            onClick={() => patch((s) => ({ backgroundApplyAllArmed: !s.backgroundApplyAllArmed }))}
+            onClick={() => patch((previousState) => ({ backgroundApplyAllArmed: !previousState.backgroundApplyAllArmed }))}
             title={bible
               ? "Not needed in Bible mode — a background picked here already applies to every verse"
-              : "Choose a background to apply everywhere at once"}
+              : armed ? "Cancel apply to all" : "Apply to all — choose a background for every slide of this song"}
+            aria-label="Apply to all"
+            aria-pressed={armed && !bible}
             disabled={bible}
-            className={cx(
-              "h-6 px-2.5 rounded-full text-[11px] border disabled:opacity-40 not-disabled:cursor-pointer",
-              armed ? "border-accent bg-accent-soft text-accent" : "border-border bg-transparent text-muted not-disabled:hover:text-text"
-            )}
+            className={cx(BACKGROUND_ACTION_CLASS, armed && !bible ? "text-accent" : "text-muted not-disabled:hover:text-text")}
           >
-            {armed && !bible ? "Pick a background…" : "Apply to all"}
+            <ApplyToAllIcon className="w-4.5 h-4.5" />
           </button>
           <button
             onClick={applyToRemaining}
             title={bible
               ? "Not needed in Bible mode — a background picked here already applies to every verse"
-              : "Applies this slide's current background to every slide in the deck"}
+              : "Apply to remaining — use this slide's background on every slide in the deck"}
+            aria-label="Apply to remaining"
             disabled={bible}
-            className="h-6 px-2.5 rounded-full border border-border bg-transparent text-muted text-[11px] disabled:opacity-40 not-disabled:cursor-pointer not-disabled:hover:text-text"
+            className={cx(BACKGROUND_ACTION_CLASS, "text-muted not-disabled:hover:text-text")}
           >
-            Apply to remaining
+            <ApplyToRemainingIcon className="w-4.5 h-4.5" />
           </button>
           <InteractiveButton
             onClick={() => backgroundFileInputRef.current?.click()}
-            className="h-6 px-2.5 rounded-full border border-dashed border-border bg-transparent text-muted text-[11px] cursor-pointer hover:text-text"
+            title="Upload background (image or video)"
+            aria-label="Upload background"
+            className={cx(BACKGROUND_ACTION_CLASS, "text-muted cursor-pointer hover:text-text")}
           >
-            + Upload background
+            <UploadIcon className="w-4.5 h-4.5" />
           </InteractiveButton>
           <input
             ref={backgroundFileInputRef}
@@ -120,7 +133,7 @@ export function BackgroundsPanel({ lumen }: { lumen: UseLumen }) {
         ))}
       </div>
 
-      <div className="grid gap-2 mt-2.5 content-start grid-cols-[repeat(auto-fill,minmax(68px,1fr))]">
+      <div className="grid gap-3 mt-2.5 content-start grid-cols-[repeat(auto-fill,minmax(210px,1fr))]">
         {filteredLooks.map((lookOption) => {
           const on = lookOption.id === targetLookId;
           const custom = isCustomBackground(lookOption);
@@ -134,13 +147,19 @@ export function BackgroundsPanel({ lumen }: { lumen: UseLumen }) {
                 )}
               >
                 {custom ? (
-                  <span className="relative block w-full h-9.5 rounded-1.5 border border-border overflow-hidden bg-black">
+                  <span
+                    className="relative block w-full rounded-1.5 border border-border overflow-hidden bg-black"
+                    style={{ aspectRatio: outputAspectRatio }}
+                  >
                     <LookBackground look={lookOption} preview />
                   </span>
                 ) : (
-                  <span className="w-full h-9.5 rounded-1.5 border border-border" style={{ background: lookOption.css }} />
+                  <span
+                    className="block w-full rounded-1.5 border border-border"
+                    style={{ background: lookOption.css, aspectRatio: outputAspectRatio }}
+                  />
                 )}
-                <span title={lookOption.name} className="text-[10px] truncate w-full text-left">{lookOption.name}</span>
+                <span title={lookOption.name} className="text-[11px] truncate w-full text-left">{lookOption.name}</span>
               </button>
               <button
                 onClick={(clickEvent) => {
@@ -152,7 +171,7 @@ export function BackgroundsPanel({ lumen }: { lumen: UseLumen }) {
                   }
                 }}
                 title={custom ? "Remove background" : "Hide this built-in background"}
-                className="absolute top-0.75 right-0.75 w-4 h-4 rounded-full bg-[rgba(0,0,0,.55)] text-white text-[10px] cursor-pointer border-none flex items-center justify-center z-1"
+                className="absolute top-2.5 right-2.5 w-5 h-5 rounded-full bg-[rgba(0,0,0,.55)] text-white text-[11px] cursor-pointer border-none flex items-center justify-center z-1"
               >
                 ✕
               </button>

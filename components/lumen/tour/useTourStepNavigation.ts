@@ -29,18 +29,17 @@ export function useTourStepNavigation(lumen: UseLumen) {
   // Auto-starts the tour the first time a mode is entered.
   useEffect(() => {
     if (!prefsLoaded || state.tourMode) return;
-    if (state.tourSeen[state.mode] || startedModesRef.current.has(state.mode)) return;
-    startedModesRef.current.add(state.mode);
-    patch({ tourMode: state.mode, tourStep: 0 });
-  }, [prefsLoaded, state.mode, state.tourSeen, state.tourMode, patch]);
+    if (state.tourSeen[state.sidebarTab] || startedModesRef.current.has(state.sidebarTab)) return;
+    startedModesRef.current.add(state.sidebarTab);
+    patch({ tourMode: state.sidebarTab, tourStep: 0 });
+  }, [prefsLoaded, state.sidebarTab, state.tourSeen, state.tourMode, patch]);
 
   // Which dialog/surface is currently on screen.
   const currentSurface: TourSurface =
     state.lineupModalOpen && !state.editingLineupId ? "lineupModal"
       : state.bibleTranslationsPanelOpen ? "bibleTranslations"
         : state.songEditorOpen ? "songEditor"
-          : state.mode === "bible" && state.bibleSubTab === "compare" ? "bibleCompare"
-            : "page";
+          : "page";
 
   const steps = activeSteps;
   const step = steps ? steps[state.tourStep] : null;
@@ -82,10 +81,6 @@ export function useTourStepNavigation(lumen: UseLumen) {
     songEditor: {
       open: { songEditorOpen: true, songEditorMode: "create" },
       close: { songEditorOpen: false },
-    },
-    bibleCompare: {
-      open: { bibleSubTab: "compare" },
-      close: { bibleSubTab: "browse" },
     },
   };
 

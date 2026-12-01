@@ -10,6 +10,7 @@ import { ResizeHandle } from "./layout/ResizeHandle";
 import { Sidebar } from "./layout/Sidebar";
 import { useLumen, type LumenProps } from "./useLumen";
 import { useViewportBreakpoint } from "./hooks/useViewportBreakpoint";
+import { useInterfaceZoom } from "./hooks/useInterfaceZoom";
 
 // Lazily loads each modal/overlay so its code splits into its own chunk.
 const SettingsModal = dynamic(() => import("./modals/SettingsModal").then((mod) => mod.SettingsModal), { ssr: false });
@@ -17,6 +18,7 @@ const SongEditorModal = dynamic(() => import("./modals/SongEditorModal").then((m
 const LineupModal = dynamic(() => import("./modals/LineupModal").then((mod) => mod.LineupModal), { ssr: false });
 const PresentationOverlay = dynamic(() => import("./presentation/PresentationOverlay").then((mod) => mod.PresentationOverlay), { ssr: false });
 const TourOverlay = dynamic(() => import("./tour/TourOverlay").then((mod) => mod.TourOverlay), { ssr: false });
+const LineupItemDialog = dynamic(() => import("./modals/LineupItemDialog").then((mod) => mod.LineupItemDialog), { ssr: false });
 const ConfirmDialog = dynamic(() => import("./modals/ConfirmDialog").then((mod) => mod.ConfirmDialog), { ssr: false });
 const HotkeysModal = dynamic(() => import("./modals/HotkeysModal").then((mod) => mod.HotkeysModal), { ssr: false });
 const DisplaysModal = dynamic(() => import("./modals/DisplaysModal").then((mod) => mod.DisplaysModal), { ssr: false });
@@ -26,6 +28,7 @@ const GlobalSearchModal = dynamic(() => import("./modals/GlobalSearchModal").the
 export function LumenApp(props: LumenProps) {
   const lumen = useLumen(props);
   const breakpoint = useViewportBreakpoint();
+  useInterfaceZoom(lumen.state.uiScale);
   const isDesktop = breakpoint === "desktop";
   const isMobile = breakpoint === "mobile";
   const isTablet = breakpoint === "tablet";
@@ -53,14 +56,14 @@ export function LumenApp(props: LumenProps) {
         {showDrawerSidebar && (
           <div
             onClick={() => lumen.patch({ sidebarDrawerOpen: false })}
-            className="fixed inset-x-0 top-14 bottom-0 z-55 bg-[rgba(6,6,8,.55)]"
+            className="fixed inset-x-0 top-14 short:top-12 bottom-0 z-55 bg-[rgba(6,6,8,.55)]"
           />
         )}
 
         {showInlineSidebar && <Sidebar lumen={lumen} breakpoint={breakpoint} />}
 
         {showDrawerSidebar && (
-          <div className="fixed top-14 left-0 bottom-0 z-60 shadow-app flex">
+          <div className="fixed top-14 short:top-12 left-0 bottom-0 z-60 shadow-app flex">
             <Sidebar lumen={lumen} breakpoint={breakpoint} />
           </div>
         )}
@@ -112,6 +115,7 @@ export function LumenApp(props: LumenProps) {
       {lumen.state.presenting && <PresentationOverlay lumen={lumen} />}
       {/* Stays mounted so it can decide on its own when to auto-start. */}
       <TourOverlay lumen={lumen} />
+      {lumen.state.lineupItemDialog && <LineupItemDialog lumen={lumen} />}
       {lumen.state.confirmDialog && <ConfirmDialog lumen={lumen} />}
       {lumen.state.hotkeysOpen && <HotkeysModal lumen={lumen} />}
       {lumen.state.displaysModalOpen && <DisplaysModal lumen={lumen} />}

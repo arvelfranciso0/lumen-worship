@@ -4,11 +4,18 @@ import { useCallback } from "react";
 import { getRepository } from "@/lib/repository";
 import type { Section, Song } from "../data";
 import type { LineupScope, LumenState } from "../lumenState";
+import { carrySectionExtras, matchSectionsByLabel } from "../song/sectionMatching";
+import { isLineupItemSongId } from "../song/lineupItems";
 import type { PatchFn } from "./useUndoRedoHistory";
 
 // Slide filmstrip editing for the active song: duplicate/merge/split/reorder slides and their backgrounds.
-export function useSlideEditing(song: Song, patch: PatchFn<LumenState>, lineupScope: LineupScope | null) {
+// Edits are built from songBaseSections, never the lineup-aware song view, so lineup backgrounds stay in the lineup.
+export function useSlideEditing(
+  song: Song, songBaseSections: Section[], patch: PatchFn<LumenState>, lineupScope: LineupScope | null
+) {
   const saveLyrics = useCallback((sections: Section[]) => {
+    // Lineup items are edited through their own dialog, never as song overrides.
+    if (isLineupItemSongId(song.id)) return;
     getRepository().setSongOverride(song.id, sections);
     patch((previousState) => ({ songOverrides: { ...previousState.songOverrides, [song.id]: sections } }));
   }, [patch, song.id]);
@@ -38,9 +45,9 @@ export function useSlideEditing(song: Song, patch: PatchFn<LumenState>, lineupSc
   }, [patch]);
 
   const duplicateSlide = useCallback((sectionIndex: number) => {
-    const target = song.sections[sectionIndex];
+    const target = songBaseSections[sectionIndex];
     if (!target) return;
-    const next = song.sections.slice();
+    const next = songBaseSections.slice();
     next.splice(sectionIndex + 1, 0, { ...target, lines: [...target.lines] });
     saveLyrics(next);
     reindexLineupSongLooks(song.id, (lookIds) => {
@@ -48,11 +55,11 @@ export function useSlideEditing(song: Song, patch: PatchFn<LumenState>, lineupSc
       nextLookIds.splice(sectionIndex + 1, 0, nextLookIds[sectionIndex] ?? null);
       return nextLookIds;
     });
-  }, [song.sections, song.id, saveLyrics, reindexLineupSongLooks]);
+  }, [songBaseSections, song.id, saveLyrics, reindexLineupSongLooks]);
 
   const mergeSlideWithNext = useCallback((sectionIndex: number) => {
-    const current = song.sections[sectionIndex];
-    const next = song.sections[sectionIndex + 1];
+    const current = songBaseSections[sectionIndex];
+    const next = songBaseSections[sectionIndex + 1];
     if (!current || !next) return;
     const merged: Section = {
       label: current.label,
@@ -61,7 +68,7 @@ export function useSlideEditing(song: Song, patch: PatchFn<LumenState>, lineupSc
       lookId: current.lookId,
       note: current.note,
     };
-    const updated = song.sections.slice();
+    const updated = songBaseSections.slice();
     updated.splice(sectionIndex, 2, merged);
     saveLyrics(updated);
     reindexLineupSongLooks(song.id, (lookIds) => {
@@ -69,10 +76,10 @@ export function useSlideEditing(song: Song, patch: PatchFn<LumenState>, lineupSc
       nextLookIds.splice(sectionIndex, 2, nextLookIds[sectionIndex] ?? null);
       return nextLookIds;
     });
-  }, [song.sections, song.id, saveLyrics, reindexLineupSongLooks]);
+  }, [songBaseSections, song.id, saveLyrics, reindexLineupSongLooks]);
 
   const splitSlide = useCallback((sectionIndex: number, atLineIndex: number) => {
-    const target = song.sections[sectionIndex];
+    const target = songBaseSections[sectionIndex];
     if (!target || atLineIndex <= 0 || atLineIndex >= target.lines.length) return;
     const firstHalf: Section = {
       label: target.label, lines: target.lines.slice(0, atLineIndex), lineHighlights: target.lineHighlights?.slice(0, atLineIndex),
@@ -82,7 +89,7 @@ export function useSlideEditing(song: Song, patch: PatchFn<LumenState>, lineupSc
       label: target.label, lines: target.lines.slice(atLineIndex), lineHighlights: target.lineHighlights?.slice(atLineIndex),
       lookId: target.lookId, note: target.note,
     };
-    const updated = song.sections.slice();
+    const updated = songBaseSections.slice();
     updated.splice(sectionIndex, 1, firstHalf, secondHalf);
     saveLyrics(updated);
     reindexLineupSongLooks(song.id, (lookIds) => {
@@ -91,11 +98,11 @@ export function useSlideEditing(song: Song, patch: PatchFn<LumenState>, lineupSc
       nextLookIds.splice(sectionIndex, 1, currentLookId, currentLookId);
       return nextLookIds;
     });
-  }, [song.sections, song.id, saveLyrics, reindexLineupSongLooks]);
+  }, [songBaseSections, song.id, saveLyrics, reindexLineupSongLooks]);
 
   const reorderSlides = useCallback((fromIndex: number, toIndex: number) => {
     if (fromIndex === toIndex) return;
-    const updated = song.sections.slice();
+    const updated = songBaseSections.slice();
     const [moved] = updated.splice(fromIndex, 1);
     updated.splice(toIndex, 0, moved);
     saveLyrics(updated);
@@ -105,7 +112,7 @@ export function useSlideEditing(song: Song, patch: PatchFn<LumenState>, lineupSc
       nextLookIds.splice(toIndex, 0, movedLookId);
       return nextLookIds;
     });
-  }, [song.sections, song.id, saveLyrics, reindexLineupSongLooks]);
+  }, [songBaseSections, song.id, saveLyrics, reindexLineupSongLooks]);
 
   // Writes a lookId to slides, scoped to the lineup when editing inside one.
   const setSectionLooks = useCallback((sectionIndexes: number[], lookId: string | undefined) => {
@@ -113,8 +120,7 @@ export function useSlideEditing(song: Song, patch: PatchFn<LumenState>, lineupSc
       const { lineupId, entryId } = lineupScope;
       patch((previousState) => {
         const forLineup = previousState.lineupSongLooks[lineupId] ?? {};
-        // song.sections is already the lineup-aware view, so its length is always correct here.
-        const currentLookIds: (string | null)[] = forLineup[entryId] ?? song.sections.map(() => null);
+        const currentLookIds: (string | null)[] = forLineup[entryId] ?? songBaseSections.map(() => null);
         const nextLookIds = currentLookIds.slice();
         for (const sectionIndex of sectionIndexes) nextLookIds[sectionIndex] = lookId ?? null;
         return {
@@ -127,8 +133,8 @@ export function useSlideEditing(song: Song, patch: PatchFn<LumenState>, lineupSc
       return;
     }
     const sectionIndexSet = new Set(sectionIndexes);
-    saveLyrics(song.sections.map((section, index) => (sectionIndexSet.has(index) ? { ...section, lookId } : section)));
-  }, [lineupScope, song.sections, patch, saveLyrics]);
+    saveLyrics(songBaseSections.map((section, index) => (sectionIndexSet.has(index) ? { ...section, lookId } : section)));
+  }, [lineupScope, songBaseSections, patch, saveLyrics]);
 
   const setSlideLook = useCallback((sectionIndex: number, lookId: string | undefined) => {
     setSectionLooks([sectionIndex], lookId);
@@ -136,21 +142,28 @@ export function useSlideEditing(song: Song, patch: PatchFn<LumenState>, lineupSc
 
   // Applies a background to every slide sharing the current slide's label.
   const applySlideLookToLabel = useCallback((sectionIndex: number, lookId: string | undefined) => {
-    const label = song.sections[sectionIndex]?.label;
+    const label = songBaseSections[sectionIndex]?.label;
     if (label === undefined) return;
-    const matchingIndexes = song.sections.reduce<number[]>(
+    const matchingIndexes = songBaseSections.reduce<number[]>(
       (indexes, section, index) => (section.label === label ? [...indexes, index] : indexes), []
     );
     setSectionLooks(matchingIndexes, lookId);
-  }, [song.sections, setSectionLooks]);
+  }, [songBaseSections, setSectionLooks]);
 
   // Applies a background to every slide of the current song.
   const applyLookToAllSlides = useCallback((lookId: string | undefined) => {
-    setSectionLooks(song.sections.map((_section, index) => index), lookId);
-  }, [song.sections, setSectionLooks]);
+    setSectionLooks(songBaseSections.map((_section, index) => index), lookId);
+  }, [songBaseSections, setSectionLooks]);
+
+  // Saves lyrics re-parsed from the editor, keeping each matched slide's background, note, and lineup backgrounds.
+  const saveEditedLyrics = useCallback((parsedSections: Section[]) => {
+    const matches = matchSectionsByLabel(songBaseSections, parsedSections);
+    saveLyrics(carrySectionExtras(songBaseSections, parsedSections, matches));
+    reindexLineupSongLooks(song.id, (lookIds) => matches.map((previousIndex) => (previousIndex === null ? null : lookIds[previousIndex] ?? null)));
+  }, [songBaseSections, song.id, saveLyrics, reindexLineupSongLooks]);
 
   return {
-    saveLyrics, duplicateSlide, mergeSlideWithNext, splitSlide, reorderSlides,
+    saveLyrics, saveEditedLyrics, duplicateSlide, mergeSlideWithNext, splitSlide, reorderSlides,
     setSlideLook, applySlideLookToLabel, applyLookToAllSlides,
   };
 }

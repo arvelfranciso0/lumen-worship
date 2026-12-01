@@ -24,8 +24,8 @@ export function useKeyboardShortcuts({ go, patch, startPresenting, stopPresentin
         // Routed through stopPresenting so Escape also cancels an in-flight countdown.
         stopPresenting();
         patch({
-          settingsOpen: false, setPanelOpen: false, lyricsEditorOpen: false, uploadOpen: false,
-          lineupModalOpen: false, editingLineupId: null, displaysModalOpen: false, hotkeysOpen: false,
+          settingsOpen: false, lyricsEditorOpen: false, uploadOpen: false,
+          displaysModalOpen: false, hotkeysOpen: false,
           globalSearchOpen: false, globalSearchQuery: "",
           bibleTranslationsPanelOpen: false, sidebarDrawerOpen: false,
         });

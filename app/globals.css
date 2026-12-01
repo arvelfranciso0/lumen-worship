@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Compact spacing for short windows, e.g. laptops with display scaling. */
+@custom-variant short (@media (max-height: 800px));
+
 /* Static font-stack utilities (font-inter, font-poppins, ...) — not runtime
    theme-dependent, so a plain @theme block (not @theme inline) is correct
    here; font-sans/font-serif/font-mono are Tailwind's own built-in theme

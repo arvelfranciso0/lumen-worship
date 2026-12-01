@@ -4,8 +4,9 @@ import { useCallback } from "react";
 import { getRepository } from "@/lib/repository";
 // Plain CJS module shared with the Electron main process.
 import { createEntry, createId } from "../../../electron/lineupEntries.js";
-import type { Lineup, LineupEntry } from "../data";
+import type { Lineup, LineupEntry, LineupItem } from "../data";
 import type { LumenState } from "../lumenState";
+import { lineupItemSongId } from "../song/lineupItems";
 import type { PatchFn } from "./useUndoRedoHistory";
 
 // Drops a lineup's slide backgrounds for entries that are no longer in it.
@@ -31,25 +32,25 @@ function applyLineupChange(previousState: LumenState, updatedLineup: Lineup): Pa
   };
 }
 
-// Create/update/delete/activate a lineup and manage its entries.
+// Create/update/delete a lineup and manage its entries.
 export function useLineupActions(patch: PatchFn<LumenState>) {
   const createLineup = useCallback((name: string, songIds: string[]) => {
     const lineup: Lineup = { id: createId("lineup"), name, entries: songIds.map(createEntry) };
     getRepository().upsertLineup(lineup);
+    // Not activated here; a lineup becomes the running set when one of its songs is picked.
     patch((previousState) => ({
       lineups: [lineup, ...previousState.lineups],
-      setEntries: lineup.entries, setName: name, activeLineupId: lineup.id,
       lineupModalOpen: false, editingLineupId: null,
     }));
   }, [patch]);
 
-  // Keeps existing entries of still-selected songs, appends newly selected songs, and drops deselected ones.
+  // Keeps items and still-selected songs, appends newly selected songs, and drops deselected ones.
   const updateLineup = useCallback((lineupId: string, name: string, songIds: string[]) => {
     patch((previousState) => {
       const targetLineup = previousState.lineups.find((lineup) => lineup.id === lineupId);
       if (!targetLineup) return { lineupModalOpen: false, editingLineupId: null };
       const selectedSongIds = new Set(songIds);
-      const keptEntries = targetLineup.entries.filter((entry) => selectedSongIds.has(entry.songId));
+      const keptEntries = targetLineup.entries.filter((entry) => entry.item || selectedSongIds.has(entry.songId));
       const keptSongIds = new Set(keptEntries.map((entry) => entry.songId));
       const addedEntries = songIds.filter((songId) => !keptSongIds.has(songId)).map(createEntry);
       const updatedLineup: Lineup = { ...targetLineup, name, entries: [...keptEntries, ...addedEntries] };
@@ -68,15 +69,6 @@ export function useLineupActions(patch: PatchFn<LumenState>) {
         // Clears the header's set name/count when the active lineup is deleted.
         ...(previousState.activeLineupId === lineupId ? { setName: "Untitled set", activeLineupId: null } : {}),
       };
-    });
-  }, [patch]);
-
-  const activateLineup = useCallback((lineupId: string) => {
-    patch((previousState) => {
-      const targetLineup = previousState.lineups.find((lineup) => lineup.id === lineupId);
-      return targetLineup
-        ? { setEntries: targetLineup.entries, setName: targetLineup.name, activeLineupId: lineupId, setPanelOpen: false }
-        : {};
     });
   }, [patch]);
 
@@ -109,6 +101,17 @@ export function useLineupActions(patch: PatchFn<LumenState>) {
     });
   }, [mutateLineupEntries]);
 
+  // Appends a standby or scripture step; returns the new entry id.
+  const addLineupItem = useCallback((lineupId: string, item: LineupItem) => {
+    const entryId = createId("entry");
+    mutateLineupEntries(lineupId, (entries) => [...entries, { id: entryId, songId: lineupItemSongId(entryId), item }]);
+    return entryId;
+  }, [mutateLineupEntries]);
+
+  const updateLineupItem = useCallback((lineupId: string, entryId: string, item: LineupItem) => {
+    mutateLineupEntries(lineupId, (entries) => entries.map((entry) => (entry.id === entryId ? { ...entry, item } : entry)));
+  }, [mutateLineupEntries]);
+
   const removeSongFromLineup = useCallback((lineupId: string, entryId: string) => {
     mutateLineupEntries(lineupId, (entries) => entries.filter((entry) => entry.id !== entryId));
   }, [mutateLineupEntries]);
@@ -122,7 +125,7 @@ export function useLineupActions(patch: PatchFn<LumenState>) {
   }, [patch]);
 
   return {
-    createLineup, updateLineup, deleteLineup, activateLineup, reorderLineupSongs,
-    addSongToLineup, removeSongFromLineup, renameLineup,
+    createLineup, updateLineup, deleteLineup, reorderLineupSongs,
+    addSongToLineup, addLineupItem, updateLineupItem, removeSongFromLineup, renameLineup,
   };
 }

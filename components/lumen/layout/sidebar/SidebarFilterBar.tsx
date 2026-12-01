@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { CHIPS, SORTS } from "../../data";
+import { CHIPS } from "../../data";
 import { InteractiveButton, InteractiveInput } from "../../ui/Interactive";
 import type { UseLumen } from "../../useLumen";
 
@@ -16,7 +16,7 @@ type SidebarFilterBarProps = {
   resultCount: string;
 };
 
-// Search box, Bible-reference shortcut, song category chips, and sort/result count.
+// Search box, Bible-reference shortcut, song category chips, and Bible result count.
 export function SidebarFilterBar({
   lumen, bible, bibleTarget, onGoToBibleQuery, hasBibleTranslations, resultCount,
 }: SidebarFilterBarProps) {
@@ -66,19 +66,9 @@ export function SidebarFilterBar({
         </div>
       )}
 
-      {(!bible || hasBibleTranslations) && (
-        <div className="flex items-center justify-between">
-          <div className="text-[11px] text-faint font-medium tracking-[.04em] uppercase">
-            {resultCount}
-          </div>
-          {!bible && (
-            <InteractiveButton
-              onClick={() => patch((previousState) => ({ sort: SORTS[(SORTS.indexOf(previousState.sort) + 1) % SORTS.length] }))}
-              className="text-[12px] text-muted border-none cursor-pointer px-1 py-0.5 flex items-center gap-1.25 hover:text-text"
-            >
-              Sort: {state.sort} <span className="text-faint">⇅</span>
-            </InteractiveButton>
-          )}
+      {bible && hasBibleTranslations && (
+        <div className="text-[11px] text-faint font-medium tracking-[.04em] uppercase">
+          {resultCount}
         </div>
       )}
     </>

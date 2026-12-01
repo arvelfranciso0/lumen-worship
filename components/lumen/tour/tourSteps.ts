@@ -8,7 +8,7 @@ export type TourContext = {
 };
 
 // Where a step's target element lives; the tour opens the surface to step onto it and closes it to step off.
-export type TourSurface = "page" | "bibleTranslations" | "songEditor" | "lineupModal" | "bibleCompare";
+export type TourSurface = "page" | "bibleTranslations" | "songEditor" | "lineupModal";
 
 // A single step in a tour sequence.
 export type TourStep = {
@@ -87,28 +87,14 @@ const ALL_STEPS: Record<TourMode, TourStep[]> = {
     },
     {
       target: "bible-nav",
-      title: "Pick a book and chapter",
-      body: "Books on the left, that book's chapters on the right. Typing a reference in the search box — “John 3:16” — jumps straight there.",
-      when: hasTranslations,
-    },
-    {
-      target: "bible-verse",
-      title: "Pick a verse",
-      body: "Each verse is its own slide. Click one to make it live; the arrow keys and transport buttons then step through, crossing into the next chapter or book on their own.",
+      title: "Pick a book, chapter, and verse",
+      body: "Books on the left; pick a chapter, then a verse number — ← goes back to chapters. Each verse is its own slide, and the arrow keys step through on their own. Typing a reference in the search box — “John 3:16” — jumps straight there.",
       when: hasTranslations,
     },
     // --- Comparing translations: only offered once there are two to compare. ---
     {
-      target: "bible-compare-toggle",
-      surface: "bibleCompare",
-      title: "Compare translations",
-      body: "Switch to Compare to see the same verse in two different translations side by side, instead of just the one you're browsing.",
-      when: hasMultipleTranslations,
-    },
-    {
       target: "bible-compare-versions",
-      surface: "bibleCompare",
-      title: "Choose the two versions",
+      title: "Compare two translations",
       body: "The first dropdown shows your current version; the second — Compare with… — picks the translation to set beside it. Once both are chosen, that verse's text renders in both wordings, side by side.",
       when: hasMultipleTranslations,
     },

@@ -2,11 +2,15 @@
 
 import { cx } from "../../cx";
 import { InteractiveButton } from "../../ui/Interactive";
+import { NewLineupIcon, UploadIcon } from "../../ui/icons";
 import type { UseLumen } from "../../useLumen";
 
-// Song library list: search results, favorites, reprise/delete actions.
+const HEADER_ICON_BUTTON_CLASS =
+  "w-7 h-7 flex items-center justify-center border-none bg-transparent p-0 cursor-pointer text-accent transition-colors hover:text-text";
+
+// Song library list with search results and a favorite marker.
 export function SongList({ lumen }: { lumen: UseLumen }) {
-  const { state, patch, list, duplicateSongAsReprise, toggleFavorite, deleteSong, askConfirm } = lumen;
+  const { state, patch, list } = lumen;
 
   return (
     <div className="flex-1 overflow-y-auto p-[10px_10px_20px]">
@@ -14,19 +18,23 @@ export function SongList({ lumen }: { lumen: UseLumen }) {
         <div className="text-[11px] font-semibold tracking-[.06em] uppercase text-faint">
           Library
         </div>
-        <div className="flex gap-2.5">
+        <div className="flex gap-1">
           <InteractiveButton
             onClick={() => patch({ lineupModalOpen: true, editingLineupId: null })}
-            className="text-[11.5px] font-semibold text-accent border-none cursor-pointer px-1 py-0.5 hover:text-text"
+            title="New lineup"
+            aria-label="New lineup"
+            className={HEADER_ICON_BUTTON_CLASS}
           >
-            + New lineup
+            <NewLineupIcon className="w-4.5 h-4.5" />
           </InteractiveButton>
           <InteractiveButton
             data-tour="upload"
             onClick={() => patch({ songEditorOpen: true, songEditorMode: "create" })}
-            className="text-[11.5px] font-semibold text-accent border-none cursor-pointer px-1 py-0.5 hover:text-text"
+            title="Upload song"
+            aria-label="Upload song"
+            className={HEADER_ICON_BUTTON_CLASS}
           >
-            + Upload song
+            <UploadIcon className="w-4.5 h-4.5" />
           </InteractiveButton>
         </div>
       </div>
@@ -45,70 +53,29 @@ export function SongList({ lumen }: { lumen: UseLumen }) {
       ) : (
       <div className="flex flex-col gap-1.5">
         {list.map((songEntry) => {
-          const on = songEntry.id === state.songId;
-          const fav = !!state.favs[songEntry.id];
+          // Only marks the song when it was picked here, not when it's live from a lineup.
+          const on = state.mode === "songs" && songEntry.id === state.songId;
           return (
             <div
               key={songEntry.id}
-              onClick={() => patch({ songId: songEntry.id, idx: 0 })}
+              onClick={() => patch({ mode: "songs", songId: songEntry.id, liveEntryId: null, liveLineupId: null, idx: 0 })}
+              title={[songEntry.title, songEntry.artist, songEntry.bpm, songEntry.tags.join(", ")].filter(Boolean).join(" · ")}
               className={cx(
-                "p-[11px_12px_10px] rounded-xl cursor-pointer border",
+                "p-[8px_10px] rounded-xl cursor-pointer border",
                 on
                   ? "border-accent bg-accent-soft shadow-[0_0_0_3px_var(--accent-soft)]"
                   : "border-border bg-panel2 shadow-none"
               )}
             >
-              <div className="flex items-start gap-2.5">
-                <div className="flex-1 min-w-0">
-                  <div className="text-[13.5px] font-semibold tracking-[-0.01em] truncate">
+              <div className="flex items-center gap-2">
+                <div className="flex-1 min-w-0 flex items-baseline gap-2">
+                  <span className="flex-none max-w-[70%] text-[13.5px] font-semibold tracking-[-0.01em] truncate">
                     {songEntry.title}
-                  </div>
-                  <div className="text-[12px] text-muted mt-0.5 truncate">
+                  </span>
+                  <span className="min-w-0 text-[12px] text-muted truncate">
                     {songEntry.artist}
-                  </div>
+                  </span>
                 </div>
-                    <button
-                      onClick={(clickEvent) => { clickEvent.stopPropagation(); duplicateSongAsReprise(songEntry.id); }}
-                      className="border-none cursor-pointer text-[12px] leading-none p-0.5 text-faint hover:text-text"
-                      title="Duplicate as reprise"
-                    >
-                      ⧉
-                    </button>
-                    <button
-                      onClick={(clickEvent) => { clickEvent.stopPropagation(); toggleFavorite(songEntry.id); }}
-                      className={cx("border-none cursor-pointer text-[14px] leading-none p-0.5", fav ? "text-warn" : "text-faint")}
-                    >
-                      ★
-                    </button>
-                    {songEntry.id.startsWith("custom-") && (
-                      <button
-                        onClick={(clickEvent) => {
-                          clickEvent.stopPropagation();
-                          askConfirm({
-                            title: "Delete song?", body: songEntry.title, danger: true,
-                            onConfirm: () => deleteSong(songEntry.id),
-                          });
-                        }}
-                        className="border-none cursor-pointer text-[13px] leading-none p-0.5 text-faint hover:text-danger"
-                        title="Delete song"
-                      >
-                        ✕
-                      </button>
-                    )}
-              </div>
-              <div className="flex items-center gap-1.5 mt-2.25">
-                {songEntry.key && (
-                  <span className="font-mono text-[10px] text-text bg-raise border border-border p-[2px_6px] rounded-[5px]">
-                    {songEntry.key}
-                  </span>
-                )}
-                <span className="font-mono text-[10px] text-faint">{songEntry.bpm}</span>
-                <div className="flex-1" />
-                {songEntry.tags.slice(0, 2).map((tag) => (
-                  <span key={tag} className="text-[10.5px] text-muted bg-panel2 border border-border p-[2px_7px] rounded-5">
-                    {tag}
-                  </span>
-                ))}
               </div>
             </div>
           );

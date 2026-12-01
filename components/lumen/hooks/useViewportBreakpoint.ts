@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 export type Breakpoint = "mobile" | "tablet" | "desktop";
 
 const MOBILE_MAX_WIDTH = 767;
-const TABLET_MAX_WIDTH = 1279;
+const TABLET_MAX_WIDTH = 1023;
 
 function resolveBreakpoint(width: number): Breakpoint {
   if (width <= MOBILE_MAX_WIDTH) return "mobile";

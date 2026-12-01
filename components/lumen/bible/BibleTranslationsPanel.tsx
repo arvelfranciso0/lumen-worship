@@ -33,7 +33,7 @@ export function BibleTranslationsPanel({ lumen }: { lumen: UseLumen }) {
           <div className="text-[16px] font-semibold tracking-[-0.02em]">Bible Translations</div>
           <InteractiveButton
             onClick={close}
-            className="w-8 h-8 rounded-2.25 border border-border bg-panel2 text-muted cursor-pointer hover:text-text hover:bg-raise"
+            className="w-8 h-8 flex-none flex items-center justify-center border-none bg-transparent p-0 cursor-pointer transition-colors text-muted text-[15px] hover:text-text"
           >
             ✕
           </InteractiveButton>
@@ -84,7 +84,7 @@ export function BibleTranslationsPanel({ lumen }: { lumen: UseLumen }) {
                   </div>
                   <button
                     onClick={() => removeBibleTranslation(translation.code)}
-                    className="w-7 h-7 rounded-full border border-border bg-panel text-muted text-[12px] cursor-pointer flex items-center justify-center hover:text-text"
+                    className="w-7 h-7 flex-none flex items-center justify-center border-none bg-transparent p-0 cursor-pointer transition-colors text-muted text-[13px] hover:text-text"
                     title="Remove translation"
                   >
                     ✕

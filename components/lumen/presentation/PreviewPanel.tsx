@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { cx } from "../cx";
+import { LAYOUT_SIZE_LIMITS, PREVIEW_VIEWPORT_SHARE } from "../data";
 import type { UseLumen } from "../useLumen";
 import { useSlideTransition } from "../hooks/useSlideTransition";
 import type { Breakpoint } from "../hooks/useViewportBreakpoint";
@@ -12,6 +13,7 @@ import { PreviewThumbnail } from "./PreviewThumbnail";
 import { ProgressBar } from "./ProgressBar";
 import { TransportControls } from "./TransportControls";
 import { OutputActionsRow } from "./OutputActionsRow";
+import { PresentButton } from "./PresentButton";
 import { ConnectedOutputsList } from "./ConnectedOutputsList";
 import { OperatorNotes } from "./OperatorNotes";
 
@@ -21,11 +23,16 @@ export function PreviewPanel({ lumen, breakpoint }: { lumen: UseLumen; breakpoin
     state, patch, go, cur, nxt, prv, idx, hidden, look, allLooks, lyricFamily,
     outputAspectRatio, outputStatus, boundaryPrevLabel, boundaryNextLabel, startPresenting,
     canGoNext, canGoPrev, atEndOverflow, atStartOverflow, slideCount, isPresenting,
+    stopPresenting, presentCountdown,
   } = lumen;
 
   const isMobile = breakpoint === "mobile";
   // Panel width: fixed on tablet, draggable on desktop.
-  const panelWidth = isMobile ? undefined : breakpoint === "tablet" ? 320 : state.layoutSizes.previewWidth;
+  const panelWidth = isMobile
+    ? undefined
+    : breakpoint === "tablet"
+      ? "320px"
+      : `min(${state.layoutSizes.previewWidth}px, max(${LAYOUT_SIZE_LIMITS.previewWidth.min}px, ${PREVIEW_VIEWPORT_SHARE}))`;
 
   // Per-slide background look, falling back to the global look.
   const curLook = useMemo(() => (cur.lookId && allLooks.find((l) => l.id === cur.lookId)) || look, [cur, allLooks, look]);
@@ -45,7 +52,7 @@ export function PreviewPanel({ lumen, breakpoint }: { lumen: UseLumen; breakpoin
   return (
     <div
       className={cx(
-        "flex flex-col gap-3.5 bg-panel2 overflow-hidden self-stretch box-border p-3.5",
+        "flex flex-col gap-3.5 short:gap-2.5 bg-panel2 overflow-hidden self-stretch box-border p-3.5 short:p-2.5",
         isMobile ? "flex-1 min-w-0" : "flex-none",
         // Desktop gets its divider from the resize handle beside it; only tablet
         // (which has no handle) needs a border of its own here.
@@ -54,7 +61,7 @@ export function PreviewPanel({ lumen, breakpoint }: { lumen: UseLumen; breakpoin
       style={panelWidth === undefined ? undefined : { width: panelWidth }}
     >
       {/* Fixed top section: live output, previous/next, progress, transport. */}
-      <div className="flex-none flex flex-col gap-3.5">
+      <div className="flex-none flex flex-col gap-3.5 short:gap-2.5">
         <LiveOutputBox
           liveOutputRef={liveOutputRef}
           cur={cur}
@@ -115,7 +122,14 @@ export function PreviewPanel({ lumen, breakpoint }: { lumen: UseLumen; breakpoin
           black={state.black}
           onToggleBlank={() => patch((previousState) => ({ blank: !previousState.blank, black: false }))}
           onToggleBlack={() => patch((previousState) => ({ black: !previousState.black, blank: false }))}
-          onFullscreen={startPresenting}
+          presentButton={
+            <PresentButton
+              isPresenting={isPresenting}
+              presentCountdown={presentCountdown}
+              startPresenting={startPresenting}
+              stopPresenting={stopPresenting}
+            />
+          }
         />
 
         <ConnectedOutputsList

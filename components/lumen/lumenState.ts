@@ -5,6 +5,7 @@ import {
   type LyricStyle, type Section, type Song, type TourMode, type TourSeenFlags,
 } from "./data";
 import { DEFAULT_TRANSITION_MS } from "./hooks/useSlideTransition";
+import type { SlideGrouping } from "./song/slideGrouping";
 
 export type Mode = "songs" | "bible" | "lineups";
 
@@ -45,9 +46,10 @@ export type LumenState = {
   setEntries: LineupEntry[];
   // Which set entry the live song was reached through, so repeated songs navigate in order. Not persisted.
   liveEntryId: string | null;
+  // The lineup the live song was picked from; scopes its backgrounds regardless of which tab is browsed.
+  liveLineupId: string | null;
   setName: string;
   activeLineupId: string | null;
-  setPanelOpen: boolean;
   songOverrides: Record<string, Section[]>;
   lyricsEditorOpen: boolean;
   customSongs: Song[];
@@ -76,6 +78,8 @@ export type LumenState = {
 
   // ---- Redesign additions (persisted) ----
   performanceMode: boolean;
+  // Operator-window zoom factor from Settings "Interface size"; desktop app only.
+  uiScale: number;
   transitionType: "cut" | "fade" | "slide" | "zoom" | "push";
   transitionDurationMs: number;
   operatorNotes: string;
@@ -87,11 +91,9 @@ export type LumenState = {
 
   // ---- Redesign additions (ephemeral — never persisted) ----
   confirmDialog: ConfirmDialogState | null;
-  saveStatus: "idle" | "saving" | "saved";
   displaysModalOpen: boolean;
   bibleTranslationsPanelOpen: boolean;
   // In-panel UI state for the Backgrounds/Transitions panels.
-  transitionRowOpen: boolean;
   backgroundCategory: string;
   backgroundApplyAllArmed: boolean;
   operatorNotesOpen: boolean;
@@ -103,9 +105,16 @@ export type LumenState = {
   globalSearchQuery: string;
   songEditorOpen: boolean;
   songEditorMode: "create" | "edit";
-  bibleSubTab: "browse" | "compare";
   // Session-only key transpose for the operator view; not persisted or sent to the output.
   transposeSemitones: number;
+  // Open scripture editor for a lineup item; entryId is null when adding a new one.
+  lineupItemDialog: { lineupId: string; entryId: string | null } | null;
+  // Which sidebar tab is being browsed; separate from `mode`, which is what's loaded/live.
+  sidebarTab: Mode;
+  // Whether the sidebar shows the Media (backgrounds) tab instead of the current mode's content.
+  mediaTabOpen: boolean;
+  // How the slides grid groups slides: by section, by section type, or not at all.
+  slideGrouping: SlideGrouping;
   // Sidebar drawer open state; tablet/mobile only.
   sidebarDrawerOpen: boolean;
   // Mobile single-pane view switcher, driven by MobileTabBar.tsx.
@@ -142,8 +151,8 @@ export const INITIAL_STATE: LumenState = {
   look: "aurora", scale: 1, presenting: false, presentCountdown: null, blank: false, black: false,
   settingsOpen: false, font: DEFAULT_LYRIC_FONT, theme: null,
   mode: "songs", book: "Genesis", chapter: 1, trans: DEFAULT_TRANSLATION,
-  setEntries: ["s1", "s3", "s4", "s6"].map((songId) => ({ id: "entry-" + songId, songId })), liveEntryId: null,
-  setName: "Set 1", activeLineupId: null, setPanelOpen: false,
+  setEntries: ["s1", "s3", "s4", "s6"].map((songId) => ({ id: "entry-" + songId, songId })), liveEntryId: null, liveLineupId: null,
+  setName: "Set 1", activeLineupId: null,
   songOverrides: {}, lyricsEditorOpen: false,
   customSongs: [], uploadOpen: false,
   lineups: [], lineupModalOpen: false, editingLineupId: null, viewingLineupId: null,
@@ -156,20 +165,20 @@ export const INITIAL_STATE: LumenState = {
   autoUpdateEnabled: false, betaUpdatesEnabled: false,
   hasSeenOnboarding: false,
 
-  performanceMode: false,
+  performanceMode: false, uiScale: 1,
   transitionType: "cut", transitionDurationMs: DEFAULT_TRANSITION_MS,
   operatorNotes: "",
   tourSeen: TOUR_SEEN_DEFAULT, deletedLookIds: [],
   songMetaOverrides: {},
   lineupSongLooks: {},
 
-  confirmDialog: null, saveStatus: "idle",
+  confirmDialog: null,
   displaysModalOpen: false, hotkeysOpen: false, globalSearchOpen: false, globalSearchQuery: "",
   bibleTranslationsPanelOpen: false,
-  transitionRowOpen: true, backgroundCategory: "All", backgroundApplyAllArmed: false,
+  backgroundCategory: "All", backgroundApplyAllArmed: false,
   operatorNotesOpen: false, liveSelection: null, highlightColor: "#fde047",
   songEditorOpen: false, songEditorMode: "create",
-  bibleSubTab: "browse", transposeSemitones: 0,
+  transposeSemitones: 0, lineupItemDialog: null, sidebarTab: "songs", mediaTabOpen: false, slideGrouping: "section",
   sidebarDrawerOpen: false, mobileView: "slides",
   tourStep: 0, tourMode: null, compareMode: null,
 };

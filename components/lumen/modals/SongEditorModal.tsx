@@ -40,7 +40,7 @@ export function SongEditorModal({ lumen }: { lumen: UseLumen }) {
           </div>
           <InteractiveButton
             onClick={close}
-            className="w-8 h-8 rounded-2.25 border border-border bg-panel2 text-muted cursor-pointer hover:text-text hover:bg-raise"
+            className="w-8 h-8 flex-none flex items-center justify-center border-none bg-transparent p-0 cursor-pointer transition-colors text-muted text-[15px] hover:text-text"
           >
             ✕
           </InteractiveButton>

@@ -2,15 +2,16 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  bibleHighlightKey, bookAbbreviation, LOOKS, LYRIC_FONTS, SONGS, type LyricFontId,
+  bibleHighlightKey, bookAbbreviation, LOOKS, LYRIC_FONTS, SONGS, type LyricFontId, type Song,
 } from "./data";
+import { lineupItemSong } from "./song/lineupItems";
 import {
   findSetEntryIndex, formatVerseLabel, PAST_START_INDEX, resolveAdjacentSetSong, resolveDeckStep, resolveNextVerse,
   resolvePreviousVerse, type SetSongPosition, type VersePosition,
 } from "./song/navigation";
 import { getElectronDisplay, type OutputState } from "./electron-bridges/electronDisplay";
 import { fitForLines } from "./presentation/stage";
-import { chipBase, pill, tabStyle, toolBtn } from "./styles/lumenStyles";
+import { chipBase, pill, toolBtn } from "./styles/lumenStyles";
 import {
   BLANK_SLIDE, HISTORY_TRACKED_KEYS, INITIAL_STATE, UNDO_STACK_CAP, type ConfirmDialogState, type LineupScope, type Slide,
 } from "./lumenState";
@@ -82,18 +83,40 @@ export function useLumen(props: LumenProps = {}) {
     [state.customBackgrounds, state.deletedLookIds]
   );
 
-  // Which lineup entry the currently-viewed song's background edits should be scoped to.
+  // The lineup entry the live song came from; only set when it was picked from a lineup, never by browsing tabs.
   const lineupScope = useMemo<LineupScope | null>(() => {
-    const candidateId = state.viewingLineupId ?? state.activeLineupId;
-    if (!candidateId) return null;
-    const candidateLineup = state.lineups.find((lineup) => lineup.id === candidateId);
-    if (!candidateLineup) return null;
-    const entryIndex = findSetEntryIndex(candidateLineup.entries, state.liveEntryId, state.songId);
-    return entryIndex === -1 ? null : { lineupId: candidateId, entryId: candidateLineup.entries[entryIndex].id };
-  }, [state.viewingLineupId, state.activeLineupId, state.lineups, state.songId, state.liveEntryId]);
+    if (state.mode !== "lineups" || !state.liveLineupId) return null;
+    const liveLineup = state.lineups.find((lineup) => lineup.id === state.liveLineupId);
+    if (!liveLineup) return null;
+    const entryIndex = findSetEntryIndex(liveLineup.entries, state.liveEntryId, state.songId);
+    return entryIndex === -1 ? null : { lineupId: liveLineup.id, entryId: liveLineup.entries[entryIndex].id };
+  }, [state.mode, state.liveLineupId, state.lineups, state.songId, state.liveEntryId]);
+
+  // Lineup items (standby, scripture) presented as read-only songs, keyed by their synthetic songId.
+  const itemSongsById = useMemo(() => {
+    const itemSongs = new Map<string, Song>();
+    for (const lineup of state.lineups) {
+      for (const entry of lineup.entries) {
+        if (entry.item) itemSongs.set(entry.songId, lineupItemSong({ ...entry, item: entry.item }));
+      }
+    }
+    return itemSongs;
+  }, [state.lineups]);
+
+  // Looks up a library song or a lineup item by songId.
+  const findSong = useCallback(
+    (songId: string) => allSongs.find((candidate) => candidate.id === songId) ?? itemSongsById.get(songId),
+    [allSongs, itemSongsById]
+  );
+
+  // The current song's own sections, without any lineup-scoped backgrounds; edits are always saved from these.
+  const songBaseSections = useMemo(() => {
+    const baseSong = findSong(state.songId) || allSongs[0];
+    return state.songOverrides[baseSong.id] ?? baseSong.sections;
+  }, [state.songId, state.songOverrides, findSong, allSongs]);
 
   const song = useMemo(() => {
-    const baseSong = allSongs.find((candidate) => candidate.id === state.songId) || allSongs[0];
+    const baseSong = findSong(state.songId) || allSongs[0];
     const override = state.songOverrides[baseSong.id];
     const baseSections = override ?? baseSong.sections;
     if (!lineupScope) return override ? { ...baseSong, sections: baseSections } : baseSong;
@@ -105,20 +128,13 @@ export function useLumen(props: LumenProps = {}) {
       return { ...section, lookId };
     });
     return { ...baseSong, sections };
-  }, [state.songId, state.songOverrides, allSongs, lineupScope, state.lineupSongLooks, allLooks]);
+  }, [state.songId, state.songOverrides, findSong, allSongs, lineupScope, state.lineupSongLooks, allLooks]);
   const look = useMemo(() => allLooks.find((lookEntry) => lookEntry.id === state.look) || allLooks[0] || LOOKS[0], [allLooks, state.look]);
 
-  // The running set's entries paired with their songs; entries whose song no longer exists are skipped.
-  const setSongs = useMemo(
-    () => state.setEntries.flatMap((entry) => {
-      const setSong = allSongs.find((candidate) => candidate.id === entry.songId);
-      return setSong ? [{ entryId: entry.id, song: setSong }] : [];
-    }),
-    [state.setEntries, allSongs]
-  );
-
-  const { createLineup, updateLineup, deleteLineup, activateLineup, reorderLineupSongs, addSongToLineup, removeSongFromLineup, renameLineup } =
-    useLineupActions(patch);
+  const {
+    createLineup, updateLineup, deleteLineup, reorderLineupSongs, addSongToLineup, addLineupItem, updateLineupItem,
+    removeSongFromLineup, renameLineup,
+  } = useLineupActions(patch);
 
   const { adjustLayoutSize, toggleLayoutPanel, resetLayout } = useLayoutPanels(patch);
 
@@ -126,8 +142,10 @@ export function useLumen(props: LumenProps = {}) {
 
   const { addSong, toggleFavorite, deleteSong, setSongMetaOverride, duplicateSongAsReprise } = useSongActions(patch, allSongs, state.songOverrides);
 
-  const { saveLyrics, duplicateSlide, mergeSlideWithNext, splitSlide, reorderSlides, setSlideLook, applySlideLookToLabel, applyLookToAllSlides } =
-    useSlideEditing(song, patch, lineupScope);
+  const {
+    saveLyrics, saveEditedLyrics, duplicateSlide, mergeSlideWithNext, splitSlide, reorderSlides, setSlideLook,
+    applySlideLookToLabel, applyLookToAllSlides,
+  } = useSlideEditing(song, songBaseSections, patch, lineupScope);
 
   const askConfirm = useCallback((options: ConfirmDialogState) => {
     patch({ confirmDialog: options });
@@ -175,8 +193,8 @@ export function useLumen(props: LumenProps = {}) {
   const sectionCountOf = useCallback((songId: string) => {
     const override = state.songOverrides[songId];
     if (override) return override.length;
-    return allSongs.find((candidate) => candidate.id === songId)?.sections.length ?? 0;
-  }, [state.songOverrides, allSongs]);
+    return findSong(songId)?.sections.length ?? 0;
+  }, [state.songOverrides, findSong]);
 
   // Steps one slide/verse in either direction, crossing chapter/book/set boundaries where applicable.
   const go = useCallback((direction: number) => {
@@ -202,7 +220,10 @@ export function useLumen(props: LumenProps = {}) {
           previousState.setEntries, previousState.liveEntryId, previousState.songId, direction, sectionCountOf
         );
         if (neighbour) {
-          return { ...previousState, songId: neighbour.songId, liveEntryId: neighbour.entryId, idx: neighbour.idx };
+          return {
+            ...previousState, songId: neighbour.songId, liveEntryId: neighbour.entryId,
+            liveLineupId: previousState.activeLineupId, idx: neighbour.idx,
+          };
         }
       }
 
@@ -261,7 +282,7 @@ export function useLumen(props: LumenProps = {}) {
   // Builds a preview Slide for a neighbouring song in the running set.
   const setSongSlideAt = useCallback((neighbour: SetSongPosition | null): Slide | undefined => {
     if (!neighbour) return undefined;
-    const baseSong = allSongs.find((candidate) => candidate.id === neighbour.songId);
+    const baseSong = findSong(neighbour.songId);
     if (!baseSong) return undefined;
     const sections = state.songOverrides[neighbour.songId] ?? baseSong.sections;
     const section = sections[neighbour.idx];
@@ -277,7 +298,7 @@ export function useLumen(props: LumenProps = {}) {
       label: section.label, lines: section.lines, lineHighlights: section.lineHighlights,
       slideNumber: neighbour.idx + 1, caption: "", lookId, note: section.note,
     };
-  }, [allSongs, state.songOverrides, state.activeLineupId, state.lineupSongLooks, allLooks]);
+  }, [findSong, state.songOverrides, state.activeLineupId, state.lineupSongLooks, allLooks]);
 
   // Previous/Next up previews mirror whatever go() would actually land on.
   const lineups = state.mode === "lineups";
@@ -323,7 +344,7 @@ export function useLumen(props: LumenProps = {}) {
     return lineups ? "Start of set" : "Start of song";
   }, [prv, bible, lineups]);
 
-  const { applyLiveHighlight, removeLiveHighlight } = useLiveHighlighting(bible, state, idx, vnum, song, patch, saveLyrics);
+  const { applyLiveHighlight, removeLiveHighlight } = useLiveHighlighting(bible, state, idx, vnum, songBaseSections, patch, saveLyrics);
 
   // Recomputes only when its own inputs change, not on every patch().
   const list = useMemo(() => {
@@ -381,10 +402,10 @@ export function useLumen(props: LumenProps = {}) {
 
   return {
     state, patch, theme, accent, ref, passage, vnum, vlabel, song, look, allLooks, slides, go, idx, cur, nxt, prv, hidden,
-    bible, list, chipBase, tabStyle, pill, toolBtn, lyricFamily, fit,
-    setSongs, lineupScope, saveLyrics, applyLiveHighlight, removeLiveHighlight, addSong, deleteSong, allSongs, toggleFavorite,
-    createLineup, updateLineup, deleteLineup, activateLineup, reorderLineupSongs,
-    addSongToLineup, removeSongFromLineup, renameLineup,
+    bible, list, chipBase, pill, toolBtn, lyricFamily, fit,
+    lineupScope, saveLyrics, saveEditedLyrics, applyLiveHighlight, removeLiveHighlight, addSong, deleteSong, allSongs, toggleFavorite,
+    createLineup, updateLineup, deleteLineup, reorderLineupSongs,
+    addSongToLineup, addLineupItem, updateLineupItem, removeSongFromLineup, renameLineup, findSong,
     adjustLayoutSize, toggleLayoutPanel, resetLayout, addBackground, deleteBackground,
     bibleBooks, currentBook, currentTransMeta, shortTransLabel, outputStatus, outputAspectRatio, secondaryDisplayAvailable,
     importBibleTranslation, removeBibleTranslation, openBibleDownloadsPage, bibleImportError,

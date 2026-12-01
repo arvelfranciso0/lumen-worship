@@ -1,40 +1,42 @@
 "use client";
 
 import { cx } from "../cx";
+import { ScreenBlackIcon, ScreenBlankIcon } from "../ui/icons";
 
-// Blank/Black/Fullscreen quick actions for the audience output.
+const ACTION_BUTTON_CLASS =
+  "w-9 h-9 flex-none flex items-center justify-center border-none bg-transparent p-0 cursor-pointer transition-colors";
+
+// Blank/Black/Present icon actions for the audience output.
 export function OutputActionsRow({
-  blank, black, onToggleBlank, onToggleBlack, onFullscreen,
+  blank, black, onToggleBlank, onToggleBlack, presentButton,
 }: {
-  blank: boolean; black: boolean; onToggleBlank: () => void; onToggleBlack: () => void; onFullscreen: () => void;
+  blank: boolean; black: boolean; onToggleBlank: () => void; onToggleBlack: () => void;
+  presentButton: React.ReactNode;
 }) {
+  const blankTitle = blank ? "Show lyrics again" : "Blank (hide lyrics, keep background)";
+  const blackTitle = black ? "Show output again" : "Black (black out the screen)";
+
   return (
-    <div className="flex gap-2 flex-none mt-3 pt-3 border-t border-border" data-tour="transport">
+    <div className="flex items-center justify-around flex-none mt-3 pt-3 border-t border-border" data-tour="transport">
       <button
         onClick={onToggleBlank}
-        className={cx(
-          "flex-1 h-7.5 rounded-2 cursor-pointer text-[11.5px] font-medium flex items-center justify-center gap-1.5 border",
-          blank ? "border-transparent bg-accent text-white hover:brightness-110" : "border-border bg-panel2 text-muted hover:bg-raise hover:text-text"
-        )}
+        title={blankTitle}
+        aria-label={blankTitle}
+        aria-pressed={blank}
+        className={cx(ACTION_BUTTON_CLASS, blank ? "text-accent" : "text-muted hover:text-text")}
       >
-        <span className="text-[12px]">▢</span>Blank
+        <ScreenBlankIcon className="w-5 h-5" />
       </button>
       <button
         onClick={onToggleBlack}
-        className={cx(
-          "flex-1 h-7.5 rounded-2 cursor-pointer text-[11.5px] font-medium flex items-center justify-center gap-1.5 border",
-          black ? "border-transparent bg-accent text-white hover:brightness-110" : "border-border bg-panel2 text-muted hover:bg-raise hover:text-text"
-        )}
+        title={blackTitle}
+        aria-label={blackTitle}
+        aria-pressed={black}
+        className={cx(ACTION_BUTTON_CLASS, black ? "text-accent" : "text-muted hover:text-text")}
       >
-        <span className="text-[12px]">■</span>Black
+        <ScreenBlackIcon className="w-5 h-5" />
       </button>
-      <button
-        onClick={onFullscreen}
-        className="flex-1 h-7.5 rounded-2 cursor-pointer text-[11.5px] font-medium flex items-center justify-center gap-1.25 border border-border bg-panel2 text-muted hover:bg-raise hover:text-text"
-      >
-        <span className="text-[12px]">⛶</span>Fullscreen
-        <span className="font-mono text-[9px] text-faint">F5</span>
-      </button>
+      {presentButton}
     </div>
   );
 }

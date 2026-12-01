@@ -1,13 +1,14 @@
 "use client";
 
-import { LAYOUT_PANELS } from "../data";
+import { LAYOUT_PANELS, UI_SCALE_OPTIONS } from "../data";
+import { getElectronZoom } from "../electron-bridges/electronZoom";
 import { cx } from "../cx";
 import { InteractiveButton } from "../ui/Interactive";
 import { useBackdropClose } from "../hooks/useBackdropClose";
 import type { UseLumen } from "../useLumen";
 
 export function SettingsModal({ lumen }: { lumen: UseLumen }) {
-  const { state, patch, toggleLayoutPanel, resetLayout, updateStatus } = lumen;
+  const { state, patch, theme, toggleLayoutPanel, resetLayout, updateStatus } = lumen;
   const close = () => patch({ settingsOpen: false });
   const backdropProps = useBackdropClose(close);
 
@@ -39,13 +40,49 @@ export function SettingsModal({ lumen }: { lumen: UseLumen }) {
           </div>
           <InteractiveButton
             onClick={close}
-            className="w-8 h-8 rounded-2.25 border border-border bg-panel2 text-muted cursor-pointer hover:text-text hover:bg-raise"
+            className="w-8 h-8 flex-none flex items-center justify-center border-none bg-transparent p-0 cursor-pointer transition-colors text-muted text-[15px] hover:text-text"
           >
             ✕
           </InteractiveButton>
         </div>
 
         <div className="p-[18px_20px] flex flex-col gap-4.5 overflow-y-auto flex-1">
+
+          <div className="flex items-center justify-between p-[12px_14px] border border-border rounded-xl bg-panel2">
+            <div>
+              <div className="text-[13px] font-medium">Dark mode</div>
+              <div className="text-[12px] text-muted mt-0.5">Switches the operator screen between dark and light.</div>
+            </div>
+            <button
+              onClick={() => patch({ theme: theme === "dark" ? "light" : "dark" })}
+              className={cx("w-11 h-6.5 rounded-5 border-none cursor-pointer p-0.75 flex", theme === "dark" ? "justify-end bg-accent" : "justify-start bg-border2")}
+            >
+              <span className="w-5 h-5 rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,.3)]" />
+            </button>
+          </div>
+
+          {getElectronZoom() && (
+            <div className="flex items-center justify-between gap-3 p-[12px_14px] border border-border rounded-xl bg-panel2">
+              <div>
+                <div className="text-[13px] font-medium">Interface size</div>
+                <div className="text-[12px] text-muted mt-0.5">Makes buttons and text smaller or larger to fit your screen.</div>
+              </div>
+              <div className="flex flex-none gap-1 p-0.75 rounded-2.25 border border-border bg-panel">
+                {UI_SCALE_OPTIONS.map((option) => (
+                  <button
+                    key={option.value}
+                    onClick={() => patch({ uiScale: option.value })}
+                    className={cx(
+                      "h-7 px-2.5 rounded-1.75 border-none text-[12px] cursor-pointer",
+                      state.uiScale === option.value ? "bg-accent-soft text-accent font-semibold" : "bg-transparent text-muted hover:text-text"
+                    )}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="flex items-center justify-between p-[12px_14px] border border-border rounded-xl bg-panel2">
             <div>
@@ -95,8 +132,8 @@ export function SettingsModal({ lumen }: { lumen: UseLumen }) {
             </div>
             <InteractiveButton
               onClick={() => patch((previousState) => ({
-                tourSeen: { ...previousState.tourSeen, [previousState.mode]: false },
-                tourMode: previousState.mode, tourStep: 0, settingsOpen: false,
+                tourSeen: { ...previousState.tourSeen, [previousState.sidebarTab]: false },
+                tourMode: previousState.sidebarTab, tourStep: 0, settingsOpen: false,
               }))}
               className="h-9 px-3.5 rounded-2.25 border border-border bg-panel text-[13px] text-muted cursor-pointer hover:text-text"
             >

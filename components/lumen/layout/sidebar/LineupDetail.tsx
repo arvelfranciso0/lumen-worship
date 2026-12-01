@@ -3,8 +3,18 @@
 import { useState } from "react";
 import { cx } from "../../cx";
 import { InteractiveButton, InteractiveInput } from "../../ui/Interactive";
-import type { Lineup } from "../../data";
+import { ResizeHandle } from "../ResizeHandle";
+import { LineupStatusButtons } from "./LineupStatusButtons";
+import { ToolbarDropdown } from "../../ui/ToolbarDropdown";
+import { BibleTabIcon, EditIcon, ScreenBlankIcon } from "../../ui/icons";
+import { LINEUP_ITEM_TYPES } from "../../song/lineupItems";
+import type { Lineup, LineupItemType } from "../../data";
 import type { UseLumen } from "../../useLumen";
+
+const LINEUP_ITEM_ICONS: Record<LineupItemType, (props: { className?: string }) => React.ReactNode> = {
+  standby: ScreenBlankIcon,
+  scripture: BibleTabIcon,
+};
 
 // Editable view of a lineup's entries (drag-and-drop, remove, add); a song may appear more than once.
 export function LineupDetail({
@@ -15,8 +25,8 @@ export function LineupDetail({
   onBack: () => void;
 }) {
   const {
-    state, patch, allSongs, lineupScope, activateLineup, reorderLineupSongs, addSongToLineup, removeSongFromLineup,
-    renameLineup, deleteLineup, askConfirm,
+    state, patch, allSongs, findSong, lineupScope, reorderLineupSongs, addSongToLineup, addLineupItem, removeSongFromLineup,
+    renameLineup, deleteLineup, askConfirm, adjustLayoutSize,
   } = lumen;
   const [renaming, setRenaming] = useState(false);
   const [nameDraft, setNameDraft] = useState(lineup.name);
@@ -27,10 +37,21 @@ export function LineupDetail({
 
   // Keeps each entry's index in lineup.entries so reorder/insert positions stay correct if a song is missing.
   const lineupSongs = lineup.entries.flatMap((entry, entryIndex) => {
-    const entrySong = allSongs.find((candidate) => candidate.id === entry.songId);
+    const entrySong = findSong(entry.songId);
     return entrySong ? [{ entry, entryIndex, song: entrySong }] : [];
   });
+  const itemCount = lineup.entries.filter((entry) => entry.item).length;
+  const songCount = lineup.entries.length - itemCount;
   const entryCount = lineup.entries.length;
+  const countLabel = [
+    songCount === 1 ? "1 song" : songCount + " songs",
+    ...(itemCount > 0 ? [itemCount === 1 ? "1 item" : itemCount + " items"] : []),
+  ].join(" · ");
+
+  const addItem = (type: LineupItemType) => {
+    if (type === "standby") addLineupItem(lineup.id, { type: "standby" });
+    else patch({ lineupItemDialog: { lineupId: lineup.id, entryId: null } });
+  };
 
   const filteredLibrary = libraryQuery.trim()
     ? allSongs.filter((songEntry) => (songEntry.title + " " + songEntry.artist).toLowerCase().includes(libraryQuery.trim().toLowerCase()))
@@ -70,48 +91,71 @@ export function LineupDetail({
             </button>
           )}
           <div className="text-[11.5px] text-faint mt-0.5">
-            {entryCount === 1 ? "1 song" : entryCount + " songs"}
+            {countLabel}
             {entryCount > 1 && " · drag ⠿ to reorder"}
           </div>
         </div>
-        {lineup.id === state.activeLineupId ? (
-          <span className="text-[12px] font-semibold text-accent border border-accent rounded-[7px] p-[5px_9px] bg-accent-soft">
-            Active
-          </span>
-        ) : (
-          <InteractiveButton
-            onClick={() => activateLineup(lineup.id)}
-            className="text-[12px] text-white bg-accent border-none rounded-[7px] p-[5px_9px] cursor-pointer hover:brightness-110"
-          >
-            Activate
-          </InteractiveButton>
-        )}
-        <InteractiveButton
-          onClick={() => askConfirm({ title: "Delete lineup?", body: lineup.name, danger: true, onConfirm: () => { deleteLineup(lineup.id); onBack(); } })}
-          className="text-[12px] text-danger border border-border rounded-[7px] p-[5px_9px] cursor-pointer hover:text-white hover:bg-danger"
-        >
-          Delete
-        </InteractiveButton>
+        <LineupStatusButtons
+          onDelete={() => askConfirm({ title: "Delete lineup?", body: lineup.name, danger: true, onConfirm: () => { deleteLineup(lineup.id); onBack(); } })}
+        />
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto p-[0_10px_8px]">
+      <div className="flex-none px-3 pb-2.5">
+        <ToolbarDropdown label="+ Add item" title="Add a standby screen or scripture" panelClassName="w-56">
+          {(close) => LINEUP_ITEM_TYPES.map(({ type, label, description }) => {
+            const Icon = LINEUP_ITEM_ICONS[type];
+            return (
+              <button
+                key={type}
+                onClick={() => { addItem(type); close(); }}
+                className="flex items-start gap-2.5 w-full p-[7px_9px] rounded-2 border-none bg-transparent cursor-pointer text-left hover:bg-panel2"
+              >
+                <Icon className="w-4 h-4 flex-none mt-0.5 text-muted" />
+                <span className="flex-1 min-w-0">
+                  <span className="block text-[12.5px] text-text">{label}</span>
+                  <span className="block text-[11px] text-faint mt-0.5">{description}</span>
+                </span>
+              </button>
+            );
+          })}
+        </ToolbarDropdown>
+      </div>
+
+      {/* Dropping anywhere in the list, including the empty state, appends the song. */}
+      <div
+        onDragOver={(dragEvent) => { if (draggedLibrarySongId) dragEvent.preventDefault(); }}
+        onDrop={() => {
+          if (draggedLibrarySongId) addSongToLineup(lineup.id, draggedLibrarySongId);
+          setDraggedLibrarySongId(null);
+        }}
+        className="flex-1 min-h-0 overflow-y-auto p-[0_10px_8px]"
+      >
       {lineupSongs.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 text-center p-[24px_18px] text-muted">
-          <div className="text-[13px] font-semibold text-text">No songs in this lineup</div>
-          <div className="text-[12px] leading-normal">Drag songs in from &ldquo;All songs&rdquo; below.</div>
+        <div
+          className={cx(
+            "flex flex-col items-center gap-2 text-center p-[24px_18px] text-muted rounded-xl border border-dashed",
+            draggedLibrarySongId ? "border-accent bg-accent-soft" : "border-transparent"
+          )}
+        >
+          <div className="text-[13px] font-semibold text-text">Nothing in this lineup yet</div>
+          <div className="text-[12px] leading-normal">Drag songs in from &ldquo;All songs&rdquo; below, or use + Add item.</div>
         </div>
       ) : (
         <div className="flex flex-col gap-1.5">
           {lineupSongs.map(({ entry, entryIndex, song: lineupSong }) => {
             const on = lineupScope?.lineupId === lineup.id && lineupScope.entryId === entry.id;
             const isDragging = draggedSongIndex === entryIndex;
+            const ItemIcon = entry.item ? LINEUP_ITEM_ICONS[entry.item.type] ?? ScreenBlankIcon : null;
+            const itemTypeLabel = entry.item ? LINEUP_ITEM_TYPES.find((option) => option.type === entry.item?.type)?.label ?? "Standby" : "";
+            const isEditableItem = entry.item?.type === "scripture";
             return (
               <div
                 key={entry.id}
                 draggable
                 onDragStart={() => setDraggedSongIndex(entryIndex)}
                 onDragOver={(dragEvent) => dragEvent.preventDefault()}
-                onDrop={() => {
+                onDrop={(dropEvent) => {
+                  dropEvent.stopPropagation();
                   if (draggedSongIndex !== null) {
                     reorderLineupSongs(lineup.id, draggedSongIndex, entryIndex);
                   } else if (draggedLibrarySongId) {
@@ -121,33 +165,44 @@ export function LineupDetail({
                   setDraggedLibrarySongId(null);
                 }}
                 onDragEnd={() => setDraggedSongIndex(null)}
-                onClick={() => patch({ songId: lineupSong.id, liveEntryId: entry.id, idx: 0 })}
+                // Picking a song makes this lineup the running set, so Next/Previous step through it.
+                onClick={() => patch({
+                  mode: "lineups", songId: lineupSong.id, liveEntryId: entry.id, liveLineupId: lineup.id, idx: 0,
+                  activeLineupId: lineup.id, setEntries: lineup.entries, setName: lineup.name,
+                })}
+                title={[lineupSong.title, lineupSong.artist, lineupSong.key && "Key " + lineupSong.key, lineupSong.bpm].filter(Boolean).join(" · ")}
                 className={cx(
-                  "flex items-start gap-2 p-[11px_12px_10px] rounded-xl cursor-pointer border",
+                  "flex items-center gap-2 p-[8px_10px] rounded-xl cursor-pointer border",
                   on ? "border-accent bg-accent-soft shadow-[0_0_0_3px_var(--accent-soft)]" : "border-border bg-panel2 shadow-none",
                   isDragging && "opacity-40"
                 )}
               >
-                <span className="flex-none cursor-grab active:cursor-grabbing text-faint text-[13px] pt-0.5">⠿</span>
-                <div className="flex-1 min-w-0">
-                  <div className="text-[13.5px] font-semibold tracking-[-0.01em] truncate">
+                <span className="flex-none cursor-grab active:cursor-grabbing text-faint text-[13px] leading-none">⠿</span>
+                {ItemIcon && <ItemIcon className="w-4 h-4 flex-none text-accent" />}
+                <div className="flex-1 min-w-0 flex items-baseline gap-2">
+                  <span className="flex-none max-w-[70%] text-[13.5px] font-semibold tracking-[-0.01em] truncate">
                     {lineupSong.title}
-                  </div>
-                  <div className="text-[12px] text-muted mt-0.5 truncate">
-                    {lineupSong.artist}
-                  </div>
-                  <div className="flex items-center gap-1.5 mt-2.25">
-                    {lineupSong.key && (
-                      <span className="font-mono text-[10px] text-text bg-raise border border-border p-[2px_6px] rounded-[5px]">
-                        {lineupSong.key}
-                      </span>
-                    )}
-                    <span className="font-mono text-[10px] text-faint">{lineupSong.bpm}</span>
-                  </div>
+                  </span>
+                  <span className="min-w-0 text-[12px] text-muted truncate">
+                    {entry.item ? itemTypeLabel : lineupSong.artist}
+                  </span>
                 </div>
+                {isEditableItem && (
+                  <button
+                    onClick={(clickEvent) => {
+                      clickEvent.stopPropagation();
+                      patch({ lineupItemDialog: { lineupId: lineup.id, entryId: entry.id } });
+                    }}
+                    title={"Edit " + itemTypeLabel.toLowerCase()}
+                    aria-label={"Edit " + itemTypeLabel.toLowerCase()}
+                    className="flex-none w-5 h-5 flex items-center justify-center border-none bg-transparent p-0 cursor-pointer text-faint transition-colors hover:text-text"
+                  >
+                    <EditIcon className="w-3.5 h-3.5" />
+                  </button>
+                )}
                 <button
                   onClick={(clickEvent) => { clickEvent.stopPropagation(); removeSongFromLineup(lineup.id, entry.id); }}
-                  className="border-none cursor-pointer text-[12px] leading-none p-0.5 text-faint hover:text-danger"
+                  className="flex-none border-none bg-transparent cursor-pointer text-[12px] leading-none p-0.5 text-faint hover:text-danger"
                   title="Remove from lineup"
                 >
                   ✕
@@ -159,13 +214,22 @@ export function LineupDetail({
       )}
       </div>
 
+      {libraryOpen ? (
+        <ResizeHandle
+          axis="vertical"
+          onResizeDelta={(deltaPixels) => adjustLayoutSize("lineupLibraryHeight", -deltaPixels)}
+        />
+      ) : (
+        <div className="flex-none h-px bg-border" />
+      )}
+
       <div
         onDragOver={(dragEvent) => dragEvent.preventDefault()}
         onDrop={() => {
           if (draggedLibrarySongId) addSongToLineup(lineup.id, draggedLibrarySongId);
           setDraggedLibrarySongId(null);
         }}
-        className="flex-none p-[0_10px_20px] pt-3 border-t border-border"
+        className="flex-none p-[0_10px_20px] pt-3"
       >
         <div className="flex items-center gap-1">
           <button
@@ -192,7 +256,7 @@ export function LineupDetail({
               placeholder="Search songs"
               className="h-7.5 px-2 rounded-2 border border-border bg-panel2 text-[12px] outline-none"
             />
-            <div className="flex flex-col gap-1 max-h-60 overflow-y-auto">
+            <div className="flex flex-col gap-1 overflow-y-auto" style={{ height: state.layoutSizes.lineupLibraryHeight }}>
               {filteredLibrary.map((songEntry) => (
                 <div
                   key={songEntry.id}
@@ -205,7 +269,7 @@ export function LineupDetail({
                   <span className="text-[11px] text-muted truncate">{songEntry.artist}</span>
                   <button
                     onClick={() => addSongToLineup(lineup.id, songEntry.id)}
-                    className="border-none cursor-pointer text-[12px] text-accent p-0.5 flex-none"
+                    className="w-6 h-6 -my-1 flex-none flex items-center justify-center border-none bg-transparent p-0 cursor-pointer text-accent text-[20px] leading-none transition-colors hover:text-text"
                     title="Add to lineup"
                   >
                     +

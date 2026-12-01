@@ -1,6 +1,6 @@
 // Exposes window.electronAPI, matching the AppRepository interface.
 
-const { contextBridge, ipcRenderer } = require("electron");
+const { contextBridge, ipcRenderer, webFrame } = require("electron");
 const { parseBibleXml } = require("../bibleXml.js");
 
 contextBridge.exposeInMainWorld("electronAPI", {
@@ -52,6 +52,11 @@ contextBridge.exposeInMainWorld("electronShell", {
 contextBridge.exposeInMainWorld("electronCompat", {
   getGpuAccelerationDisabled: () => ipcRenderer.invoke("compat:getGpuAccelerationDisabled"),
   setGpuAccelerationDisabled: (disabled) => ipcRenderer.invoke("compat:setGpuAccelerationDisabled", disabled),
+});
+
+// Exposes window.electronZoom for the Settings "Interface size" option.
+contextBridge.exposeInMainWorld("electronZoom", {
+  setZoomFactor: (factor) => webFrame.setZoomFactor(factor),
 });
 
 // Exposes window.electronUpdater for update status and install control.

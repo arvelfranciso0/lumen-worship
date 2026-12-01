@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { BibleComparePanel } from "../../bible/BibleComparePanel";
 import { cx } from "../../cx";
 import { ResizeHandle } from "../ResizeHandle";
 import { InteractiveButton } from "../../ui/Interactive";
 import type { UseLumen } from "../../useLumen";
 
-const BIBLE_SUB_TABS: { id: "browse" | "compare"; label: string }[] = [
-  { id: "browse", label: "Browse" },
+type BibleToolTabId = "compare";
+
+// Tabs for the Bible tools area; add new tools here.
+const BIBLE_TOOL_TABS: { id: BibleToolTabId; label: string }[] = [
   { id: "compare", label: "Compare" },
 ];
 
@@ -18,9 +20,13 @@ type BibleBrowserProps = {
   visibleBibleBooks: UseLumen["bibleBooks"];
 };
 
-// Book/chapter picker, translation switcher, and verse passage/compare view.
+// Book/chapter/verse picker, translation switcher, and translation compare view.
 export function BibleBrowser({ lumen, hasBibleTranslations, visibleBibleBooks }: BibleBrowserProps) {
-  const { state, patch, ref, passage, vlabel, idx, currentBook, currentTransMeta, shortTransLabel, adjustLayoutSize } = lumen;
+  const { state, patch, passage, vlabel, idx, currentBook, shortTransLabel, adjustLayoutSize } = lumen;
+
+  // Browsing books/chapters only moves the live verse when Bible is what's live.
+  const bibleIsLive = state.mode === "bible";
+  const resetLiveVerse = bibleIsLive ? { idx: 0 } : {};
 
   // Languages derived from imported Bible translations.
   const bibleLanguages = useMemo(
@@ -39,14 +45,12 @@ export function BibleBrowser({ lumen, hasBibleTranslations, visibleBibleBooks }:
     const current = state.downloadedTranslations.find((entry) => entry.code === state.trans);
     if (current?.language === language) return;
     const firstOfLanguage = state.downloadedTranslations.find((entry) => entry.language === language);
-    if (firstOfLanguage) patch({ trans: firstOfLanguage.code, idx: 0 });
+    if (firstOfLanguage) patch({ trans: firstOfLanguage.code, ...resetLiveVerse });
   };
 
-  // Scrolls the active verse into view.
-  const activeVerseRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    activeVerseRef.current?.scrollIntoView({ block: "nearest" });
-  }, [idx, state.book, state.chapter, state.bibleSubTab, state.mode]);
+  // Whether the chapter grid is showing the chosen chapter's verse numbers.
+  const [pickingVerse, setPickingVerse] = useState(false);
+  const [activeToolTab, setActiveToolTab] = useState<BibleToolTabId>("compare");
 
   if (!hasBibleTranslations) {
     return (
@@ -83,7 +87,7 @@ export function BibleBrowser({ lumen, hasBibleTranslations, visibleBibleBooks }:
             visibleBibleBooks.map((book) => (
               <button
                 key={book.number}
-                onClick={() => patch({ book: book.name, chapter: 1, idx: 0 })}
+                onClick={() => { patch({ book: book.name, chapter: 1, ...resetLiveVerse }); setPickingVerse(false); }}
                 className={cx(
                   "block w-full text-left p-[6px_8px] rounded-[7px] border-none cursor-pointer text-[12px]",
                   book.name === state.book ? "bg-accent-soft text-text font-semibold" : "bg-transparent text-muted font-normal"
@@ -95,22 +99,47 @@ export function BibleBrowser({ lumen, hasBibleTranslations, visibleBibleBooks }:
           )}
         </div>
         <div className="flex-1 overflow-y-auto p-2">
-          <div className="text-[10px] font-semibold tracking-[.06em] uppercase text-faint p-[2px_2px_7px]">
-            Chapter
+          <div className="flex items-center justify-between gap-2 p-[2px_2px_7px]">
+            <div className="text-[10px] font-semibold tracking-[.06em] uppercase text-faint truncate">
+              {pickingVerse ? "Chapter " + state.chapter + " · Verse" : "Chapter"}
+            </div>
+            {pickingVerse && (
+              <button
+                onClick={() => setPickingVerse(false)}
+                title="Back to chapters"
+                aria-label="Back to chapters"
+                className="flex-none w-5 h-5 -my-1 flex items-center justify-center border-none bg-transparent p-0 cursor-pointer text-muted text-[14px] leading-none transition-colors hover:text-text"
+              >
+                ←
+              </button>
+            )}
           </div>
           <div className="grid grid-cols-5 gap-1.25">
-            {Array.from({ length: currentBook?.chapters.length || 1 }, (_, chapterOffset) => chapterOffset + 1).map((chapterNumber) => (
-              <button
-                key={chapterNumber}
-                onClick={() => patch({ chapter: chapterNumber, idx: 0 })}
-                className={cx(
-                  "h-6.5 rounded-[7px] cursor-pointer text-[11px] font-mono border",
-                  chapterNumber === state.chapter ? "border-accent bg-accent-soft text-text" : "border-border bg-panel2 text-muted"
-                )}
-              >
-                {chapterNumber}
-              </button>
-            ))}
+            {pickingVerse
+              ? passage.map((_verseText, verseIndex) => (
+                <button
+                  key={verseIndex}
+                  onClick={() => patch({ mode: "bible", idx: verseIndex })}
+                  className={cx(
+                    "h-6.5 rounded-1.75 cursor-pointer text-[11px] font-mono border",
+                    bibleIsLive && verseIndex === idx ? "border-accent bg-accent-soft text-text" : "border-border bg-panel2 text-muted"
+                  )}
+                >
+                  {vlabel(verseIndex)}
+                </button>
+              ))
+              : Array.from({ length: currentBook?.chapters.length || 1 }, (_entry, chapterOffset) => chapterOffset + 1).map((chapterNumber) => (
+                <button
+                  key={chapterNumber}
+                  onClick={() => { patch({ chapter: chapterNumber, ...resetLiveVerse }); setPickingVerse(true); }}
+                  className={cx(
+                    "h-6.5 rounded-1.75 cursor-pointer text-[11px] font-mono border",
+                    chapterNumber === state.chapter ? "border-accent bg-accent-soft text-text" : "border-border bg-panel2 text-muted"
+                  )}
+                >
+                  {chapterNumber}
+                </button>
+              ))}
           </div>
         </div>
       </div>
@@ -157,21 +186,20 @@ export function BibleBrowser({ lumen, hasBibleTranslations, visibleBibleBooks }:
         <InteractiveButton
           data-tour="bible-import"
           onClick={() => patch({ bibleTranslationsPanelOpen: true })}
-          className="flex items-center justify-center gap-1.5 h-7.5 mt-0.5 rounded-2 border border-border bg-panel2 text-muted text-[11.5px] cursor-pointer hover:text-text hover:bg-raise"
+          className="self-start border-none bg-transparent p-0 text-[12px] text-accent cursor-pointer hover:text-text"
         >
           Get more translations →
         </InteractiveButton>
       </div>
 
       <div className="flex-none flex items-center gap-1 px-2 pt-2 border-b border-border overflow-x-auto">
-        {BIBLE_SUB_TABS.map((tab) => (
+        {BIBLE_TOOL_TABS.map((tab) => (
           <button
             key={tab.id}
-            data-tour={tab.id === "compare" ? "bible-compare-toggle" : undefined}
-            onClick={() => patch({ bibleSubTab: tab.id })}
+            onClick={() => setActiveToolTab(tab.id)}
             className={cx(
               "flex-none h-6 px-2.5 rounded-full border text-[11px] cursor-pointer mb-2",
-              state.bibleSubTab === tab.id ? "border-accent bg-accent-soft text-text font-semibold" : "border-border bg-panel2 text-muted"
+              activeToolTab === tab.id ? "border-accent bg-accent-soft text-text font-semibold" : "border-border bg-panel2 text-muted"
             )}
           >
             {tab.label}
@@ -179,43 +207,8 @@ export function BibleBrowser({ lumen, hasBibleTranslations, visibleBibleBooks }:
         ))}
       </div>
 
-      <div className="flex-1 overflow-y-auto p-[10px_10px_20px]">
-        {state.bibleSubTab === "browse" && (
-          <>
-            <div className="p-[4px_6px_9px]">
-              <div className="flex items-baseline gap-2">
-                <div className="text-[13.5px] font-semibold tracking-[-0.01em]">{ref}</div>
-                <div className="font-mono text-[10px] text-faint">
-                  {currentTransMeta?.name || state.trans}
-                </div>
-              </div>
-              {currentTransMeta && (
-                <div className="text-[10px] text-faint mt-0.75 leading-[1.4]">
-                  {currentTransMeta.license}
-                </div>
-              )}
-            </div>
-            <div data-tour="bible-verse" className="flex flex-col gap-1">
-              {passage.map((verseText, verseIndex) => (
-                <div
-                  key={verseIndex}
-                  ref={verseIndex === idx ? activeVerseRef : undefined}
-                  onClick={() => patch({ idx: verseIndex })}
-                  className={cx(
-                    "flex gap-2.25 p-[8px_9px] rounded-2.25 cursor-pointer border",
-                    verseIndex === idx ? "border-accent bg-accent-soft" : "border-transparent bg-panel2"
-                  )}
-                >
-                  <span className={cx("font-mono text-[10px] pt-0.75", verseIndex === idx ? "text-accent" : "text-faint")}>
-                    {vlabel(verseIndex)}
-                  </span>
-                  <span className="flex-1 text-[12.5px] leading-normal">{verseText}</span>
-                </div>
-              ))}
-            </div>
-          </>
-        )}
-        {state.bibleSubTab === "compare" && <BibleComparePanel lumen={lumen} />}
+      <div className="flex-1 overflow-y-auto p-[12px_14px_20px]">
+        {activeToolTab === "compare" && <BibleComparePanel lumen={lumen} />}
       </div>
     </>
   );

@@ -72,7 +72,6 @@ export function usePersistedData(state: LumenState, patch: PatchFn<LumenState>, 
     // Waits for loadAll() to finish before persisting, so it never clobbers saved prefs with defaults.
     if (!prefsLoaded) return;
     const persistTimeout = setTimeout(() => {
-      patch({ saveStatus: "saving" });
       getRepository().setPrefs({
         favs: state.favs, look: state.look, scale: state.scale, theme: state.theme,
         font: state.font, setEntries: state.setEntries, setName: state.setName,
@@ -80,14 +79,11 @@ export function usePersistedData(state: LumenState, patch: PatchFn<LumenState>, 
         // outputEnabled is not persisted; only outputDisplayId is saved.
         bibleHighlights: state.bibleHighlights, outputDisplayId: state.outputDisplayId,
         autoUpdateEnabled: state.autoUpdateEnabled, betaUpdatesEnabled: state.betaUpdatesEnabled, hasSeenOnboarding: state.hasSeenOnboarding,
-        performanceMode: state.performanceMode, transitionType: state.transitionType,
+        performanceMode: state.performanceMode, uiScale: state.uiScale, transitionType: state.transitionType,
         transitionDurationMs: state.transitionDurationMs,
         operatorNotes: state.operatorNotes, tourSeen: state.tourSeen,
         deletedLookIds: state.deletedLookIds,
         lineupSongLooks: state.lineupSongLooks,
-      }).then(() => {
-        patch({ saveStatus: "saved" });
-        setTimeout(() => patch({ saveStatus: "idle" }), 1500);
       });
     }, 400);
     return () => clearTimeout(persistTimeout);
@@ -96,7 +92,7 @@ export function usePersistedData(state: LumenState, patch: PatchFn<LumenState>, 
     state.favs, state.look, state.scale, state.theme, state.font, state.setEntries, state.setName,
     state.layoutSizes, state.layoutVisibility, state.lyricStyle, state.bibleHighlights,
     state.outputDisplayId, state.autoUpdateEnabled, state.betaUpdatesEnabled, state.hasSeenOnboarding,
-    state.performanceMode, state.transitionType, state.transitionDurationMs,
+    state.performanceMode, state.uiScale, state.transitionType, state.transitionDurationMs,
     state.operatorNotes, state.tourSeen, state.deletedLookIds, state.lineupSongLooks,
   ]);
 

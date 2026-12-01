@@ -1,14 +1,14 @@
 "use client";
 
 import { useCallback } from "react";
-import { addHighlightRange, bibleHighlightKey, subtractHighlightRange, type LiveHighlightSelection, type Section, type Song } from "../data";
+import { addHighlightRange, bibleHighlightKey, subtractHighlightRange, type LiveHighlightSelection, type Section } from "../data";
 import type { LumenState } from "../lumenState";
 import type { PatchFn } from "./useUndoRedoHistory";
 
 // Highlighting a text selection on the live slide: Bible verses use bibleHighlights, songs use lineHighlights overrides.
 export function useLiveHighlighting(
   bible: boolean, state: LumenState, idx: number, vnum: (verseIndex: number) => number,
-  song: Song, patch: PatchFn<LumenState>, saveLyrics: (sections: Section[]) => void
+  songBaseSections: Section[], patch: PatchFn<LumenState>, saveLyrics: (sections: Section[]) => void
 ) {
   // Computes the highlighted range for one line of a multi-line selection.
   const rangeForLine = useCallback((selection: LiveHighlightSelection, lineIndex: number, lineLength: number) => {
@@ -29,7 +29,7 @@ export function useLiveHighlighting(
       }));
       return;
     }
-    const updatedSections = song.sections.map((section, sectionIndex) => {
+    const updatedSections = songBaseSections.map((section, sectionIndex) => {
       if (sectionIndex !== idx) return section;
       const lineHighlights = section.lines.map((line, lineIndex) => {
         const existing = section.lineHighlights?.[lineIndex] ?? [];
@@ -39,7 +39,7 @@ export function useLiveHighlighting(
       return { ...section, lineHighlights };
     });
     saveLyrics(updatedSections);
-  }, [bible, state.trans, state.book, state.chapter, idx, vnum, song, patch, saveLyrics, rangeForLine]);
+  }, [bible, state.trans, state.book, state.chapter, idx, vnum, songBaseSections, patch, saveLyrics, rangeForLine]);
 
   const removeLiveHighlight = useCallback((selection: LiveHighlightSelection) => {
     if (bible) {
@@ -52,7 +52,7 @@ export function useLiveHighlighting(
       }));
       return;
     }
-    const updatedSections = song.sections.map((section, sectionIndex) => {
+    const updatedSections = songBaseSections.map((section, sectionIndex) => {
       if (sectionIndex !== idx) return section;
       const lineHighlights = section.lines.map((line, lineIndex) => {
         const existing = section.lineHighlights?.[lineIndex] ?? [];
@@ -62,7 +62,7 @@ export function useLiveHighlighting(
       return { ...section, lineHighlights };
     });
     saveLyrics(updatedSections);
-  }, [bible, state.trans, state.book, state.chapter, idx, vnum, song, patch, saveLyrics, rangeForLine]);
+  }, [bible, state.trans, state.book, state.chapter, idx, vnum, songBaseSections, patch, saveLyrics, rangeForLine]);
 
   return { applyLiveHighlight, removeLiveHighlight };
 }

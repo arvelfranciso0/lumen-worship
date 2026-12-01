@@ -60,13 +60,12 @@ describe("bible tour — empty library", () => {
 describe("bible tour — translation already installed", () => {
   const STEPS = tourStepsFor("bible", WITH_TRANSLATION);
 
-  test("teaches presenting: version, book/chapter, verse, live", () => {
+  test("teaches presenting: version, book/chapter/verse, live", () => {
     assert.deepEqual(
       STEPS.map((step) => [step.target, stepSurface(step)]),
       [
         ["bible-version", "page"],
         ["bible-nav", "page"],
-        ["bible-verse", "page"],
         ["present", "page"],
       ]
     );
@@ -89,9 +88,7 @@ describe("bible tour — translation already installed", () => {
 
   test("no compare step appears with only one translation", () => {
     for (const step of STEPS) {
-      assert.notEqual(step.target, "bible-compare-toggle");
       assert.notEqual(step.target, "bible-compare-versions");
-      assert.notEqual(stepSurface(step), "bibleCompare");
     }
   });
 });
@@ -99,15 +96,13 @@ describe("bible tour — translation already installed", () => {
 describe("bible tour — two translations installed", () => {
   const STEPS = tourStepsFor("bible", WITH_TWO_TRANSLATIONS);
 
-  test("adds the compare steps between picking a verse and going live", () => {
+  test("adds the compare step between picking a verse and going live", () => {
     assert.deepEqual(
       STEPS.map((step) => [step.target, stepSurface(step)]),
       [
         ["bible-version", "page"],
         ["bible-nav", "page"],
-        ["bible-verse", "page"],
-        ["bible-compare-toggle", "bibleCompare"],
-        ["bible-compare-versions", "bibleCompare"],
+        ["bible-compare-versions", "page"],
         ["present", "page"],
       ]
     );

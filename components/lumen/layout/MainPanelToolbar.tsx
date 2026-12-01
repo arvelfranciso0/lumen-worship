@@ -5,14 +5,20 @@ import { LYRIC_FONT_GROUPS, LYRIC_FONTS } from "../data";
 import { InteractiveButton } from "../ui/Interactive";
 import { useDebouncedColor } from "../hooks/useDebouncedColor";
 import type { UseLumen } from "../useLumen";
+import { TransitionDropdown } from "../presentation/TransitionDropdown";
+import { SectionsIcon } from "../ui/icons";
+import { SongDetailsDropdown, SongToolbarActions } from "./SongDetailsControls";
+import { ToolbarDropdown } from "../ui/ToolbarDropdown";
+import { SLIDE_GROUPINGS } from "../song/slideGrouping";
+import { isLineupItemSongId } from "../song/lineupItems";
 import {
   clampOutlineWidth, DEFAULT_OUTLINE_COLOR, LYRIC_SCALE_STEP_PCT, OUTLINE_WIDTH_DEFAULT,
   OUTLINE_WIDTH_MIN, OUTLINE_WIDTH_STEP, scaleFromPercent,
 } from "./mainPanelStyleControls";
 
-// Text styling toolbar: font, weight/italic, colors, outline, highlight, and lyric scale.
+// Main toolbar: song details, text styling, lyric scale, transition, sections, and song actions.
 export function MainPanelToolbar({ lumen }: { lumen: UseLumen }) {
-  const { state, patch, applyLiveHighlight, removeLiveHighlight } = lumen;
+  const { state, patch, applyLiveHighlight, removeLiveHighlight, bible } = lumen;
 
   const [textColorDraft, onTextColorChange] = useDebouncedColor(
     state.lyricStyle.color || "#ffffff",
@@ -34,7 +40,9 @@ export function MainPanelToolbar({ lumen }: { lumen: UseLumen }) {
   const selection = state.liveSelection;
 
   return (
-    <div className="flex-none flex items-center gap-2 p-[10px_16px] border-b border-border bg-panel2 flex-wrap gap-y-2 relative z-20">
+    <div className="flex-none flex items-center gap-2 p-[10px_16px] short:py-1.5 border-b border-border bg-panel2 flex-wrap gap-y-2 relative z-20">
+      <SongDetailsDropdown lumen={lumen} />
+      <div className="w-px h-5.5 bg-border" />
       <select
         value={state.font}
         onChange={(changeEvent) => patch({ font: changeEvent.target.value as typeof state.font })}
@@ -161,23 +169,63 @@ export function MainPanelToolbar({ lumen }: { lumen: UseLumen }) {
         Clear
       </InteractiveButton>
       <div className="w-px h-5.5 bg-border" />
-      <button
-        onClick={() => setScalePct(scalePct - LYRIC_SCALE_STEP_PCT)}
-        title="Smaller lyrics"
-        className="w-6 h-6 rounded-2 border border-border bg-panel2 text-text text-[12px] cursor-pointer"
-      >
-        A−
-      </button>
-      <span className="font-mono text-[11px] text-text w-13 h-6 rounded-2 border border-border bg-panel2 flex items-center justify-center">
-        {scalePct}%
-      </span>
-      <button
-        onClick={() => setScalePct(scalePct + LYRIC_SCALE_STEP_PCT)}
-        title="Larger lyrics"
-        className="w-6 h-6 rounded-2 border border-border bg-panel2 text-text text-[12px] cursor-pointer"
-      >
-        A+
-      </button>
+      {/* Kept as one unit so the size controls wrap to the next line together. */}
+      <div className="flex-none flex items-center gap-2">
+        <button
+          onClick={() => setScalePct(scalePct - LYRIC_SCALE_STEP_PCT)}
+          title="Smaller lyrics"
+          className="w-6 h-6 rounded-2 border border-border bg-panel2 text-text text-[12px] cursor-pointer"
+        >
+          A−
+        </button>
+        <span className="font-mono text-[11px] text-text w-13 h-6 rounded-2 border border-border bg-panel2 flex items-center justify-center">
+          {scalePct}%
+        </span>
+        <button
+          onClick={() => setScalePct(scalePct + LYRIC_SCALE_STEP_PCT)}
+          title="Larger lyrics"
+          className="w-6 h-6 rounded-2 border border-border bg-panel2 text-text text-[12px] cursor-pointer"
+        >
+          A+
+        </button>
+      </div>
+      <div className="w-px h-5.5 bg-border" />
+      <TransitionDropdown lumen={lumen} />
+      {!bible && (
+        <>
+          <div className="w-px h-5.5 bg-border" />
+          <ToolbarDropdown label="Group" title="How slides are grouped in the slides area" panelClassName="w-60">
+            {(close) => SLIDE_GROUPINGS.map((grouping) => {
+              const isActive = state.slideGrouping === grouping.id;
+              return (
+                <button
+                  key={grouping.id}
+                  onClick={() => { patch({ slideGrouping: grouping.id }); close(); }}
+                  className={cx(
+                    "flex items-start gap-2.5 w-full p-[7px_9px] rounded-2 border-none cursor-pointer text-left",
+                    isActive ? "bg-accent-soft" : "bg-transparent hover:bg-panel2"
+                  )}
+                >
+                  <SectionsIcon className={cx("w-3.5 h-3.5 flex-none mt-0.5", isActive ? "text-accent" : "text-muted")} />
+                  <span className="flex-1 min-w-0">
+                    <span className={cx("block text-[12.5px]", isActive ? "text-accent font-semibold" : "text-text")}>
+                      {grouping.label}
+                    </span>
+                    <span className="block text-[11px] text-faint mt-0.5">{grouping.description}</span>
+                  </span>
+                  {isActive && <span className="text-accent text-[12px]">✓</span>}
+                </button>
+              );
+            })}
+          </ToolbarDropdown>
+        </>
+      )}
+      {!bible && !isLineupItemSongId(lumen.song.id) && (
+        <>
+          <div className="w-px h-5.5 bg-border" />
+          <SongToolbarActions lumen={lumen} />
+        </>
+      )}
     </div>
   );
 }

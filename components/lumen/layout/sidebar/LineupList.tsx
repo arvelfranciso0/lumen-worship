@@ -1,11 +1,13 @@
 "use client";
 
 import { InteractiveButton } from "../../ui/Interactive";
+import { NewLineupIcon } from "../../ui/icons";
+import { LineupStatusButtons } from "./LineupStatusButtons";
 import type { UseLumen } from "../../useLumen";
 
-// Lineup list view: create, activate, delete, or open a lineup's detail.
+// Lineup list view: create, delete, or open a lineup's detail.
 export function LineupList({ lumen }: { lumen: UseLumen }) {
-  const { state, patch, activateLineup, deleteLineup, askConfirm } = lumen;
+  const { state, patch, deleteLineup, askConfirm } = lumen;
 
   return (
     <div className="flex-1 overflow-y-auto p-[10px_10px_20px]">
@@ -16,9 +18,11 @@ export function LineupList({ lumen }: { lumen: UseLumen }) {
         <InteractiveButton
           data-tour="lineup-new"
           onClick={() => patch({ lineupModalOpen: true, editingLineupId: null })}
-          className="text-[11.5px] font-semibold text-accent border-none cursor-pointer px-1 py-0.5 hover:text-text"
+          title="New lineup"
+          aria-label="New lineup"
+          className="w-7 h-7 flex items-center justify-center border-none bg-transparent p-0 cursor-pointer text-accent transition-colors hover:text-text"
         >
-          + New lineup
+          <NewLineupIcon className="w-4.5 h-4.5" />
         </InteractiveButton>
       </div>
 
@@ -43,27 +47,9 @@ export function LineupList({ lumen }: { lumen: UseLumen }) {
                   {lineup.entries.length === 1 ? "1 song" : lineup.entries.length + " songs"}
                 </div>
               </div>
-              {lineup.id === state.activeLineupId ? (
-                <span className="text-[11.5px] font-semibold text-accent px-1.5 py-0.5 rounded-1.5 bg-accent-soft">
-                  Active
-                </span>
-              ) : (
-                <button
-                  onClick={(clickEvent) => { clickEvent.stopPropagation(); activateLineup(lineup.id); }}
-                  className="border-none cursor-pointer text-[12.5px] text-accent p-1"
-                >
-                  Activate
-                </button>
-              )}
-              <button
-                onClick={(clickEvent) => {
-                  clickEvent.stopPropagation();
-                  askConfirm({ title: "Delete lineup?", body: lineup.name, danger: true, onConfirm: () => deleteLineup(lineup.id) });
-                }}
-                className="border-none cursor-pointer text-[12.5px] text-faint p-1"
-              >
-                ✕
-              </button>
+              <LineupStatusButtons
+                onDelete={() => askConfirm({ title: "Delete lineup?", body: lineup.name, danger: true, onConfirm: () => deleteLineup(lineup.id) })}
+              />
             </div>
           ))}
         </div>

@@ -5,11 +5,6 @@ export const chipBase = (on: boolean) => cx(
   on ? "border-accent bg-accent-soft text-text font-semibold" : "border-border bg-panel2 text-muted font-normal"
 );
 
-export const tabStyle = (on: boolean) => cx(
-  "flex-1 h-[28px] rounded-[8px] border-none cursor-pointer text-[12.5px]",
-  on ? "font-semibold bg-raise text-text shadow-app-sm" : "font-medium bg-transparent text-muted shadow-none"
-);
-
 export const pill = (isAccent: boolean) => cx(
   "text-[11px] font-semibold tracking-[.04em] uppercase px-[9px] py-[3px] rounded-[6px] border",
   isAccent ? "bg-accent-soft text-accent border-accent" : "bg-raise text-muted border-border"

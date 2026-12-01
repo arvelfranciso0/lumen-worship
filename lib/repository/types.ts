@@ -21,6 +21,7 @@ export type PersistedPrefs = Partial<{
   // Superseded by tourSeen; no longer written or read.
   hasSeenOnboarding: boolean;
   performanceMode: boolean;
+  uiScale: number;
   transitionType: "cut" | "fade" | "slide" | "zoom" | "push";
   // Superseded by transitionDurationMs; read once on load to migrate, never written.
   transitionSpeedPct: number;

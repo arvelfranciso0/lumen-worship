@@ -9,6 +9,7 @@ import {
 } from "./headerUpdateInfo";
 import { useUpdateAlertShake } from "./useUpdateAlertShake";
 import { ReleaseNotesMarkdown } from "./ReleaseNotesMarkdown";
+import { BellIcon } from "../../ui/icons";
 
 // Updates bell button and its release-notes/download/install popover.
 export function HeaderUpdatePanel({
@@ -30,16 +31,17 @@ export function HeaderUpdatePanel({
       <InteractiveButton
         onClick={() => setPanelOpen((open) => !open)}
         title={updateLabel}
+        aria-label={updateLabel}
         className={cx(
-          "relative h-8.5 px-3 flex-none flex items-center rounded-2.25 border border-border bg-panel2 text-[13px] text-muted cursor-pointer hover:bg-raise hover:text-text",
+          "relative w-8 h-8 flex-none flex items-center justify-center border-none bg-transparent p-0 text-muted cursor-pointer transition-colors hover:text-text",
           isShaking && "animate-[bellShake_0.65s_ease-in-out]",
         )}
       >
-        Updates
+        <BellIcon className="w-5 h-5" />
         {updatePending && (
           <span
             className={cx(
-              "absolute -top-1 -right-1 w-2.25 h-2.25 rounded-full ring-2 ring-panel",
+              "absolute top-1 right-1 w-2.25 h-2.25 rounded-full ring-2 ring-panel",
               updateReady ? "bg-ok" : "bg-danger",
             )}
           />

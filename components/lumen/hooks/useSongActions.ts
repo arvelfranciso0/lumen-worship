@@ -15,7 +15,7 @@ export function useSongActions(patch: PatchFn<LumenState>, allSongs: Song[], son
     getRepository().upsertSong(newSong);
     patch((previousState) => ({
       customSongs: [newSong, ...previousState.customSongs],
-      songId: newSongId, idx: 0, mode: "songs", uploadOpen: false,
+      songId: newSongId, idx: 0, mode: "songs", sidebarTab: "songs", liveEntryId: null, liveLineupId: null, mediaTabOpen: false, uploadOpen: false,
     }));
   }, [patch]);
 
