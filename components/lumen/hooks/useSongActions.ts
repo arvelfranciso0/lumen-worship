@@ -9,13 +9,18 @@ import type { ParsedSong } from "../song/songImport";
 
 // Add/favorite/delete a song and manage per-song metadata overrides.
 export function useSongActions(patch: PatchFn<LumenState>, allSongs: Song[], songOverrides: LumenState["songOverrides"]) {
-  const addSong = useCallback((parsed: ParsedSong) => {
+  // Saves a new song; goLive: false adds it to the library without touching what's on screen.
+  const addSong = useCallback((parsed: ParsedSong, options: { goLive?: boolean } = {}) => {
     const newSongId = "custom-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     const newSong: Song = { ...parsed, id: newSongId, fav: false, when: "Just added" };
     getRepository().upsertSong(newSong);
+    if (options.goLive === false) {
+      patch((previousState) => ({ customSongs: [newSong, ...previousState.customSongs] }));
+      return;
+    }
     patch((previousState) => ({
       customSongs: [newSong, ...previousState.customSongs],
-      songId: newSongId, idx: 0, mode: "songs", sidebarTab: "songs", liveEntryId: null, liveLineupId: null, mediaTabOpen: false, uploadOpen: false,
+      songId: newSongId, idx: 0, mode: "songs", sidebarTab: "songs", liveEntryId: null, liveLineupId: null, mediaTabOpen: false, screensTabOpen: false, phonesTabOpen: false, uploadOpen: false,
     }));
   }, [patch]);
 

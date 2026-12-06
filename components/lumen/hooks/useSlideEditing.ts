@@ -65,6 +65,9 @@ export function useSlideEditing(
       label: current.label,
       lines: [...current.lines, ...next.lines],
       lineHighlights: (current.lineHighlights || current.lines.map(() => [])).concat(next.lineHighlights || next.lines.map(() => [])),
+      ...(current.lineChords || next.lineChords
+        ? { lineChords: (current.lineChords || current.lines.map(() => [])).concat(next.lineChords || next.lines.map(() => [])) }
+        : {}),
       lookId: current.lookId,
       note: current.note,
     };
@@ -83,10 +86,12 @@ export function useSlideEditing(
     if (!target || atLineIndex <= 0 || atLineIndex >= target.lines.length) return;
     const firstHalf: Section = {
       label: target.label, lines: target.lines.slice(0, atLineIndex), lineHighlights: target.lineHighlights?.slice(0, atLineIndex),
+      ...(target.lineChords ? { lineChords: target.lineChords.slice(0, atLineIndex) } : {}),
       lookId: target.lookId, note: target.note,
     };
     const secondHalf: Section = {
       label: target.label, lines: target.lines.slice(atLineIndex), lineHighlights: target.lineHighlights?.slice(atLineIndex),
+      ...(target.lineChords ? { lineChords: target.lineChords.slice(atLineIndex) } : {}),
       lookId: target.lookId, note: target.note,
     };
     const updated = songBaseSections.slice();

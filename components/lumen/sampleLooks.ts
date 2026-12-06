@@ -1,5 +1,8 @@
 import type { Look } from "./data";
 
+// Plain black; always available, used for new standby slides.
+export const BLANK_LOOK: Look = { id: "blank", name: "Blank", kind: "Solid", swatch: "#000000", css: "#000000" };
+
 export const LOOKS: Look[] = [
   {
     id: "midnight", name: "Midnight", kind: "Solid", swatch: "#0b0b10",

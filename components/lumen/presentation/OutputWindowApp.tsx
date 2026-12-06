@@ -38,23 +38,24 @@ export function OutputWindowApp() {
 
   const {
     lines, lineHighlights, look, black, hidden, lyricStyle, fontClassName, scale, fit, caption,
-    slideKey, transitionType, transitionDurationMs, performanceMode, compare,
+    slideKey, transitionType, transitionDurationMs, performanceMode, compare, layers,
   } = outputState;
-  const stageLines = hidden ? [] : lines;
+  const showText = layers?.text !== false;
+  const stageLines = hidden || !showText ? [] : lines;
   const slideTransitionStyle = useSlideTransition(transitionType, transitionDurationMs, performanceMode);
   // Caption text, suppressed when the slide has no visible text.
   const captionLines = compare ? compare.lines : lines;
-  const stageCaption = hidden || !captionLines.some((line) => line.trim().length > 0)
+  const stageCaption = hidden || !showText || layers?.caption === false || !captionLines.some((line) => line.trim().length > 0)
     ? ""
     : compare ? compare.caption : caption;
   const lineStyle = stageLineStyle(lyricStyle, scale, fit, "vw");
 
   return (
     <div className="fixed inset-0 bg-black overflow-hidden">
-      <LookBackground look={look} black={black} />
+      {layers?.background === false ? <div className="absolute inset-0 bg-black" /> : <LookBackground look={look} black={black} />}
       <div className={cx(STAGE_CANVAS_SCREEN, fontClassName)}>
         <div key={slideKey} style={slideTransitionStyle} className={cx("flex flex-col items-center", STAGE_LINE_GAP_SCREEN)}>
-          {compare && !hidden ? (
+          {compare && !hidden && showText ? (
             compare.lines.map((line, compareIndex) => (
               <div key={compareIndex} style={lineStyle}>
                 <span className="text-[0.55em] align-super mr-[0.25em]">{compare.verseNumber}</span>

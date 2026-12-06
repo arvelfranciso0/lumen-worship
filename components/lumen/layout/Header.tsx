@@ -5,7 +5,9 @@ import type { UseLumen } from "../useLumen";
 import type { Breakpoint } from "../hooks/useViewportBreakpoint";
 import { HeaderBrand } from "./header/HeaderBrand";
 import { HeaderUpdatePanel } from "./header/HeaderUpdatePanel";
+import { HeaderInboxPanel } from "./header/HeaderInboxPanel";
 import { SettingsIcon } from "../ui/icons";
+import { getElectronRemote } from "../electron-bridges/electronRemote";
 
 export function Header({ lumen, breakpoint }: { lumen: UseLumen; breakpoint: Breakpoint }) {
   const isTablet = breakpoint === "tablet";
@@ -21,6 +23,8 @@ export function Header({ lumen, breakpoint }: { lumen: UseLumen; breakpoint: Bre
     canUndo,
     canRedo,
   } = lumen;
+  const remoteAvailable = !!getElectronRemote();
+
 
   return (
     <header className="h-14 short:h-12 flex-none flex items-center gap-5 p-[0_16px_0_18px] border-b border-border bg-panel">
@@ -86,6 +90,8 @@ export function Header({ lumen, breakpoint }: { lumen: UseLumen; breakpoint: Bre
         {isDesktop && (
           <HeaderUpdatePanel updateStatus={updateStatus} installUpdate={installUpdate} downloadUpdate={downloadUpdate} />
         )}
+
+        {remoteAvailable && <HeaderInboxPanel lumen={lumen} />}
 
         <InteractiveButton
           onClick={() => patch({ settingsOpen: true })}

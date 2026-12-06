@@ -90,6 +90,39 @@ parser in `scripts/convert-bible.mjs` and the raw `indexedDB` wrapper). `Interac
 (`InteractiveButton`/`InteractiveInput`) are now plain passthrough components — hover/active/focus
 styling is native Tailwind `hover:`/`active:`/`focus:` variants, not JS-tracked state.
 
+### Phone remote
+
+`electron/main/remoteServer.js` is a second, separate HTTP server (port 4848+, bound to `0.0.0.0`)
+that phones on the same Wi-Fi reach by scanning a QR code made in the sidebar's Phones tab
+(`phones/`, desktop only; `state.phonesTabOpen`). Keep it separate from `staticServer.js`, which must stay on
+`127.0.0.1`. It serves its own plain HTML/JS page from `electron/remote/`, not the Next app.
+- Each QR code is a pairing with its own permissions; the first phone to claim it gets a session
+  token and any other phone is refused until it logs out or the operator disconnects it.
+- Phone → app: `POST /remote/command` and `/remote/query`; app → phone: Server-Sent Events. No
+  WebSocket dependency. Allowed commands and permission checks live in `remoteAccess.js`.
+- Only one phone controls the screen at a time (`screenControl.js`); other phones' play commands
+  go to an Up next queue. To stop one phone, the laptop pauses it (locks its controls) from the device list.
+- Stage screens (`stageScreens.js`, page in `electron/stage/`) ride on the same server under `/stage`:
+  read-only pages for the worship team, one secret key per screen in the URL hash. Stage windows on
+  this computer instead load from a second, loopback-only server in `remoteServer.js` (random port), so
+  showing them never turns on Wi-Fi sharing and turning it off only disconnects other devices. Layouts are saved in
+  prefs (`state.stageScreens`) and designed by drag-and-drop in the sidebar's Screens tab
+  (`screens/`, desktop only), which also controls the audience output and shows connected displays.
+  `hooks/useStageScreens.ts` pushes layouts and the live snapshot (`stage/stageSnapshot.ts`);
+  `electron/main/stageWindow.js` opens stage screens full screen on a chosen display. The audience output can show
+  on several monitors at once, all with the same slide (`state.outputDisplayIds`, one window per monitor in
+  `electron/main/outputWindow.js`); null means never chosen and picks a second monitor (`audienceChoicesOf`).
+  Each stage screen's monitor is saved in `displayId`; Present opens every assigned screen with the
+  audience output and Stop closes the ones it opened (`hooks/usePresentStageScreens.ts`, `screens/presentPlan.ts`).
+  Keys pressed on a full-screen output or stage window are sent back to the operator window
+  (`electron/main/presentationKeys.js` → `presentation:key` → `useKeyboardShortcuts`), so arrows move slides and Esc ends the show;
+  windows on a second monitor open without taking focus.
+  The chord word-splitting in `stage/chordPieces.ts` is mirrored in `electron/stage/stage.js`.
+- Chords live in `Section.lineChords` (parallel to `lines`), never in the line text, and are never
+  sent to the audience output or the phone.
+- Commands are carried out by `hooks/useRemoteControl.ts` with the same `go()`/`patch()` calls the
+  UI uses. Pairings live only in memory, so restarting Lumen disconnects every phone.
+
 ### Bible data
 
 `public/bible/json/*.json` + `manifest.json` are pre-converted; the source `.xml` files are not

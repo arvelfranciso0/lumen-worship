@@ -5,6 +5,7 @@ import {
   bibleHighlightKey, bookAbbreviation, LOOKS, LYRIC_FONTS, SONGS, type LyricFontId, type Song,
 } from "./data";
 import { lineupItemSong } from "./song/lineupItems";
+import { BLANK_LOOK } from "./sampleLooks";
 import {
   findSetEntryIndex, formatVerseLabel, PAST_START_INDEX, resolveAdjacentSetSong, resolveDeckStep, resolveNextVerse,
   resolvePreviousVerse, type SetSongPosition, type VersePosition,
@@ -16,6 +17,8 @@ import {
   BLANK_SLIDE, HISTORY_TRACKED_KEYS, INITIAL_STATE, UNDO_STACK_CAP, type ConfirmDialogState, type LineupScope, type Slide,
 } from "./lumenState";
 import { useUndoRedoHistory } from "./hooks/useUndoRedoHistory";
+import { useStageLayoutHistory } from "./hooks/useStageLayoutHistory";
+import { usePresentStageScreens } from "./hooks/usePresentStageScreens";
 import { usePersistedData } from "./hooks/usePersistedData";
 import { useBibleCache } from "./hooks/useBibleCache";
 import { useBiblePassage } from "./hooks/useBiblePassage";
@@ -31,6 +34,8 @@ import { usePresentationControl } from "./hooks/usePresentationControl";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useAppUpdater } from "./hooks/useAppUpdater";
 import { useGpuCompat } from "./hooks/useGpuCompat";
+import { useStageScreens } from "./hooks/useStageScreens";
+import { useRemoteControl } from "./hooks/useRemoteControl";
 
 export type { ConfirmDialogState, LineupScope } from "./lumenState";
 
@@ -78,9 +83,15 @@ export function useLumen(props: LumenProps = {}) {
     [state.customSongs, state.songMetaOverrides]
   );
 
+  // Every look, with its saved size and position on the screen.
   const allLooks = useMemo(
-    () => [...state.customBackgrounds, ...LOOKS.filter((lookEntry) => !state.deletedLookIds.includes(lookEntry.id))],
-    [state.customBackgrounds, state.deletedLookIds]
+    () => [...state.customBackgrounds, ...LOOKS.filter((lookEntry) => !state.deletedLookIds.includes(lookEntry.id)), BLANK_LOOK]
+      .map((lookEntry) => {
+        const draft = state.backgroundFramingDraft;
+        const framing = draft?.lookId === lookEntry.id ? draft.framing : state.backgroundFraming[lookEntry.id];
+        return framing ? { ...lookEntry, framing } : lookEntry;
+      }),
+    [state.customBackgrounds, state.deletedLookIds, state.backgroundFraming, state.backgroundFramingDraft]
   );
 
   // The lineup entry the live song came from; only set when it was picked from a lineup, never by browsing tabs.
@@ -133,12 +144,12 @@ export function useLumen(props: LumenProps = {}) {
 
   const {
     createLineup, updateLineup, deleteLineup, reorderLineupSongs, addSongToLineup, addLineupItem, updateLineupItem,
-    removeSongFromLineup, renameLineup,
+    removeSongFromLineup, renameLineup, addStandbySlide, removeStandbySlide, renameStandbySlide,
   } = useLineupActions(patch);
 
   const { adjustLayoutSize, toggleLayoutPanel, resetLayout } = useLayoutPanels(patch);
 
-  const { addBackground, deleteBackground } = useBackgroundLibrary(patch);
+  const { addBackground, deleteBackground, setBackgroundFraming, previewBackgroundFraming } = useBackgroundLibrary(patch);
 
   const { addSong, toggleFavorite, deleteSong, setSongMetaOverride, duplicateSongAsReprise } = useSongActions(patch, allSongs, state.songOverrides);
 
@@ -182,7 +193,7 @@ export function useLumen(props: LumenProps = {}) {
     }
     return song.sections.map((section, sectionIndex) => ({
       label: section.label, lines: section.lines, lineHighlights: section.lineHighlights,
-      slideNumber: sectionIndex + 1, caption: "", lookId: section.lookId, note: section.note,
+      slideNumber: sectionIndex + 1, caption: "", lookId: section.lookId, note: section.note, lineChords: section.lineChords,
     }));
   }, [
     state.mode, passage, vnum, vlabel, state.trans, state.book, state.chapter, state.bibleHighlights,
@@ -296,7 +307,7 @@ export function useLumen(props: LumenProps = {}) {
       : section.lookId ?? (state.activeLineupId ? allLooks[0]?.id : undefined);
     return {
       label: section.label, lines: section.lines, lineHighlights: section.lineHighlights,
-      slideNumber: neighbour.idx + 1, caption: "", lookId, note: section.note,
+      slideNumber: neighbour.idx + 1, caption: "", lookId, note: section.note, lineChords: section.lineChords,
     };
   }, [findSong, state.songOverrides, state.activeLineupId, state.lineupSongLooks, allLooks]);
 
@@ -366,9 +377,25 @@ export function useLumen(props: LumenProps = {}) {
 
   const { outputStatus, secondaryDisplayAvailable, outputAspectRatio } = useOutputWindow(state, patch);
 
-  const { isPresenting, startPresenting, stopPresenting } = usePresentationControl(state, patch, secondaryDisplayAvailable);
+  // ---- Stage screens (Electron only); Present opens them with the audience output ----
 
-  useKeyboardShortcuts({ go, patch, startPresenting, stopPresenting, undo, redo });
+  const { stageState, stageWindows } = useStageScreens({
+    state, current: atStartOverflow || atEndOverflow ? undefined : cur, next: nxt, song, bible, reference: ref, findSong,
+  });
+
+  const { openStageScreens, closeStageScreens } = usePresentStageScreens({ state, outputStatus, stageWindows });
+
+  const { isPresenting, startPresenting, stopPresenting } = usePresentationControl(
+    state, patch, secondaryDisplayAvailable, { onLive: openStageScreens, onStop: closeStageScreens },
+  );
+
+  // While a stage screen is open in the Screens tab, undo/redo act on its layout instead.
+  const activeStageScreenId = state.screensTabOpen && state.stageScreens.some((screen) => screen.id === state.screensView)
+    ? state.screensView : null;
+  const stageHistory = useStageLayoutHistory(state.stageScreens, patch, activeStageScreenId);
+  const activeHistory = activeStageScreenId ? stageHistory : { undo, redo, canUndo, canRedo };
+
+  useKeyboardShortcuts({ go, patch, startPresenting, stopPresenting, undo: activeHistory.undo, redo: activeHistory.redo });
 
   // Pushes the current live slide to the output window on every change.
   useEffect(() => {
@@ -384,15 +411,23 @@ export function useLumen(props: LumenProps = {}) {
       slideKey: state.mode + "|" + (bible ? state.book + "|" + state.chapter : song.id) + "|" + idx,
       transitionType: state.transitionType, transitionDurationMs: state.transitionDurationMs, performanceMode: state.performanceMode,
       compare: liveCompare ?? undefined,
+      layers: state.audienceLayers,
     };
     electronDisplay.sendState(payload);
   }, [
+    state.audienceLayers,
     outputStatus.active, cur, look, allLooks, state.black, hidden, state.lyricStyle, lyricFamily, state.scale, fit,
     state.mode, bible, state.book, state.chapter, song.id, idx, state.transitionType, state.transitionDurationMs, state.performanceMode,
     liveCompare,
   ]);
 
-  // ---- Update-notification bell (Electron only) ----
+  // ---- Phone remote (Electron only) ----
+
+  const { remoteStatus } = useRemoteControl({
+    state, patch, go, song, slides, idx, nxt, allSongs, findSong, bibleBooks,
+  });
+
+  // ---- Header Updates button (Electron only) ----
 
   const { updateStatus, installUpdate, downloadUpdate } = useAppUpdater(state.autoUpdateEnabled, state.betaUpdatesEnabled, prefsLoaded);
 
@@ -406,12 +441,13 @@ export function useLumen(props: LumenProps = {}) {
     lineupScope, saveLyrics, saveEditedLyrics, applyLiveHighlight, removeLiveHighlight, addSong, deleteSong, allSongs, toggleFavorite,
     createLineup, updateLineup, deleteLineup, reorderLineupSongs,
     addSongToLineup, addLineupItem, updateLineupItem, removeSongFromLineup, renameLineup, findSong,
-    adjustLayoutSize, toggleLayoutPanel, resetLayout, addBackground, deleteBackground,
+    addStandbySlide, removeStandbySlide, renameStandbySlide,
+    adjustLayoutSize, toggleLayoutPanel, resetLayout, addBackground, deleteBackground, setBackgroundFraming, previewBackgroundFraming,
     bibleBooks, currentBook, currentTransMeta, shortTransLabel, outputStatus, outputAspectRatio, secondaryDisplayAvailable,
     importBibleTranslation, removeBibleTranslation, openBibleDownloadsPage, bibleImportError,
     updateStatus, installUpdate, downloadUpdate, startPresenting, stopPresenting, isPresenting, presentCountdown: state.presentCountdown, prefsLoaded,
-    gpuAccelerationDisabled, setGpuAccelerationDisabled,
-    undo, redo, canUndo, canRedo,
+    gpuAccelerationDisabled, setGpuAccelerationDisabled, remoteStatus, stageState, stageWindows,
+    undo: activeHistory.undo, redo: activeHistory.redo, canUndo: activeHistory.canUndo, canRedo: activeHistory.canRedo,
     setSongMetaOverride, duplicateSongAsReprise,
     askConfirm, closeConfirm,
     duplicateSlide, mergeSlideWithNext, splitSlide, reorderSlides, setSlideLook,

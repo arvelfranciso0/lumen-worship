@@ -7,21 +7,21 @@ import type { UseLumen } from "../useLumen";
 import { useSlideTransition } from "../hooks/useSlideTransition";
 import type { Breakpoint } from "../hooks/useViewportBreakpoint";
 import { useLiveSelectionTracking } from "./useLiveSelectionTracking";
-import { getConnectedOutputs, getProgressInfo } from "./previewPanelHelpers";
+import { getProgressInfo } from "./previewPanelHelpers";
 import { LiveOutputBox } from "./LiveOutputBox";
 import { PreviewThumbnail } from "./PreviewThumbnail";
 import { ProgressBar } from "./ProgressBar";
 import { TransportControls } from "./TransportControls";
 import { OutputActionsRow } from "./OutputActionsRow";
 import { PresentButton } from "./PresentButton";
-import { ConnectedOutputsList } from "./ConnectedOutputsList";
+import { PhoneRemotesList } from "./PhoneRemotesList";
 import { OperatorNotes } from "./OperatorNotes";
 
 // Operator screen's right-hand column: live output and navigation.
 export function PreviewPanel({ lumen, breakpoint }: { lumen: UseLumen; breakpoint: Breakpoint }) {
   const {
     state, patch, go, cur, nxt, prv, idx, hidden, look, allLooks, lyricFamily,
-    outputAspectRatio, outputStatus, boundaryPrevLabel, boundaryNextLabel, startPresenting,
+    outputAspectRatio, boundaryPrevLabel, boundaryNextLabel, startPresenting,
     canGoNext, canGoPrev, atEndOverflow, atStartOverflow, slideCount, isPresenting,
     stopPresenting, presentCountdown,
   } = lumen;
@@ -46,8 +46,6 @@ export function PreviewPanel({ lumen, breakpoint }: { lumen: UseLumen; breakpoin
   // "End" label only once past the last slide, otherwise "Next up".
   const nextUpLabel = atEndOverflow ? "End" : "Next up";
   const prevLabel = atStartOverflow ? "Start" : "Previous";
-
-  const connectedOutputs = getConnectedOutputs(outputStatus, state.black, state.blank);
 
   return (
     <div
@@ -115,7 +113,7 @@ export function PreviewPanel({ lumen, breakpoint }: { lumen: UseLumen; breakpoin
         />
       </div>
 
-      {/* Scrollable bottom section: blank/black/fullscreen, outputs, notes. */}
+      {/* Scrollable bottom section: blank/black/fullscreen, phones, notes. */}
       <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-3.5">
         <OutputActionsRow
           blank={state.blank}
@@ -132,12 +130,10 @@ export function PreviewPanel({ lumen, breakpoint }: { lumen: UseLumen; breakpoin
           }
         />
 
-        <ConnectedOutputsList
-          connectedOutputs={connectedOutputs}
-          outputAspectRatio={outputAspectRatio}
-          curLook={curLook}
-          black={state.black}
-          onManageDisplays={() => patch({ displaysModalOpen: true })}
+        <PhoneRemotesList
+          remoteStatus={lumen.remoteStatus}
+          onManagePhones={() => patch({ phonesTabOpen: true, screensTabOpen: false, mediaTabOpen: false })}
+          onOpenInbox={() => patch({ inboxOpen: true })}
         />
 
         <OperatorNotes

@@ -5,6 +5,7 @@ import { cx } from "../cx";
 import { DuplicateSongIcon, EditIcon } from "../ui/icons";
 import { ToolbarDropdown } from "../ui/ToolbarDropdown";
 import { transposeKey } from "../song/transpose";
+import { hasChords } from "../song/chords";
 import { isLineupItemSongId } from "../song/lineupItems";
 import type { UseLumen } from "../useLumen";
 
@@ -80,6 +81,23 @@ export function SongDetailsDropdown({ lumen }: { lumen: UseLumen }) {
                 +
               </button>
             </span>
+          </DetailRow>
+          <DetailRow label="Chords">
+            {hasChords(song.sections.flatMap((section) => section.lineChords ?? [])) ? (
+              <button
+                onClick={() => patch((previousState) => ({ showChords: !previousState.showChords }))}
+                aria-pressed={state.showChords}
+                title="Show chords on the slide cards (never on the audience screen)"
+                className={cx(
+                  "h-5 px-2 rounded-1 border text-[11.5px] cursor-pointer",
+                  state.showChords ? "border-accent bg-accent-soft text-accent" : "border-border bg-panel2 text-muted hover:text-text"
+                )}
+              >
+                {state.showChords ? "Shown" : "Hidden"}
+              </button>
+            ) : (
+              <span className="text-faint">None</span>
+            )}
           </DetailRow>
           <DetailRow label="Tempo"><span className="font-mono">{song.bpm || "—"}</span></DetailRow>
           {song.ccli && <DetailRow label="CCLI"><span className="font-mono">#{song.ccli}</span></DetailRow>}

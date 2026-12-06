@@ -25,7 +25,7 @@ export function LineupDetail({
   onBack: () => void;
 }) {
   const {
-    state, patch, allSongs, findSong, lineupScope, reorderLineupSongs, addSongToLineup, addLineupItem, removeSongFromLineup,
+    state, patch, allSongs, findSong, lineupScope, reorderLineupSongs, addSongToLineup, addLineupItem, updateLineupItem, removeSongFromLineup,
     renameLineup, deleteLineup, askConfirm, adjustLayoutSize,
   } = lumen;
   const [renaming, setRenaming] = useState(false);
@@ -34,6 +34,18 @@ export function LineupDetail({
   const [libraryQuery, setLibraryQuery] = useState("");
   const [draggedLibrarySongId, setDraggedLibrarySongId] = useState<string | null>(null);
   const [draggedSongIndex, setDraggedSongIndex] = useState<number | null>(null);
+  const [renamingEntryId, setRenamingEntryId] = useState<string | null>(null);
+  const [entryNameDraft, setEntryNameDraft] = useState("");
+
+  // Saves a standby item's new name; an empty name falls back to "Standby".
+  const commitEntryRename = (entryId: string) => {
+    const entry = lineup.entries.find((candidate) => candidate.id === entryId);
+    if (entry?.item?.type === "standby") {
+      const name = entryNameDraft.trim().slice(0, 60);
+      if (name !== (entry.item.name ?? "")) updateLineupItem(lineup.id, entryId, { ...entry.item, name: name || undefined });
+    }
+    setRenamingEntryId(null);
+  };
 
   // Keeps each entry's index in lineup.entries so reorder/insert positions stay correct if a song is missing.
   const lineupSongs = lineup.entries.flatMap((entry, entryIndex) => {
@@ -148,10 +160,12 @@ export function LineupDetail({
             const ItemIcon = entry.item ? LINEUP_ITEM_ICONS[entry.item.type] ?? ScreenBlankIcon : null;
             const itemTypeLabel = entry.item ? LINEUP_ITEM_TYPES.find((option) => option.type === entry.item?.type)?.label ?? "Standby" : "";
             const isEditableItem = entry.item?.type === "scripture";
+            const isStandby = entry.item?.type === "standby";
+            const isRenaming = renamingEntryId === entry.id;
             return (
               <div
                 key={entry.id}
-                draggable
+                draggable={!isRenaming}
                 onDragStart={() => setDraggedSongIndex(entryIndex)}
                 onDragOver={(dragEvent) => dragEvent.preventDefault()}
                 onDrop={(dropEvent) => {
@@ -180,13 +194,46 @@ export function LineupDetail({
                 <span className="flex-none cursor-grab active:cursor-grabbing text-faint text-[13px] leading-none">⠿</span>
                 {ItemIcon && <ItemIcon className="w-4 h-4 flex-none text-accent" />}
                 <div className="flex-1 min-w-0 flex items-baseline gap-2">
-                  <span className="flex-none max-w-[70%] text-[13.5px] font-semibold tracking-[-0.01em] truncate">
-                    {lineupSong.title}
-                  </span>
+                  {isRenaming ? (
+                    <input
+                      autoFocus
+                      value={entryNameDraft}
+                      maxLength={60}
+                      placeholder="Standby"
+                      aria-label="Standby name"
+                      onClick={(clickEvent) => clickEvent.stopPropagation()}
+                      onChange={(changeEvent) => setEntryNameDraft(changeEvent.target.value)}
+                      onBlur={() => commitEntryRename(entry.id)}
+                      onKeyDown={(keyEvent) => {
+                        keyEvent.stopPropagation();
+                        if (keyEvent.key === "Enter") commitEntryRename(entry.id);
+                        if (keyEvent.key === "Escape") setRenamingEntryId(null);
+                      }}
+                      className="flex-1 min-w-0 h-6 px-1.5 rounded-1.5 border border-accent bg-panel2 text-[13px] font-semibold text-text outline-none"
+                    />
+                  ) : (
+                    <span className="flex-none max-w-[70%] text-[13.5px] font-semibold tracking-[-0.01em] truncate">
+                      {lineupSong.title}
+                    </span>
+                  )}
                   <span className="min-w-0 text-[12px] text-muted truncate">
                     {entry.item ? itemTypeLabel : lineupSong.artist}
                   </span>
                 </div>
+                {isStandby && !isRenaming && (
+                  <button
+                    onClick={(clickEvent) => {
+                      clickEvent.stopPropagation();
+                      setEntryNameDraft(entry.item?.type === "standby" ? entry.item.name ?? "" : "");
+                      setRenamingEntryId(entry.id);
+                    }}
+                    title="Rename standby"
+                    aria-label="Rename standby"
+                    className="flex-none w-5 h-5 flex items-center justify-center border-none bg-transparent p-0 cursor-pointer text-faint transition-colors hover:text-text"
+                  >
+                    <EditIcon className="w-3.5 h-3.5" />
+                  </button>
+                )}
                 {isEditableItem && (
                   <button
                     onClick={(clickEvent) => {

@@ -31,7 +31,12 @@ contextBridge.exposeInMainWorld("electronDisplay", {
     ipcRenderer.on("output:status", handler);
     return () => ipcRenderer.removeListener("output:status", handler);
   },
-  openOutput: (displayId) => ipcRenderer.invoke("output:open", displayId),
+  openOutput: (displayIds, title) => ipcRenderer.invoke("output:open", displayIds, title),
+  onPresentationKey: (callback) => {
+    const handler = (_event, keyPress) => callback(keyPress);
+    ipcRenderer.on("presentation:key", handler);
+    return () => ipcRenderer.removeListener("presentation:key", handler);
+  },
   closeOutput: () => ipcRenderer.invoke("output:close"),
   sendState: (payload) => ipcRenderer.send("output:state", payload),
   onState: (callback) => {
@@ -71,4 +76,51 @@ contextBridge.exposeInMainWorld("electronUpdater", {
   setAutoUpdateEnabled: (enabled) => ipcRenderer.invoke("update:setAutoUpdateEnabled", enabled),
   setBetaUpdatesEnabled: (enabled) => ipcRenderer.invoke("update:setBetaUpdatesEnabled", enabled),
   downloadUpdate: () => ipcRenderer.invoke("update:download"),
+});
+
+// Exposes window.electronRemote for the phone remote.
+contextBridge.exposeInMainWorld("electronRemote", {
+  getStatus: () => ipcRenderer.invoke("remote:status"),
+  onStatusChanged: (callback) => {
+    const handler = (_event, status) => callback(status);
+    ipcRenderer.on("remote:status", handler);
+    return () => ipcRenderer.removeListener("remote:status", handler);
+  },
+  start: () => ipcRenderer.invoke("remote:start"),
+  stop: () => ipcRenderer.invoke("remote:stop"),
+  createPairing: (options) => ipcRenderer.invoke("remote:createPairing", options),
+  updatePairing: (pairingId, changes) => ipcRenderer.invoke("remote:updatePairing", pairingId, changes),
+  control: (action, itemId, allow) => ipcRenderer.invoke("remote:control", action, itemId, allow),
+  resolveSubmission: (submissionId, accepted) => ipcRenderer.invoke("remote:resolveSubmission", submissionId, accepted),
+  setPaused: (pairingId, paused) => ipcRenderer.invoke("remote:setPaused", pairingId, paused),
+  disconnectPairing: (pairingId) => ipcRenderer.invoke("remote:disconnectPairing", pairingId),
+  deletePairing: (pairingId) => ipcRenderer.invoke("remote:deletePairing", pairingId),
+  setAddress: (address) => ipcRenderer.invoke("remote:setAddress", address),
+  sendState: (payload) => ipcRenderer.send("remote:state", payload),
+  onCommand: (callback) => {
+    const handler = (_event, command) => callback(command);
+    ipcRenderer.on("remote:command", handler);
+    return () => ipcRenderer.removeListener("remote:command", handler);
+  },
+  onQuery: (callback) => {
+    const handler = (_event, query) => callback(query);
+    ipcRenderer.on("remote:query", handler);
+    return () => ipcRenderer.removeListener("remote:query", handler);
+  },
+  sendQueryResult: (requestId, result) => ipcRenderer.send("remote:queryResult", { requestId, result }),
+});
+
+// Exposes window.electronStage for stage screens; status arrives through electronRemote.
+contextBridge.exposeInMainWorld("electronStage", {
+  setScreens: (screens) => ipcRenderer.invoke("stage:setScreens", screens),
+  openWindow: (screenId, title, displayId) => ipcRenderer.invoke("stage:openWindow", screenId, title, displayId),
+  closeWindow: (screenId) => ipcRenderer.invoke("stage:closeWindow", screenId),
+  getWindows: () => ipcRenderer.invoke("stage:windows"),
+  onWindowsChanged: (callback) => {
+    const handler = (_event, windows) => callback(windows);
+    ipcRenderer.on("stage:windows", handler);
+    return () => ipcRenderer.removeListener("stage:windows", handler);
+  },
+  identifyDisplays: () => ipcRenderer.invoke("display:identify"),
+  sendState: (payload) => ipcRenderer.send("stage:state", payload),
 });

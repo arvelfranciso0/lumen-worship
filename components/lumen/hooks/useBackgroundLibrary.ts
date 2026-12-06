@@ -5,7 +5,14 @@ import { getRepository } from "@/lib/repository";
 import { LOOKS } from "../data";
 import { downscaleImage, generateVideoPoster, MAX_BACKGROUND_IMAGE_DIMENSION } from "../media/backgroundMedia";
 import type { LumenState } from "../lumenState";
+import { clampFraming, hasManualPosition, type BackgroundFraming } from "../presentation/backgroundFraming";
 import type { PatchFn } from "./useUndoRedoHistory";
+
+function withoutFraming(framingById: LumenState["backgroundFraming"], lookId: string) {
+  const remaining = { ...framingById };
+  delete remaining[lookId];
+  return remaining;
+}
 
 // Uploading and deleting custom image/video backgrounds.
 export function useBackgroundLibrary(patch: PatchFn<LumenState>) {
@@ -50,8 +57,25 @@ export function useBackgroundLibrary(patch: PatchFn<LumenState>) {
     patch((previousState) => ({
       customBackgrounds: previousState.customBackgrounds.filter((background) => background.id !== backgroundId),
       look: previousState.look === backgroundId ? LOOKS[0].id : previousState.look,
+      backgroundFraming: withoutFraming(previousState.backgroundFraming, backgroundId),
     }));
   }, [patch]);
 
-  return { addBackground, deleteBackground };
+  // Saves one background's size and position as one undo step; the default framing is stored as nothing.
+  const setBackgroundFraming = useCallback((lookId: string, framing: BackgroundFraming) => {
+    const clamped = clampFraming(framing);
+    patch((previousState) => ({
+      backgroundFramingDraft: null,
+      backgroundFraming: hasManualPosition(clamped)
+        ? { ...previousState.backgroundFraming, [lookId]: clamped }
+        : withoutFraming(previousState.backgroundFraming, lookId),
+    }));
+  }, [patch]);
+
+  // Shows a position on every screen while dragging, without saving it or adding undo steps.
+  const previewBackgroundFraming = useCallback((lookId: string, framing: BackgroundFraming) => {
+    patch({ backgroundFramingDraft: { lookId, framing: clampFraming(framing) } });
+  }, [patch]);
+
+  return { addBackground, deleteBackground, setBackgroundFraming, previewBackgroundFraming };
 }

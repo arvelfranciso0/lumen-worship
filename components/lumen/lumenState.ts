@@ -6,6 +6,11 @@ import {
 } from "./data";
 import { DEFAULT_TRANSITION_MS } from "./hooks/useSlideTransition";
 import type { SlideGrouping } from "./song/slideGrouping";
+import type { ChordMark } from "./song/chords";
+import type { StageScreen } from "./stage/stageLayout";
+import type { AudienceLayers } from "./electron-bridges/electronDisplay";
+import type { BackgroundFraming } from "./presentation/backgroundFraming";
+import { ALL_REMOTE_PERMISSIONS, type RemotePermission } from "./electron-bridges/electronRemote";
 
 export type Mode = "songs" | "bible" | "lineups";
 
@@ -67,17 +72,25 @@ export type LumenState = {
   bibleHighlights: BibleHighlights;
   // Whether the second-monitor audience output window should be open right now. Not persisted.
   outputEnabled: boolean;
-  // Which display "auto"/a specific id should target; persisted.
-  outputDisplayId: number | "auto";
+  // Monitors the audience output shows on, all with the same slide; null until chosen (picks a second monitor). Persisted.
+  outputDisplayIds: number[] | null;
+  // Which parts of the slide the audience output shows.
+  audienceLayers: AudienceLayers;
+  // The operator's name for the audience screen; blank shows "Main output".
+  audienceName: string;
   // Whether the desktop build checks GitHub Releases for updates on launch; no-op in the browser build.
   autoUpdateEnabled: boolean;
   // Whether this install receives beta releases; opt-in, persisted.
   betaUpdatesEnabled: boolean;
+  // Permissions pre-ticked when making a new phone remote QR code; persisted.
+  remotePermissions: RemotePermission[];
   // Whether the first-launch welcome guide has already been shown/dismissed. Superseded by tourSeen.
   hasSeenOnboarding: boolean;
 
   // ---- Redesign additions (persisted) ----
   performanceMode: boolean;
+  // Shows each slide's chords on the operator's slide cards.
+  showChords: boolean;
   // Operator-window zoom factor from Settings "Interface size"; desktop app only.
   uiScale: number;
   transitionType: "cut" | "fade" | "slide" | "zoom" | "push";
@@ -85,13 +98,14 @@ export type LumenState = {
   operatorNotes: string;
   tourSeen: TourSeenFlags;
   deletedLookIds: string[];
+  // Size and position of each background on the screen, keyed by look id.
+  backgroundFraming: Record<string, BackgroundFraming>;
   songMetaOverrides: Record<string, Partial<Song>>;
   // Per-lineup slide background overrides keyed by lineup id then entry id, kept separate from songOverrides.
   lineupSongLooks: Record<string, Record<string, (string | null)[]>>;
 
   // ---- Redesign additions (ephemeral — never persisted) ----
   confirmDialog: ConfirmDialogState | null;
-  displaysModalOpen: boolean;
   bibleTranslationsPanelOpen: boolean;
   // In-panel UI state for the Backgrounds/Transitions panels.
   backgroundCategory: string;
@@ -119,15 +133,31 @@ export type LumenState = {
   sidebarDrawerOpen: boolean;
   // Mobile single-pane view switcher, driven by MobileTabBar.tsx.
   mobileView: "library" | "slides" | "live";
+  // Phones tab: replaces the sidebar body and main area with phone remote controls; Electron only.
+  phonesTabOpen: boolean;
+  // What the Phones tab shows: one phone's pairing id, or null for a new QR code.
+  phonesView: string | null;
+  // Screens tab: replaces the sidebar body and main area with screen controls.
+  screensTabOpen: boolean;
+  // What the Screens tab shows: every screen, the audience output, or one stage screen's id.
+  screensView: "overview" | "audience" | string;
+  // Stage screen layouts, saved with prefs.
+  stageScreens: StageScreen[];
+  // Message to the team shown on stage screens; not saved.
+  stageMessage: string;
+  // Header Inbox dropdown for songs sent from phones.
+  inboxOpen: boolean;
   tourStep: number;
   tourMode: TourMode | null;
   compareMode: { verseIndex: number; translationB: string } | null;
+  // A background's position while it's being dragged; saved to backgroundFraming on release. Not saved.
+  backgroundFramingDraft: { lookId: string; framing: BackgroundFraming } | null;
 };
 
 export type Slide = {
   label: string; lines: string[]; lineHighlights?: HighlightRange[][]; slideNumber: number; caption: string;
   // Song mode only: per-slide background override and operator note, carried from Section.
-  lookId?: string; note?: string;
+  lookId?: string; note?: string; lineChords?: ChordMark[][];
   // Bible Compare only: both translations' wording of a verse, with the shared superscript verse number.
   compare?: { verseNumber: string };
 };
@@ -142,7 +172,7 @@ export const HISTORY_TRACKED_KEYS: (keyof LumenState)[] = [
   "songOverrides", "songMetaOverrides", "setEntries", "setName", "lyricStyle",
   "customBackgrounds", "bibleHighlights", "favs", "lineups", "lineupSongLooks",
   "customSongs", "font", "scale", "transitionType", "transitionDurationMs",
-  "downloadedTranslations",
+  "downloadedTranslations", "backgroundFraming",
 ];
 
 export const INITIAL_STATE: LumenState = {
@@ -161,26 +191,26 @@ export const INITIAL_STATE: LumenState = {
   downloadedTranslations: [],
   lyricStyle: DEFAULT_LYRIC_STYLE,
   bibleHighlights: {},
-  outputEnabled: false, outputDisplayId: "auto",
-  autoUpdateEnabled: false, betaUpdatesEnabled: false,
+  outputEnabled: false, outputDisplayIds: null, audienceLayers: { text: true, background: true, caption: true }, audienceName: "",
+  autoUpdateEnabled: false, betaUpdatesEnabled: false, remotePermissions: ALL_REMOTE_PERMISSIONS,
   hasSeenOnboarding: false,
 
-  performanceMode: false, uiScale: 1,
+  performanceMode: false, showChords: false, uiScale: 1,
   transitionType: "cut", transitionDurationMs: DEFAULT_TRANSITION_MS,
   operatorNotes: "",
-  tourSeen: TOUR_SEEN_DEFAULT, deletedLookIds: [],
+  tourSeen: TOUR_SEEN_DEFAULT, deletedLookIds: [], backgroundFraming: {},
   songMetaOverrides: {},
   lineupSongLooks: {},
 
   confirmDialog: null,
-  displaysModalOpen: false, hotkeysOpen: false, globalSearchOpen: false, globalSearchQuery: "",
+  hotkeysOpen: false, globalSearchOpen: false, globalSearchQuery: "",
   bibleTranslationsPanelOpen: false,
   backgroundCategory: "All", backgroundApplyAllArmed: false,
   operatorNotesOpen: false, liveSelection: null, highlightColor: "#fde047",
   songEditorOpen: false, songEditorMode: "create",
   transposeSemitones: 0, lineupItemDialog: null, sidebarTab: "songs", mediaTabOpen: false, slideGrouping: "section",
-  sidebarDrawerOpen: false, mobileView: "slides",
-  tourStep: 0, tourMode: null, compareMode: null,
+  sidebarDrawerOpen: false, mobileView: "slides", phonesTabOpen: false, phonesView: null, inboxOpen: false, screensTabOpen: false, screensView: "overview", stageScreens: [], stageMessage: "",
+  tourStep: 0, tourMode: null, compareMode: null, backgroundFramingDraft: null,
 };
 
 // Migrates the legacy hasSeenOnboarding flag into per-mode tourSeen, once.

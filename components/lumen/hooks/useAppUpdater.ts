@@ -5,7 +5,7 @@ import { getElectronUpdater, type UpdateStatus } from "../electron-bridges/elect
 
 const DEFAULT_UPDATE_STATUS: UpdateStatus = { status: "idle" };
 
-// Update-notification bell state, download and install actions (Electron only).
+// Header Updates button state, download and install actions (Electron only).
 export function useAppUpdater(autoUpdateEnabled: boolean, betaUpdatesEnabled: boolean, prefsLoaded: boolean) {
   const [updateStatus, setUpdateStatus] = useState<UpdateStatus>(DEFAULT_UPDATE_STATUS);
 

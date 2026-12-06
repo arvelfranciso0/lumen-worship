@@ -18,6 +18,32 @@ function IconFrame({ className, children }: IconProps & { children: React.ReactN
   );
 }
 
+export function AppearanceIcon({ className }: IconProps) {
+  return (
+    <IconFrame className={className}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" />
+    </IconFrame>
+  );
+}
+
+export function LayoutIcon({ className }: IconProps) {
+  return (
+    <IconFrame className={className}>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M9 4v16M9 11h12" />
+    </IconFrame>
+  );
+}
+
+export function PerformanceIcon({ className }: IconProps) {
+  return (
+    <IconFrame className={className}>
+      <path d="M13 2 4 14h7l-1 8 9-12h-7z" />
+    </IconFrame>
+  );
+}
+
 export function SettingsIcon({ className }: IconProps) {
   return (
     <IconFrame className={className}>
@@ -43,11 +69,104 @@ export function StopIcon({ className }: IconProps) {
   );
 }
 
-export function BellIcon({ className }: IconProps) {
+export function PhoneRemoteIcon({ className }: IconProps) {
   return (
     <IconFrame className={className}>
-      <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
-      <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+      <rect x="6" y="2" width="12" height="20" rx="2.5" />
+      <path d="M11 18h2" />
+    </IconFrame>
+  );
+}
+
+export function StageScreenIcon({ className }: IconProps) {
+  return (
+    <IconFrame className={className}>
+      <rect x="2" y="3" width="20" height="13" rx="2" />
+      <path d="M6 8h7M6 11h10M8 21h8M12 16v5" />
+    </IconFrame>
+  );
+}
+
+export function QrCodeIcon({ className }: IconProps) {
+  return (
+    <IconFrame className={className}>
+      <rect x="3" y="3" width="7" height="7" rx="1" />
+      <rect x="14" y="3" width="7" height="7" rx="1" />
+      <rect x="3" y="14" width="7" height="7" rx="1" />
+      <path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3" />
+    </IconFrame>
+  );
+}
+
+export function CheckIcon({ className }: IconProps) {
+  return (
+    <IconFrame className={className}>
+      <path d="M20 6 9 17l-5-5" />
+    </IconFrame>
+  );
+}
+
+export function PauseIcon({ className }: IconProps) {
+  return (
+    <IconFrame className={className}>
+      <rect x="6" y="4" width="4" height="16" rx="1" />
+      <rect x="14" y="4" width="4" height="16" rx="1" />
+    </IconFrame>
+  );
+}
+
+export function ResumeIcon({ className }: IconProps) {
+  return (
+    <IconFrame className={className}>
+      <path d="M7 4.5v15l12-7.5z" />
+    </IconFrame>
+  );
+}
+
+export function DisconnectIcon({ className }: IconProps) {
+  return (
+    <IconFrame className={className}>
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+      <path d="m16 17 5-5-5-5" />
+      <path d="M21 12H9" />
+    </IconFrame>
+  );
+}
+
+export function InboxIcon({ className }: IconProps) {
+  return (
+    <IconFrame className={className}>
+      <path d="M22 12h-6l-2 3h-4l-2-3H2" />
+      <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
+    </IconFrame>
+  );
+}
+
+export function DeclineIcon({ className }: IconProps) {
+  return (
+    <IconFrame className={className}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="m15 9-6 6M9 9l6 6" />
+    </IconFrame>
+  );
+}
+
+export function ApproveIcon({ className }: IconProps) {
+  return (
+    <IconFrame className={className}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="m8 12 3 3 5-6" />
+    </IconFrame>
+  );
+}
+
+export function UpdateIcon({ className }: IconProps) {
+  return (
+    <IconFrame className={className}>
+      <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+      <path d="M21 4v5h-5" />
+      <path d="M12 8v5" />
+      <path d="m9.5 11 2.5 2.5 2.5-2.5" />
     </IconFrame>
   );
 }

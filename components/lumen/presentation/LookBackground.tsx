@@ -1,7 +1,9 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import { cx } from "../cx";
 import { isCustomBackground, type LookOption } from "../data";
+import { framedMediaStyle, isDefaultFraming, useMediaAspect } from "./backgroundFraming";
 
 type LookBackgroundProps = {
   look: LookOption;
@@ -14,42 +16,54 @@ type LookBackgroundProps = {
 
 // Renders a Look: a builtin CSS gradient, an uploaded image, or an uploaded video.
 export function LookBackground({ look, black, preview, className }: LookBackgroundProps) {
-  const baseClassName = cx("absolute inset-0", className);
+  if (black) return <div className={cx("absolute inset-0", className, "bg-black")} />;
+  if (isDefaultFraming(look.framing)) {
+    return <LookMedia look={look} preview={preview} className={cx("absolute inset-0 w-full h-full object-cover", className)} />;
+  }
+  return <FramedLook look={look} preview={preview} className={className} />;
+}
 
-  if (black) return <div className={cx(baseClassName, "bg-black")} />;
+// A background with a saved size and position, clipped to the screen.
+function FramedLook({ look, preview, className }: { look: LookOption; preview?: boolean; className?: string }) {
+  const aspect = useMediaAspect(look);
+  const framing = look.framing!;
+  return (
+    <div className={cx("absolute inset-0 overflow-hidden bg-black", className)} style={{ containerType: "size" }}>
+      <LookMedia
+        look={look}
+        preview={preview}
+        style={framedMediaStyle(framing, aspect)}
+        className={aspect ? "object-fill" : "object-cover"}
+      />
+    </div>
+  );
+}
 
+function LookMedia({ look, preview, className, style }: { look: LookOption; preview?: boolean; className?: string; style?: CSSProperties }) {
   if (isCustomBackground(look)) {
     if (look.mediaType === "video") {
       // Preview spots show the captured poster, or a placeholder while it's not ready.
       if (preview) {
         return look.posterUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- runtime data URL, not a static asset next/image can optimize
-          <img src={look.posterUrl} alt="" className={cx(baseClassName, "w-full h-full object-cover")} />
+          <img src={look.posterUrl} alt="" style={style} className={className} />
         ) : (
           <div
             title={look.name + " — video background, still frame not ready"}
-            className={cx(baseClassName, "bg-[repeating-linear-gradient(45deg,#16161c_0_6px,#0b0b0e_6px_12px)] flex items-center justify-center")}
+            style={style}
+            className={cx(className, "bg-[repeating-linear-gradient(45deg,#16161c_0_6px,#0b0b0e_6px_12px)] flex items-center justify-center")}
           >
             <span className="text-white/30 text-[10px] leading-none">▶</span>
           </div>
         );
       }
-      return (
-        <video
-          src={look.url}
-          autoPlay
-          loop
-          muted
-          playsInline
-          className={cx(baseClassName, "w-full h-full object-cover")}
-        />
-      );
+      return <video src={look.url} autoPlay loop muted playsInline style={style} className={className} />;
     }
     return (
       // eslint-disable-next-line @next/next/no-img-element -- runtime blob/custom-protocol URL, not a static asset next/image can optimize
-      <img src={look.url} alt="" className={cx(baseClassName, "w-full h-full object-cover")} />
+      <img src={look.url} alt="" style={style} className={className} />
     );
   }
 
-  return <div className={baseClassName} style={{ background: look.css }} />;
+  return <div className={className} style={{ background: look.css, ...style }} />;
 }
