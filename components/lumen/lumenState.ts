@@ -111,6 +111,8 @@ export type LumenState = {
   backgroundCategory: string;
   backgroundApplyAllArmed: boolean;
   operatorNotesOpen: boolean;
+  // Whether the stage screen thumbnails under the live output are expanded.
+  stageStripOpen: boolean;
   // Text selected on the Live output box, read by the Highlight controls.
   liveSelection: LiveHighlightSelection | null;
   highlightColor: string;
@@ -206,7 +208,7 @@ export const INITIAL_STATE: LumenState = {
   hotkeysOpen: false, globalSearchOpen: false, globalSearchQuery: "",
   bibleTranslationsPanelOpen: false,
   backgroundCategory: "All", backgroundApplyAllArmed: false,
-  operatorNotesOpen: false, liveSelection: null, highlightColor: "#fde047",
+  operatorNotesOpen: false, stageStripOpen: true, liveSelection: null, highlightColor: "#fde047",
   songEditorOpen: false, songEditorMode: "create",
   transposeSemitones: 0, lineupItemDialog: null, sidebarTab: "songs", mediaTabOpen: false, slideGrouping: "section",
   sidebarDrawerOpen: false, mobileView: "slides", phonesTabOpen: false, phonesView: null, inboxOpen: false, screensTabOpen: false, screensView: "overview", stageScreens: [], stageMessage: "",

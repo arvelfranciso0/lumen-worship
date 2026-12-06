@@ -2,6 +2,7 @@
 
 import type { CSSProperties, RefObject } from "react";
 import type { LookOption, LyricStyle } from "../data";
+import type { AudienceLayers } from "../electron-bridges/electronDisplay";
 import { LookBackground } from "./LookBackground";
 import { SlideStage } from "./SlideStage";
 import type { UseLumen } from "../useLumen";
@@ -12,7 +13,7 @@ const LIVE_CAPTION_MIN_SIZE = "7px";
 // The audience-facing Live output box: current slide, plus a LIVE badge while presenting.
 export function LiveOutputBox({
   liveOutputRef, cur, curLook, black, presentingPreview, hidden, lyricStyle, fontClassName, scale,
-  transitionStyle, transitionKey, outputAspectRatio, isPresenting,
+  transitionStyle, transitionKey, outputAspectRatio, isPresenting, audienceLayers,
 }: {
   liveOutputRef: RefObject<HTMLDivElement | null>;
   cur: UseLumen["cur"];
@@ -27,6 +28,7 @@ export function LiveOutputBox({
   transitionKey: number;
   outputAspectRatio: number;
   isPresenting: boolean;
+  audienceLayers: AudienceLayers;
 }) {
   return (
     <div className="flex flex-col gap-2.5 flex-none">
@@ -40,14 +42,16 @@ export function LiveOutputBox({
         style={{ aspectRatio: outputAspectRatio, containerType: "size" }}
       >
         {/* Preview mode only while the single-monitor fullscreen overlay is active. */}
-        <LookBackground look={curLook} black={black} preview={presentingPreview} />
+        {audienceLayers.background
+          ? <LookBackground look={curLook} black={black} preview={presentingPreview} />
+          : <div className="absolute inset-0 bg-black" />}
         <SlideStage
           stageRef={liveOutputRef}
           selectable
-          lines={cur.lines}
+          lines={audienceLayers.text ? cur.lines : []}
           lineHighlights={cur.lineHighlights}
           compareVerseNumber={cur.compare?.verseNumber}
-          caption={cur.caption}
+          caption={audienceLayers.caption ? cur.caption : ""}
           lyricStyle={lyricStyle}
           fontClassName={fontClassName}
           scale={scale}

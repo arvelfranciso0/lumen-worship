@@ -16,6 +16,7 @@ import { OutputActionsRow } from "./OutputActionsRow";
 import { PresentButton } from "./PresentButton";
 import { PhoneRemotesList } from "./PhoneRemotesList";
 import { OperatorNotes } from "./OperatorNotes";
+import { StageScreensStrip } from "./StageScreensStrip";
 
 // Operator screen's right-hand column: live output and navigation.
 export function PreviewPanel({ lumen, breakpoint }: { lumen: UseLumen; breakpoint: Breakpoint }) {
@@ -74,6 +75,7 @@ export function PreviewPanel({ lumen, breakpoint }: { lumen: UseLumen; breakpoin
           transitionKey={idx}
           outputAspectRatio={outputAspectRatio}
           isPresenting={isPresenting}
+          audienceLayers={state.audienceLayers}
         />
 
         {/* PREVIOUS / NEXT UP */}
@@ -113,7 +115,7 @@ export function PreviewPanel({ lumen, breakpoint }: { lumen: UseLumen; breakpoin
         />
       </div>
 
-      {/* Scrollable bottom section: blank/black/fullscreen, phones, notes. */}
+      {/* Scrollable bottom section: blank/black/fullscreen, stage screens, phones, notes. */}
       <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-3.5">
         <OutputActionsRow
           blank={state.blank}
@@ -129,6 +131,8 @@ export function PreviewPanel({ lumen, breakpoint }: { lumen: UseLumen; breakpoin
             />
           }
         />
+
+        <StageScreensStrip lumen={lumen} />
 
         <PhoneRemotesList
           remoteStatus={lumen.remoteStatus}
