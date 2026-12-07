@@ -77,6 +77,11 @@ function readJsonBody(request, maxBytes = MAX_BODY_BYTES) {
   });
 }
 
+// Parses a request's URL; null when it is malformed.
+function parseRequestUrl(request) {
+  try { return new URL(request.url || "/", "http://lumen.local"); } catch { return null; }
+}
+
 function createRemoteServer({ getOperatorWindow }) {
   let server = null;
   let port = null;
@@ -97,6 +102,9 @@ function createRemoteServer({ getOperatorWindow }) {
   let localServer = null;
   let localStarting = null;
   let localHeartbeatTimer = null;
+  // The status send waiting to go out, and the most recent one.
+  let pendingBroadcast = null;
+  let lastBroadcast = Promise.resolve();
 
   function sendToOperator(channel, payload) {
     const operatorWindow = getOperatorWindow();
@@ -107,20 +115,18 @@ function createRemoteServer({ getOperatorWindow }) {
     return pickLanAddresses(os.networkInterfaces());
   }
 
-  function currentAddress() {
-    const addresses = lanAddresses();
+  function currentAddress(addresses) {
     if (selectedAddress && addresses.some((entry) => entry.address === selectedAddress)) return selectedAddress;
     return addresses[0]?.address ?? null;
   }
 
-  function pairingUrl(pairing) {
-    const address = currentAddress();
+  function pairingUrl(pairing, address) {
     if (!address || !port) return null;
     return `http://${address}:${port}/remote#${pairing.key}`;
   }
 
-  async function describePairing(pairing) {
-    const url = pairingUrl(pairing);
+  async function describePairing(pairing, address) {
+    const url = pairingUrl(pairing, address);
     if (url && pairing.qrForUrl !== url) {
       pairing.qrDataUrl = await QRCode.toDataURL(url, { margin: 1, width: 280, errorCorrectionLevel: "M" });
       pairing.qrForUrl = url;
@@ -142,9 +148,9 @@ function createRemoteServer({ getOperatorWindow }) {
     return address && port ? `http://${address}:${port}/stage#${screen.id}.${screen.key}` : null;
   }
 
-  async function describeStageScreen(screenId, counts) {
+  async function describeStageScreen(screenId, counts, address) {
     const screen = stage.getScreen(screenId);
-    const url = stageUrl(screen, currentAddress());
+    const url = stageUrl(screen, address);
     let cached = stageQrCodes.get(screenId);
     if (url && cached?.forUrl !== url) {
       cached = { forUrl: url, dataUrl: await QRCode.toDataURL(url, { margin: 1, width: 280, errorCorrectionLevel: "M" }) };
@@ -155,17 +161,19 @@ function createRemoteServer({ getOperatorWindow }) {
 
   async function getStatus() {
     const counts = stage.connectedCounts();
+    const addresses = lanAddresses();
+    const address = currentAddress(addresses);
     return {
       running: !!server,
       port,
-      address: currentAddress(),
-      addresses: lanAddresses(),
-      pairings: await Promise.all([...pairings.values()].map(describePairing)),
+      address,
+      addresses,
+      pairings: await Promise.all([...pairings.values()].map((pairing) => describePairing(pairing, address))),
       inbox: [...inbox.values()].map(({ id, title, artist, lyrics, fromLabel, deviceName, submittedAt }) => ({
         id, title, artist, lyrics, fromLabel, deviceName, submittedAt,
       })),
       control: controlStatus(),
-      stageScreens: await Promise.all(stage.screenIds().map((screenId) => describeStageScreen(screenId, counts))),
+      stageScreens: await Promise.all(stage.screenIds().map((screenId) => describeStageScreen(screenId, counts, address))),
     };
   }
 
@@ -221,8 +229,16 @@ function createRemoteServer({ getOperatorWindow }) {
     return true;
   }
 
-  async function broadcastStatus() {
-    sendToOperator("remote:status", await getStatus());
+  // Sends the status to the operator; calls made together share one send, and sends stay in order.
+  function broadcastStatus() {
+    if (!pendingBroadcast) {
+      pendingBroadcast = lastBroadcast.then(() => new Promise(setImmediate)).then(async () => {
+        pendingBroadcast = null;
+        sendToOperator("remote:status", await getStatus());
+      });
+      lastBroadcast = pendingBroadcast.catch(() => {});
+    }
+    return pendingBroadcast;
   }
 
   function writeEvent(client, eventName, data) {
@@ -511,7 +527,8 @@ function createRemoteServer({ getOperatorWindow }) {
       response.end();
       return;
     }
-    const url = new URL(request.url || "/", "http://remote.local");
+    const url = parseRequestUrl(request);
+    if (!url) return sendJson(response, 400, { error: "bad-request" });
     const pathname = url.pathname.replace(/\/+$/, "") || "/";
     if (request.method === "GET" && PAGE_FILES[pathname]) return servePage(pathname, response);
     if (request.method === "GET" && pathname === "/remote/events") return handleEvents(url, response);
@@ -528,7 +545,8 @@ function createRemoteServer({ getOperatorWindow }) {
   }
 
   function handleLocalRequest(request, response) {
-    const url = new URL(request.url || "/", "http://stage.local");
+    const url = parseRequestUrl(request);
+    if (!url) return sendJson(response, 400, { error: "bad-request" });
     const pathname = url.pathname.replace(/\/+$/, "") || "/";
     if ((pathname === "/stage" || pathname.startsWith("/stage/")) && stage.handleRequest(request, url, pathname, response, { local: true })) return;
     response.writeHead(404, PAGE_HEADERS);
@@ -638,7 +656,7 @@ function createRemoteServer({ getOperatorWindow }) {
     };
     pairings.set(pairing.id, pairing);
     await broadcastStatus();
-    return describePairing(pairing);
+    return describePairing(pairing, currentAddress(lanAddresses()));
   }
 
   async function updatePairing(pairingId, { label, permissions }) {
@@ -682,8 +700,9 @@ function createRemoteServer({ getOperatorWindow }) {
     const pairing = pairings.get(pairingId);
     if (pairing) {
       closeClients(pairing, "deleted");
-      control.forgetPhone(pairing.id, { dropQueued: true });
+      const controlAffected = control.forgetPhone(pairing.id, { dropQueued: true });
       pairings.delete(pairingId);
+      if (controlAffected) controlChanged();
     }
     await broadcastStatus();
     return getStatus();
@@ -710,10 +729,8 @@ function createRemoteServer({ getOperatorWindow }) {
   }
 
   // Stage screen layouts come from the operator's saved prefs.
-  async function setStageScreens(screens) {
+  function setStageScreens(screens) {
     stage.setScreens(screens);
-    await broadcastStatus();
-    return getStatus();
   }
 
   function pushStageState(event, payload) {

@@ -5,6 +5,7 @@ import {
   type LyricStyle, type Section, type Song, type TourMode, type TourSeenFlags,
 } from "./data";
 import { DEFAULT_TRANSITION_MS } from "./hooks/useSlideTransition";
+import type { LineupFileContents } from "./lineups/lineupFile";
 import type { SlideGrouping } from "./song/slideGrouping";
 import type { ChordMark } from "./song/chords";
 import type { StageScreen } from "./stage/stageLayout";
@@ -125,6 +126,10 @@ export type LumenState = {
   transposeSemitones: number;
   // Open scripture editor for a lineup item; entryId is null when adding a new one.
   lineupItemDialog: { lineupId: string; entryId: string | null } | null;
+  // The lineup ticked when the export dialog opens; null while it's closed.
+  lineupExportId: string | null;
+  // The picked lineup file waiting in the import dialog, or why it can't be read.
+  lineupImport: { fileName: string; contents: LineupFileContents } | { fileName: string; error: string } | null;
   // Which sidebar tab is being browsed; separate from `mode`, which is what's loaded/live.
   sidebarTab: Mode;
   // Whether the sidebar shows the Media (backgrounds) tab instead of the current mode's content.
@@ -210,7 +215,7 @@ export const INITIAL_STATE: LumenState = {
   backgroundCategory: "All", backgroundApplyAllArmed: false,
   operatorNotesOpen: false, stageStripOpen: true, liveSelection: null, highlightColor: "#fde047",
   songEditorOpen: false, songEditorMode: "create",
-  transposeSemitones: 0, lineupItemDialog: null, sidebarTab: "songs", mediaTabOpen: false, slideGrouping: "section",
+  transposeSemitones: 0, lineupItemDialog: null, lineupExportId: null, lineupImport: null, sidebarTab: "songs", mediaTabOpen: false, slideGrouping: "section",
   sidebarDrawerOpen: false, mobileView: "slides", phonesTabOpen: false, phonesView: null, inboxOpen: false, screensTabOpen: false, screensView: "overview", stageScreens: [], stageMessage: "",
   tourStep: 0, tourMode: null, compareMode: null, backgroundFramingDraft: null,
 };

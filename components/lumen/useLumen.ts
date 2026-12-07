@@ -26,6 +26,7 @@ import { useBibleImport } from "./hooks/useBibleImport";
 import { useLayoutPanels } from "./hooks/useLayoutPanels";
 import { useBackgroundLibrary } from "./hooks/useBackgroundLibrary";
 import { useLineupActions } from "./hooks/useLineupActions";
+import { useLineupTransfer } from "./hooks/useLineupTransfer";
 import { useSongActions } from "./hooks/useSongActions";
 import { useSlideEditing } from "./hooks/useSlideEditing";
 import { useLiveHighlighting } from "./hooks/useLiveHighlighting";
@@ -146,6 +147,10 @@ export function useLumen(props: LumenProps = {}) {
     createLineup, updateLineup, deleteLineup, reorderLineupSongs, addSongToLineup, addLineupItem, updateLineupItem,
     removeSongFromLineup, renameLineup, addStandbySlide, removeStandbySlide, renameStandbySlide,
   } = useLineupActions(patch);
+
+  const { lineupLibrary, collectForExport, exportLineups, openLineupImport, importLineups } = useLineupTransfer(
+    state, patch, allSongs, allLooks, look
+  );
 
   const { adjustLayoutSize, toggleLayoutPanel, resetLayout } = useLayoutPanels(patch);
 
@@ -442,6 +447,7 @@ export function useLumen(props: LumenProps = {}) {
     createLineup, updateLineup, deleteLineup, reorderLineupSongs,
     addSongToLineup, addLineupItem, updateLineupItem, removeSongFromLineup, renameLineup, findSong,
     addStandbySlide, removeStandbySlide, renameStandbySlide,
+    lineupLibrary, collectForExport, exportLineups, openLineupImport, importLineups,
     adjustLayoutSize, toggleLayoutPanel, resetLayout, addBackground, deleteBackground, setBackgroundFraming, previewBackgroundFraming,
     bibleBooks, currentBook, currentTransMeta, shortTransLabel, outputStatus, outputAspectRatio, secondaryDisplayAvailable,
     importBibleTranslation, removeBibleTranslation, openBibleDownloadsPage, bibleImportError,

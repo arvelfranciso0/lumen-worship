@@ -498,6 +498,7 @@
     elements.controls.classList.toggle("compact", tabId !== "live");
     // The song form needs the room (and the on-screen keyboard) more than Next/Previous does.
     elements.controls.hidden = (!can("slides") && !can("screen")) || tabId === "add";
+    if (tabId === "live") renderLive();
     if (tabId === "songs") loadSongs();
     if (tabId === "lineups") loadLineups();
     if (tabId === "bible") loadBible();
@@ -527,7 +528,8 @@
     elements.blackButton.setAttribute("aria-pressed", String(liveState.black));
 
     elements.slideList.hidden = !can("slides");
-    if (can("slides")) {
+    // The slide list is only drawn while the Live tab shows it.
+    if (can("slides") && session.activeTab === "live") {
       elements.slideList.replaceChildren(...liveState.slides.map((slide, slideIndex) => createRow({
         title: slide.preview || slide.label,
         subtitle: slide.preview ? slide.label : "",

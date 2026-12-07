@@ -83,8 +83,9 @@ function createStageHub({ pageHeaders, sendJson, writeEvent, onClientsChanged })
     entry.clients.clear();
   }
 
-  // Replaces the screen list; open pages get the new layout, removed screens are closed.
+  // Replaces the screen list; pages whose layout changed get the new one, removed screens are closed.
   function setScreens(input) {
+    let listChanged = false;
     const screens = sanitizeScreens(input);
     const nextIds = new Set(screens.map((screen) => screen.id));
     for (const [screenId, entry] of entries) {
@@ -92,18 +93,22 @@ function createStageHub({ pageHeaders, sendJson, writeEvent, onClientsChanged })
       if (!nextIds.has(screenId) || replacement.key !== entry.screen.key) {
         endClients(entry, "removed");
         entries.delete(screenId);
+        listChanged = true;
       }
     }
     for (const screen of screens) {
       const entry = entries.get(screen.id);
       if (entry) {
+        const layoutChanged = JSON.stringify(entry.screen) !== JSON.stringify(screen);
         entry.screen = screen;
+        if (!layoutChanged) continue;
         for (const client of entry.clients) writeEvent(client, "layout", layoutPayload(screen));
       } else {
         entries.set(screen.id, { screen, clients: new Set() });
+        listChanged = true;
       }
     }
-    onClientsChanged();
+    if (listChanged) onClientsChanged();
   }
 
   function pushState(state) {

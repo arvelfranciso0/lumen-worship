@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef } from "react";
+import { memo, useLayoutEffect, useRef } from "react";
 import { chordPieces } from "./chordPieces";
 import { STAGE_ELEMENT_CATALOG, type StageElement } from "./stageLayout";
 import type { StageLine, StageSlide, StageState } from "./stageSnapshot";
@@ -62,7 +62,7 @@ function textFor(element: StageElement, state: StageState, clock: string): strin
 }
 
 // One piece of a stage layout, drawn like the stage page; shows sample text when there is nothing live.
-export function StageElementView({ element, state, clock }: { element: StageElement; state: StageState; clock: string }) {
+export const StageElementView = memo(function StageElementView({ element, state, clock }: { element: StageElement; state: StageState; clock: string }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const liveText = textFor(element, state, clock);
   const lyricSlide = element.kind === "currentLyrics" ? state.current : element.kind === "nextLyrics" ? state.next : null;
@@ -70,17 +70,15 @@ export function StageElementView({ element, state, clock }: { element: StageElem
   const isEmpty = isLyrics ? !lyricSlide || lyricSlide.lines.every((line) => !line.text && line.chords.length === 0) : !liveText;
   const sample = STAGE_ELEMENT_CATALOG.find((entry) => entry.kind === element.kind)?.sample ?? "";
 
-  // Shrinks the text until it fits the box, as the stage page does.
+  // Shrinks the text until it fits the box; sizes are relative to the canvas so they follow it when it resizes.
   useLayoutEffect(() => {
     const box = boxRef.current;
-    const canvas = box?.closest<HTMLElement>("[data-stage-canvas]");
-    if (!box || !canvas) return;
-    const maxSize = (canvas.clientHeight * element.fontSize) / 100;
-    let size = maxSize;
-    box.style.fontSize = size + "px";
-    while ((box.scrollHeight > box.clientHeight + 1 || box.scrollWidth > box.clientWidth + 1) && size > maxSize * 0.3) {
+    if (!box) return;
+    let size = element.fontSize;
+    box.style.fontSize = size + "cqh";
+    while ((box.scrollHeight > box.clientHeight + 1 || box.scrollWidth > box.clientWidth + 1) && size > element.fontSize * 0.3) {
       size *= 0.92;
-      box.style.fontSize = size + "px";
+      box.style.fontSize = size + "cqh";
     }
   });
 
@@ -101,4 +99,4 @@ export function StageElementView({ element, state, clock }: { element: StageElem
         : isEmpty ? sample : liveText}
     </div>
   );
-}
+});

@@ -108,6 +108,7 @@ export function LineupDetail({
           </div>
         </div>
         <LineupStatusButtons
+          onExport={() => patch({ lineupExportId: lineup.id })}
           onDelete={() => askConfirm({ title: "Delete lineup?", body: lineup.name, danger: true, onConfirm: () => { deleteLineup(lineup.id); onBack(); } })}
         />
       </div>

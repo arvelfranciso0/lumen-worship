@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { LookBackground } from "../presentation/LookBackground";
 import { SlideStage } from "../presentation/SlideStage";
 import { StageElementView } from "../stage/StageElementView";
@@ -52,7 +52,7 @@ export function AudiencePreview({ lumen, children }: { lumen: UseLumen; children
 }
 
 // A stage screen's layout filled with what is live now.
-export function StagePreview({ screen, stageState }: { screen: StageScreen; stageState: StageState }) {
+export const StagePreview = memo(function StagePreview({ screen, stageState }: { screen: StageScreen; stageState: StageState }) {
   const clock = useClock();
   return (
     <div
@@ -76,4 +76,4 @@ export function StagePreview({ screen, stageState }: { screen: StageScreen; stag
       ))}
     </div>
   );
-}
+});

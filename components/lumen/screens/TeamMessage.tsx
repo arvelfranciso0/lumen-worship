@@ -13,7 +13,12 @@ export function TeamMessage({ message, onShow }: { message: string; onShow: (mes
     <div className="flex flex-col gap-2">
       <textarea
         value={draft}
-        onChange={(changeEvent) => setDraft(changeEvent.target.value)}
+        onChange={(changeEvent) => {
+          const nextDraft = changeEvent.target.value;
+          setDraft(nextDraft);
+          // Emptying the box also takes the message off the screens.
+          if (message && !nextDraft.trim()) onShow("");
+        }}
         onKeyDown={(keyEvent) => {
           keyEvent.stopPropagation();
           if (keyEvent.key === "Enter" && !keyEvent.shiftKey) {

@@ -19,6 +19,8 @@ const LineupModal = dynamic(() => import("./modals/LineupModal").then((mod) => m
 const PresentationOverlay = dynamic(() => import("./presentation/PresentationOverlay").then((mod) => mod.PresentationOverlay), { ssr: false });
 const TourOverlay = dynamic(() => import("./tour/TourOverlay").then((mod) => mod.TourOverlay), { ssr: false });
 const LineupItemDialog = dynamic(() => import("./modals/LineupItemDialog").then((mod) => mod.LineupItemDialog), { ssr: false });
+const LineupExportDialog = dynamic(() => import("./modals/LineupExportDialog").then((mod) => mod.LineupExportDialog), { ssr: false });
+const LineupImportDialog = dynamic(() => import("./modals/LineupImportDialog").then((mod) => mod.LineupImportDialog), { ssr: false });
 const ConfirmDialog = dynamic(() => import("./modals/ConfirmDialog").then((mod) => mod.ConfirmDialog), { ssr: false });
 const HotkeysModal = dynamic(() => import("./modals/HotkeysModal").then((mod) => mod.HotkeysModal), { ssr: false });
 const BibleTranslationsPanel = dynamic(() => import("./bible/BibleTranslationsPanel").then((mod) => mod.BibleTranslationsPanel), { ssr: false });
@@ -115,6 +117,8 @@ export function LumenApp(props: LumenProps) {
       {/* Stays mounted so it can decide on its own when to auto-start. */}
       <TourOverlay lumen={lumen} />
       {lumen.state.lineupItemDialog && <LineupItemDialog lumen={lumen} />}
+      {lumen.state.lineupExportId && <LineupExportDialog lumen={lumen} />}
+      {lumen.state.lineupImport && <LineupImportDialog lumen={lumen} />}
       {lumen.state.confirmDialog && <ConfirmDialog lumen={lumen} />}
       {lumen.state.hotkeysOpen && <HotkeysModal lumen={lumen} />}
       {lumen.state.bibleTranslationsPanelOpen && <BibleTranslationsPanel lumen={lumen} />}

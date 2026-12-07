@@ -139,12 +139,24 @@
     }
   }
 
+  // Draws once per frame, however many updates arrive.
+  let renderQueued = false;
+  function scheduleRender() {
+    if (renderQueued) return;
+    renderQueued = true;
+    requestAnimationFrame(() => {
+      renderQueued = false;
+      render();
+    });
+  }
+
   function updateClock() {
     if (!layout) return;
     const clockElement = layout.elements.find((element) => element.kind === "clock");
     const node = canvas.querySelector('[data-kind="clock"]');
-    if (!clockElement || !node) return;
-    node.textContent = clockText();
+    const text = clockText();
+    if (!clockElement || !node || node.textContent === text) return;
+    node.textContent = text;
     fitText(node, clockElement);
   }
 
@@ -164,11 +176,11 @@
     source.addEventListener("layout", (event) => {
       layout = JSON.parse(event.data);
       document.title = layout.name + " · Lumen";
-      render();
+      scheduleRender();
     });
     source.addEventListener("state", (event) => {
       state = JSON.parse(event.data);
-      render();
+      scheduleRender();
     });
     source.addEventListener("ended", (event) => {
       const { reason } = JSON.parse(event.data);
@@ -196,7 +208,7 @@
   }
 
   setInterval(updateClock, 10000);
-  window.addEventListener("resize", render);
+  window.addEventListener("resize", scheduleRender);
   document.addEventListener("dblclick", () => {
     if (document.fullscreenElement) document.exitFullscreen();
     else document.documentElement.requestFullscreen().catch(() => {});

@@ -112,3 +112,29 @@ test("only GET stage routes are handled", () => {
   assert.equal(hub.handleRequest({ method: "POST" }, eventsUrl("a", "b"), "/stage/events", fakeResponse()), false);
   assert.equal(hub.handleRequest({ method: "GET" }, new URL("http://x/stage/other"), "/stage/other", fakeResponse()), false);
 });
+
+test("only pages whose layout changed are told, and only list changes are announced", () => {
+  let announcements = 0;
+  const hub = createStageHub({
+    pageHeaders: {}, sendJson: () => {},
+    writeEvent: (client, eventName, data) => client.events.push({ eventName, data }),
+    onClientsChanged: () => { announcements += 1; },
+  });
+  const second = screen({ id: "def456", name: "Choir" });
+  hub.setScreens([screen(), second]);
+  const firstPage = fakeResponse();
+  const secondPage = fakeResponse();
+  hub.handleRequest({ method: "GET" }, eventsUrl("abc123", KEY), "/stage/events", firstPage);
+  hub.handleRequest({ method: "GET" }, eventsUrl("def456", KEY), "/stage/events", secondPage);
+  firstPage.events.length = 0;
+  secondPage.events.length = 0;
+  announcements = 0;
+
+  hub.setScreens([screen({ background: "#112233" }), second]);
+  assert.deepEqual(firstPage.events.map((entry) => entry.eventName), ["layout"]);
+  assert.equal(secondPage.events.length, 0);
+  assert.equal(announcements, 0);
+
+  hub.setScreens([second]);
+  assert.equal(announcements, 1);
+});
