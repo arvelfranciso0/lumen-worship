@@ -1,5 +1,12 @@
 ## Beta notes
 
-- **Repeat a song in a lineup** — The same song can now be added to a lineup more than once, for example as an opening and a closing song. Each copy keeps its own slide backgrounds, while lyric and song detail edits are shared by every copy. Removing or reordering affects only the copy you touch, and Next/Previous during a live presentation steps through the copies in order. Existing lineups and their backgrounds are converted automatically the first time you open the app.
+- **Phone Remote** — Control slides, songs, lineups and Bible verses from a phone. Turn it on in the **Phones** tab and scan the QR code. The phone must be on the same Wi-Fi as this computer.
+- **Multi Screen** — Show lyrics to the congregation and a separate stage screen with chords, next lines and messages to the team. Choose a monitor for each in the **Screens** tab, then click **Present**. Set Windows to **Extend** (Windows + P) first.
+- **Export and import lineups** — Move lineups to another computer with their songs and backgrounds. Use the export and import icons in the **Lineups** tab. Both computers need this version or newer.
 
-⚠️ This is a beta build — expect rough edges. Please report anything broken.
+**Good to know**
+
+- After adding a song, reload the page on connected phones to see it.
+- HDMI splitters show the same picture on every monitor.
+
+⚠️ This is a beta. Test it with your own phones and monitors before a service, and please report anything broken.
