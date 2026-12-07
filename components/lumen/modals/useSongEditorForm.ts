@@ -6,7 +6,7 @@ import type { UseLumen } from "../useLumen";
 
 // Owns the create/edit song form's fields, file import, and submit handling.
 export function useSongEditorForm(lumen: UseLumen) {
-  const { state, patch, song, saveEditedLyrics, setSongMetaOverride, addSong } = lumen;
+  const { state, patch, song, saveEditedLyrics, setSongMetaOverride, addSong, isPresenting } = lumen;
   const isEdit = state.songEditorMode === "edit";
 
   const [title, setTitle] = useState("");
@@ -18,24 +18,28 @@ export function useSongEditorForm(lumen: UseLumen) {
   const [ccli, setCcli] = useState("");
   const [lyricsText, setLyricsText] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
 
   const reset = () => {
     setTitle(""); setArtist(""); setKey(""); setBpm(""); setCat(""); setTagsText(""); setCcli("");
-    setLyricsText(""); setError("");
+    setLyricsText(""); setError(""); setNotice("");
   };
+
+  // Null while creating, so a song change on screen never clears a half-typed new song.
+  const editedSong = isEdit ? song : null;
 
   useEffect(() => {
     if (!state.songEditorOpen) return;
     /* eslint-disable react-hooks/set-state-in-effect -- syncs form fields to the opened song/mode. */
-    if (isEdit) {
-      setTitle(song.title); setArtist(song.artist); setKey(song.key); setBpm(song.bpm); setCat(song.cat);
-      setTagsText(song.tags.join(", ")); setCcli(song.ccli || ""); setLyricsText(sectionsToText(song.sections));
+    if (editedSong) {
+      setTitle(editedSong.title); setArtist(editedSong.artist); setKey(editedSong.key); setBpm(editedSong.bpm); setCat(editedSong.cat);
+      setTagsText(editedSong.tags.join(", ")); setCcli(editedSong.ccli || ""); setLyricsText(sectionsToText(editedSong.sections));
     } else {
       reset();
     }
     /* eslint-enable react-hooks/set-state-in-effect */
-  }, [state.songEditorOpen, isEdit, song]);
+  }, [state.songEditorOpen, editedSong]);
 
   const close = () => { patch({ songEditorOpen: false }); reset(); };
 
@@ -63,17 +67,20 @@ export function useSongEditorForm(lumen: UseLumen) {
       return;
     }
     if (!title.trim()) { setError("Add a title before uploading."); return; }
+    // A song added during a service waits in the library instead of replacing what's on screen.
+    const goLive = !isPresenting && state.presentCountdown === null;
     addSong({
       title: title.trim(), artist: artist.trim(), key: key.trim(), bpm: bpm.trim(),
       cat: cat.trim() || "Contemporary", tags, ccli: ccli.trim(), sections: parseLyricsBlock(lyricsText),
-    });
+    }, { goLive });
     reset();
+    if (!goLive) setNotice("“" + title.trim() + "” is in your library. The screen didn't change.");
   };
 
   return {
     isEdit, song,
     title, setTitle, artist, setArtist, key, setKey, bpm, setBpm, cat, setCat,
-    tagsText, setTagsText, ccli, setCcli, lyricsText, setLyricsText, error, setError,
+    tagsText, setTagsText, ccli, setCcli, lyricsText, setLyricsText, error, setError, notice,
     fileRef, close, onFile, submit,
   };
 }

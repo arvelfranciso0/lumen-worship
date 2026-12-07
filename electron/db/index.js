@@ -101,6 +101,10 @@ function createDb(dbPath) {
       ).run(songId, JSON.stringify(sections));
     },
 
+    deleteSongOverride(songId) {
+      db.prepare("DELETE FROM song_overrides WHERE song_id = ?").run(songId);
+    },
+
     setPrefs,
 
     // Writes the uploaded media file asynchronously.
@@ -177,6 +181,10 @@ function createDb(dbPath) {
         `INSERT INTO song_meta_overrides (song_id, patch) VALUES (?, ?)
          ON CONFLICT(song_id) DO UPDATE SET patch=excluded.patch`
       ).run(songId, JSON.stringify(patch));
+    },
+
+    deleteSongMetaOverride(songId) {
+      db.prepare("DELETE FROM song_meta_overrides WHERE song_id = ?").run(songId);
     },
 
     close() {

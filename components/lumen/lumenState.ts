@@ -174,12 +174,12 @@ export const BLANK_SLIDE: Slide = { label: "", lines: [], slideNumber: 0, captio
 
 export const UNDO_STACK_CAP = 50;
 
-// State keys tracked for undo/redo — content edits only, not navigation/UI state.
+// State keys tracked for undo/redo — content edits only, not navigation/UI state or uploaded files.
 export const HISTORY_TRACKED_KEYS: (keyof LumenState)[] = [
   "songOverrides", "songMetaOverrides", "setEntries", "setName", "lyricStyle",
-  "customBackgrounds", "bibleHighlights", "favs", "lineups", "lineupSongLooks",
+  "bibleHighlights", "favs", "lineups", "lineupSongLooks",
   "customSongs", "font", "scale", "transitionType", "transitionDurationMs",
-  "downloadedTranslations", "backgroundFraming",
+  "backgroundFraming",
 ];
 
 export const INITIAL_STATE: LumenState = {

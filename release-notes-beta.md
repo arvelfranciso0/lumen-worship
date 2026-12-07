@@ -1,12 +1,16 @@
 ## Beta notes
 
-- **Phone Remote** — Control slides, songs, lineups and Bible verses from a phone. Turn it on in the **Phones** tab and scan the QR code. The phone must be on the same Wi-Fi as this computer.
-- **Multi Screen** — Show lyrics to the congregation and a separate stage screen with chords, next lines and messages to the team. Choose a monitor for each in the **Screens** tab, then click **Present**. Set Windows to **Extend** (Windows + P) first.
-- **Export and import lineups** — Move lineups to another computer with their songs and backgrounds. Use the export and import icons in the **Lineups** tab. Both computers need this version or newer.
+**New**
 
-**Good to know**
+- **Slide notes** — Write a note for the worship team on any song slide, such as "Drums build here". Click the pencil icon on the slide. To show notes on a stage screen, open it in the **Screens** tab and tick **Slide notes**. The congregation never sees them.
+- **Search by lyrics** — The search box in the **Songs** tab now finds words inside the lyrics, not only the title, artist and tags.
 
-- After adding a song, reload the page on connected phones to see it.
-- HDMI splitters show the same picture on every monitor.
+**Fixed**
+
+- **Adding a song while presenting** — The new song now goes to your library without changing what's on screen. Moving to another song no longer clears the one you're typing.
+- **Esc** — Pressing Esc on the laptop now closes the open window or leaves the text box first, instead of ending the presentation right away. It no longer closes the song or lineup editor, so you don't lose unsaved work.
+- **Undo and redo** — Undone and redone changes to songs and lineups now stay that way after you restart Lumen.
+- **Messages to the team** — Messages no longer cover the lyrics on new **Worship team** and **Confidence** stage screens.
+- **Keyboard shortcuts** — Pressing **?** now opens the shortcuts list, and shortcuts show **Ctrl** instead of the Mac symbol.
 
 ⚠️ This is a beta. Test it with your own phones and monitors before a service, and please report anything broken.

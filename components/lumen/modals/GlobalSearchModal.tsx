@@ -11,13 +11,13 @@ const KIND_LABEL: Record<SearchResult["kind"], string> = {
 };
 
 export function GlobalSearchModal({ lumen }: { lumen: UseLumen }) {
-  const { state, patch, allSongs, bibleBooks, allLooks } = lumen;
+  const { state, patch, lineupLibrary, bibleBooks, allLooks } = lumen;
   const close = () => patch({ globalSearchOpen: false });
   const backdropProps = useBackdropClose(close);
 
   const results = useMemo(
-    () => searchAll(state.globalSearchQuery, { songs: allSongs, bibleBooks, lineups: state.lineups, looks: allLooks }),
-    [state.globalSearchQuery, allSongs, bibleBooks, state.lineups, allLooks]
+    () => searchAll(state.globalSearchQuery, { songs: lineupLibrary.songs, bibleBooks, lineups: state.lineups, looks: allLooks }),
+    [state.globalSearchQuery, lineupLibrary.songs, bibleBooks, state.lineups, allLooks]
   );
 
   if (!state.globalSearchOpen) return null;
@@ -26,8 +26,8 @@ export function GlobalSearchModal({ lumen }: { lumen: UseLumen }) {
     if (result.kind === "song") {
       patch({ mode: "songs", sidebarTab: "songs", liveEntryId: null, liveLineupId: null, mediaTabOpen: false, screensTabOpen: false, phonesTabOpen: false, songId: result.id, idx: 0, globalSearchOpen: false, globalSearchQuery: "" });
     } else if (result.kind === "slide-note") {
-      const songId = result.id.split("|")[0];
-      patch({ mode: "songs", sidebarTab: "songs", liveEntryId: null, liveLineupId: null, mediaTabOpen: false, screensTabOpen: false, phonesTabOpen: false, songId, idx: 0, globalSearchOpen: false, globalSearchQuery: "" });
+      const [songId, sectionIndex] = result.id.split("|");
+      patch({ mode: "songs", sidebarTab: "songs", liveEntryId: null, liveLineupId: null, mediaTabOpen: false, screensTabOpen: false, phonesTabOpen: false, songId, idx: Number(sectionIndex), globalSearchOpen: false, globalSearchQuery: "" });
     } else if (result.kind === "bible-book") {
       patch({ mode: "bible", sidebarTab: "bible", mediaTabOpen: false, screensTabOpen: false, phonesTabOpen: false, book: result.id, chapter: 1, idx: 0, globalSearchOpen: false, globalSearchQuery: "" });
     } else if (result.kind === "lineup") {

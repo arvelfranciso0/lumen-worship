@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { cx } from "../../cx";
 import { InteractiveButton } from "../../ui/Interactive";
+import { useEscapeToClose } from "../../hooks/useEscapeToClose";
 import type { UpdateStatus } from "../../electron-bridges/electronUpdater";
 import {
   getUpdateCardTitle, getUpdateLabel, getUpdateReleaseNotes, isBetaAwaitingDownload, isUpdatePending, isUpdateReady,
@@ -18,6 +19,7 @@ export function HeaderUpdatePanel({
   updateStatus: UpdateStatus; installUpdate: () => void; downloadUpdate: () => void;
 }) {
   const [panelOpen, setPanelOpen] = useState(false);
+  useEscapeToClose(panelOpen, () => setPanelOpen(false));
   const updatePending = isUpdatePending(updateStatus);
   const updateReady = isUpdateReady(updateStatus);
   const updateLabel = getUpdateLabel(updateStatus);

@@ -83,6 +83,7 @@ export interface AppRepository {
   upsertLineup(lineup: Lineup): Promise<void>;
   deleteLineup(id: string): Promise<void>;
   setSongOverride(songId: string, sections: Section[]): Promise<void>;
+  deleteSongOverride(songId: string): Promise<void>;
   setPrefs(patch: PersistedPrefs): Promise<void>;
   addBackground(input: NewBackgroundInput): Promise<void>;
   deleteBackground(id: string): Promise<void>;
@@ -91,4 +92,5 @@ export interface AppRepository {
   // Lazily reads and parses one translation's full verse data.
   getBibleTranslationData(code: string): Promise<BibleTranslation | null>;
   setSongMetaOverride(songId: string, patch: Partial<Song>): Promise<void>;
+  deleteSongMetaOverride(songId: string): Promise<void>;
 }

@@ -12,6 +12,7 @@ function registerIpcHandlers({
   ipcMain.handle("repo:upsertLineup", (_event, lineup) => db.upsertLineup(lineup));
   ipcMain.handle("repo:deleteLineup", (_event, id) => db.deleteLineup(id));
   ipcMain.handle("repo:setSongOverride", (_event, songId, sections) => db.setSongOverride(songId, sections));
+  ipcMain.handle("repo:deleteSongOverride", (_event, songId) => db.deleteSongOverride(songId));
   ipcMain.handle("repo:setPrefs", (_event, patch) => db.setPrefs(patch));
   ipcMain.handle("repo:addBackground", (_event, input) => db.addBackground(input));
   ipcMain.handle("repo:deleteBackground", (_event, id) => db.deleteBackground(id));
@@ -19,6 +20,7 @@ function registerIpcHandlers({
   ipcMain.handle("repo:deleteBibleTranslation", (_event, code) => db.deleteBibleTranslation(code));
   ipcMain.handle("repo:getBibleTranslationData", (_event, code) => db.getBibleTranslationData(code));
   ipcMain.handle("repo:setSongMetaOverride", (_event, songId, patch) => db.setSongMetaOverride(songId, patch));
+  ipcMain.handle("repo:deleteSongMetaOverride", (_event, songId) => db.deleteSongMetaOverride(songId));
 
   // Only allows http(s) URLs to be opened.
   ipcMain.handle("shell:openExternal", (_event, url) => {

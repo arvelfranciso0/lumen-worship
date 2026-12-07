@@ -8,7 +8,7 @@ const HOTKEY_GROUPS: { title: string; rows: { label: string; keys: string }[] }[
   {
     title: "Presenting",
     rows: [
-      { label: "Next / Previous slide", keys: "→ ← · Space · ⌫" },
+      { label: "Next / Previous slide", keys: "→ ← · Space · Backspace" },
       { label: "Blank (background only)", keys: "B" },
       { label: "Black screen", keys: "Shift+B" },
       { label: "Present / exit", keys: "F5 · Esc" },
@@ -17,8 +17,8 @@ const HOTKEY_GROUPS: { title: string; rows: { label: string; keys: string }[] }[
   {
     title: "Editing",
     rows: [
-      { label: "Undo / Redo", keys: "⌘Z / ⌘⇧Z" },
-      { label: "Global search", keys: "⌘K" },
+      { label: "Undo / Redo", keys: "Ctrl+Z / Ctrl+Shift+Z" },
+      { label: "Global search", keys: "Ctrl+K" },
       { label: "This shortcuts reference", keys: "?" },
     ],
   },

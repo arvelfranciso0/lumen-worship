@@ -160,6 +160,13 @@ export function useSlideEditing(
     setSectionLooks(songBaseSections.map((_section, index) => index), lookId);
   }, [songBaseSections, setSectionLooks]);
 
+  // Saves a slide's note for the stage screens; an empty note removes it.
+  const setSlideNote = useCallback((sectionIndex: number, note: string) => {
+    const trimmed = note.trim();
+    if (trimmed === (songBaseSections[sectionIndex]?.note ?? "")) return;
+    saveLyrics(songBaseSections.map((section, index) => (index === sectionIndex ? { ...section, note: trimmed || undefined } : section)));
+  }, [songBaseSections, saveLyrics]);
+
   // Saves lyrics re-parsed from the editor, keeping each matched slide's background, note, and lineup backgrounds.
   const saveEditedLyrics = useCallback((parsedSections: Section[]) => {
     const matches = matchSectionsByLabel(songBaseSections, parsedSections);
@@ -169,6 +176,6 @@ export function useSlideEditing(
 
   return {
     saveLyrics, saveEditedLyrics, duplicateSlide, mergeSlideWithNext, splitSlide, reorderSlides,
-    setSlideLook, applySlideLookToLabel, applyLookToAllSlides,
+    setSlideLook, applySlideLookToLabel, applyLookToAllSlides, setSlideNote,
   };
 }

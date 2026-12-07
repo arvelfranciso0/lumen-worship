@@ -2,6 +2,7 @@
 
 import { InteractiveButton } from "../ui/Interactive";
 import { useBackdropClose } from "../hooks/useBackdropClose";
+import { useEscapeToClose } from "../hooks/useEscapeToClose";
 
 // Shared frame for the lineup export and import dialogs.
 export function LineupTransferDialog({
@@ -20,6 +21,7 @@ export function LineupTransferDialog({
 }) {
   const close = () => { if (!busy) onClose(); };
   const backdropProps = useBackdropClose(close);
+  useEscapeToClose(true, close);
 
   return (
     <div

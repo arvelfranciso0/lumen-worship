@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   bibleHighlightKey, bookAbbreviation, LOOKS, LYRIC_FONTS, SONGS, type LyricFontId, type Song,
 } from "./data";
+import { getRepository } from "@/lib/repository";
+import { saveReplayedContent } from "@/lib/repository/saveReplayedContent";
 import { lineupItemSong } from "./song/lineupItems";
 import { BLANK_LOOK } from "./sampleLooks";
 import {
@@ -14,8 +16,9 @@ import { getElectronDisplay, type OutputState } from "./electron-bridges/electro
 import { fitForLines } from "./presentation/stage";
 import { chipBase, pill, toolBtn } from "./styles/lumenStyles";
 import {
-  BLANK_SLIDE, HISTORY_TRACKED_KEYS, INITIAL_STATE, UNDO_STACK_CAP, type ConfirmDialogState, type LineupScope, type Slide,
+  BLANK_SLIDE, HISTORY_TRACKED_KEYS, INITIAL_STATE, UNDO_STACK_CAP, type ConfirmDialogState, type LineupScope, type LumenState, type Slide,
 } from "./lumenState";
+import { normalizeSearchText, songSearchTextOf } from "./search/songSearch";
 import { useUndoRedoHistory } from "./hooks/useUndoRedoHistory";
 import { useStageLayoutHistory } from "./hooks/useStageLayoutHistory";
 import { usePresentStageScreens } from "./hooks/usePresentStageScreens";
@@ -42,6 +45,11 @@ export type { ConfirmDialogState, LineupScope } from "./lumenState";
 
 const shortTransLabel = (code: string) => code.replace(/^(English|Cebuano)/, "") || code;
 
+// Keeps undone and redone song and lineup changes after a restart.
+const saveReplay = (stateBefore: LumenState, replayed: Partial<LumenState>) => {
+  saveReplayedContent(getRepository(), stateBefore, replayed).catch((error) => console.error("Failed to save undo/redo:", error));
+};
+
 export type LumenProps = {
   accent?: string;
   theme?: "dark" | "light";
@@ -56,7 +64,7 @@ export function useLumen(props: LumenProps = {}) {
   }, []);
 
   // ---- Undo/redo (content edits only — see HISTORY_TRACKED_KEYS) ----
-  const { undo, redo, canUndo, canRedo, markAsHydration } = useUndoRedoHistory(state, patch, HISTORY_TRACKED_KEYS, UNDO_STACK_CAP);
+  const { undo, redo, canUndo, canRedo, markAsHydration } = useUndoRedoHistory(state, patch, HISTORY_TRACKED_KEYS, UNDO_STACK_CAP, saveReplay);
 
   const theme = state.theme || props.theme || "dark";
   const accent = props.accent || "#8b5cf6";
@@ -160,7 +168,7 @@ export function useLumen(props: LumenProps = {}) {
 
   const {
     saveLyrics, saveEditedLyrics, duplicateSlide, mergeSlideWithNext, splitSlide, reorderSlides, setSlideLook,
-    applySlideLookToLabel, applyLookToAllSlides,
+    applySlideLookToLabel, applyLookToAllSlides, setSlideNote,
   } = useSlideEditing(song, songBaseSections, patch, lineupScope);
 
   const askConfirm = useCallback((options: ConfirmDialogState) => {
@@ -362,18 +370,24 @@ export function useLumen(props: LumenProps = {}) {
 
   const { applyLiveHighlight, removeLiveHighlight } = useLiveHighlighting(bible, state, idx, vnum, songBaseSections, patch, saveLyrics);
 
+  // Everything the Songs search box looks at, including edited lyrics.
+  const songSearchText = useMemo(() => new Map(allSongs.map((songEntry) => {
+    const sections = state.songOverrides[songEntry.id] ?? songEntry.sections;
+    return [songEntry.id, songSearchTextOf(songEntry, sections)];
+  })), [allSongs, state.songOverrides]);
+
   // Recomputes only when its own inputs change, not on every patch().
   const list = useMemo(() => {
+    const query = normalizeSearchText(state.query);
     let filtered = allSongs.filter((songEntry) => {
-      const query = state.query.trim().toLowerCase();
-      const matchesQuery = !query || (songEntry.title + " " + songEntry.artist + " " + songEntry.tags.join(" ")).toLowerCase().includes(query);
+      const matchesQuery = !query || (songSearchText.get(songEntry.id) ?? "").includes(query);
       const matchesChip = state.chip === "All" || (state.chip === "Favorites" ? !!state.favs[songEntry.id] : songEntry.cat === state.chip);
       return matchesQuery && matchesChip;
     });
     if (state.sort === "A–Z") filtered = filtered.slice().sort((songA, songB) => songA.title.localeCompare(songB.title));
     if (state.sort === "Key") filtered = filtered.slice().sort((songA, songB) => songA.key.localeCompare(songB.key));
     return filtered;
-  }, [allSongs, state.query, state.chip, state.favs, state.sort]);
+  }, [allSongs, songSearchText, state.query, state.chip, state.favs, state.sort]);
 
   // Computed here for the audience output window; other surfaces derive their own via fitForLines.
   const fit = fitForLines(cur.lines);
@@ -400,7 +414,7 @@ export function useLumen(props: LumenProps = {}) {
   const stageHistory = useStageLayoutHistory(state.stageScreens, patch, activeStageScreenId);
   const activeHistory = activeStageScreenId ? stageHistory : { undo, redo, canUndo, canRedo };
 
-  useKeyboardShortcuts({ go, patch, startPresenting, stopPresenting, undo: activeHistory.undo, redo: activeHistory.redo });
+  useKeyboardShortcuts({ state, go, patch, startPresenting, stopPresenting, undo: activeHistory.undo, redo: activeHistory.redo });
 
   // Pushes the current live slide to the output window on every change.
   useEffect(() => {
@@ -457,7 +471,7 @@ export function useLumen(props: LumenProps = {}) {
     setSongMetaOverride, duplicateSongAsReprise,
     askConfirm, closeConfirm,
     duplicateSlide, mergeSlideWithNext, splitSlide, reorderSlides, setSlideLook,
-    applySlideLookToLabel, applyLookToAllSlides,
+    applySlideLookToLabel, applyLookToAllSlides, setSlideNote,
     liveCompare, boundaryNextLabel, boundaryPrevLabel, canGoNext, canGoPrev,
     atStartOverflow, atEndOverflow, slideCount, compareTranslationBCode,
   };

@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
   upsertLineup: (lineup) => ipcRenderer.invoke("repo:upsertLineup", lineup),
   deleteLineup: (id) => ipcRenderer.invoke("repo:deleteLineup", id),
   setSongOverride: (songId, sections) => ipcRenderer.invoke("repo:setSongOverride", songId, sections),
+  deleteSongOverride: (songId) => ipcRenderer.invoke("repo:deleteSongOverride", songId),
   setPrefs: (patch) => ipcRenderer.invoke("repo:setPrefs", patch),
   addBackground: (input) => ipcRenderer.invoke("repo:addBackground", input),
   deleteBackground: (id) => ipcRenderer.invoke("repo:deleteBackground", id),
@@ -20,6 +21,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
     (raw) => raw ? (raw.format === "xml" ? parseBibleXml(raw.text) : JSON.parse(raw.text)) : null
   ),
   setSongMetaOverride: (songId, patch) => ipcRenderer.invoke("repo:setSongMetaOverride", songId, patch),
+  deleteSongMetaOverride: (songId) => ipcRenderer.invoke("repo:deleteSongMetaOverride", songId),
 });
 
 // Exposes window.electronDisplay for the second-monitor output feature.

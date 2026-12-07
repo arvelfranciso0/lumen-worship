@@ -28,9 +28,9 @@ export function searchAll(query: string, index: SearchIndex): SearchResult[] {
     if (haystack.includes(q)) {
       results.push({ kind: "song", id: song.id, title: song.title, subtitle: song.artist });
     }
-    for (const section of song.sections) {
+    for (const [sectionIndex, section] of song.sections.entries()) {
       if (section.note && section.note.toLowerCase().includes(q)) {
-        results.push({ kind: "slide-note", id: song.id + "|" + section.label, title: section.note, subtitle: song.title + " — " + section.label });
+        results.push({ kind: "slide-note", id: song.id + "|" + sectionIndex, title: section.note, subtitle: song.title + " — " + section.label });
       }
     }
   }

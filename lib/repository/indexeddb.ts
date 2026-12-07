@@ -110,6 +110,10 @@ export function createIndexedDbRepository(): AppRepository {
       await put(db, "songOverrides", { songId, sections });
     },
 
+    async deleteSongOverride(songId: string) {
+      await del(await dbPromise, "songOverrides", songId);
+    },
+
     async setPrefs(patch: PersistedPrefs) {
       await writePrefs(await dbPromise, patch);
     },
@@ -157,6 +161,10 @@ export function createIndexedDbRepository(): AppRepository {
     async setSongMetaOverride(songId: string, patch: Partial<Song>) {
       const db = await dbPromise;
       await put(db, "songMetaOverrides", { songId, patch });
+    },
+
+    async deleteSongMetaOverride(songId: string) {
+      await del(await dbPromise, "songMetaOverrides", songId);
     },
   };
 }

@@ -67,3 +67,17 @@ test("chord pieces put each chord over its word and keep spaces breakable", () =
   assert.deepEqual(chordPieces("", [{ at: 0, chord: "G" }, { at: 3, chord: "D" }]), [word("G", ""), word("D", "")]);
   assert.deepEqual(chordPieces("No chords here", []), [word("", "No"), space, word("", "chords"), space, word("", "here")]);
 });
+
+test("no piece covers another in the ready-made layouts", () => {
+  for (const preset of STAGE_PRESETS) {
+    const elements = preset.elements();
+    if (preset.id === "band") elements.push(defaultElement("notes"));
+    elements.forEach((first, firstIndex) => {
+      for (const second of elements.slice(firstIndex + 1)) {
+        const overlaps = first.x < second.x + second.w && second.x < first.x + first.w
+          && first.y < second.y + second.h && second.y < first.y + first.h;
+        assert.equal(overlaps, false, `${preset.label}: ${first.kind} and ${second.kind}`);
+      }
+    });
+  }
+});

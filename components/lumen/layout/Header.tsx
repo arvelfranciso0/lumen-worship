@@ -47,7 +47,7 @@ export function Header({ lumen, breakpoint }: { lumen: UseLumen; breakpoint: Bre
           <>
             <InteractiveButton
               onClick={() => patch((previousState) => ({ globalSearchOpen: !previousState.globalSearchOpen }))}
-              title="Search everything (⌘K)"
+              title="Search everything (Ctrl+K)"
               className="w-8 h-8 flex-none flex items-center justify-center border-none bg-transparent p-0 cursor-pointer transition-colors text-muted text-[17px] hover:text-text"
             >
               ⌕
@@ -56,7 +56,7 @@ export function Header({ lumen, breakpoint }: { lumen: UseLumen; breakpoint: Bre
             <InteractiveButton
               onClick={undo}
               disabled={!canUndo}
-              title="Undo (⌘Z)"
+              title="Undo (Ctrl+Z)"
               className="w-8 h-8 flex-none flex items-center justify-center border-none bg-transparent p-0 cursor-pointer transition-colors text-muted text-[16px] hover:text-text disabled:opacity-40 disabled:cursor-default disabled:hover:text-muted"
             >
               ↶
@@ -64,7 +64,7 @@ export function Header({ lumen, breakpoint }: { lumen: UseLumen; breakpoint: Bre
             <InteractiveButton
               onClick={redo}
               disabled={!canRedo}
-              title="Redo (⌘⇧Z)"
+              title="Redo (Ctrl+Shift+Z)"
               className="w-8 h-8 flex-none flex items-center justify-center border-none bg-transparent p-0 cursor-pointer transition-colors text-muted text-[16px] hover:text-text disabled:opacity-40 disabled:cursor-default disabled:hover:text-muted"
             >
               ↷

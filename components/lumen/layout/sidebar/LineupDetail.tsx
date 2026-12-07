@@ -89,7 +89,7 @@ export function LineupDetail({
               value={nameDraft}
               onChange={(changeEvent) => setNameDraft(changeEvent.target.value)}
               onBlur={commitRename}
-              onKeyDown={(keyEvent) => { if (keyEvent.key === "Enter") commitRename(); if (keyEvent.key === "Escape") { setNameDraft(lineup.name); setRenaming(false); } }}
+              onKeyDown={(keyEvent) => { if (keyEvent.key === "Enter") commitRename(); if (keyEvent.key === "Escape") { keyEvent.stopPropagation(); setNameDraft(lineup.name); setRenaming(false); } }}
               className="w-full h-6.5 px-1.5 rounded-1.5 border border-accent bg-panel2 text-[15px] font-semibold text-text outline-none"
             />
           ) : (

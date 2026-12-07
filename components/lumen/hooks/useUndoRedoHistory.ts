@@ -14,7 +14,9 @@ function pickTrackedKeys<TState extends Record<string, unknown>>(
 
 // Generic undo/redo stack over a subset of a state object's keys.
 export function useUndoRedoHistory<TState extends Record<string, unknown>>(
-  state: TState, patch: PatchFn<TState>, trackedKeys: (keyof TState)[], stackCap: number
+  state: TState, patch: PatchFn<TState>, trackedKeys: (keyof TState)[], stackCap: number,
+  // Saves what an undo or redo is about to change.
+  onReplay?: (stateBefore: TState, replayed: Partial<TState>) => void,
 ) {
   const previousStateForHistoryRef = useRef(state);
   const [undoStack, setUndoStack] = useState<Partial<TState>[]>([]);
@@ -38,7 +40,8 @@ export function useUndoRedoHistory<TState extends Record<string, unknown>>(
     setRedoStack((stack) => [...stack, pickTrackedKeys(state, Object.keys(snapshot) as (keyof TState)[])]);
     setUndoStack((stack) => stack.slice(0, -1));
     patch(snapshot);
-  }, [undoStack, state, patch]);
+    onReplay?.(state, snapshot);
+  }, [undoStack, state, patch, onReplay]);
 
   const redo = useCallback(() => {
     const snapshot = redoStack[redoStack.length - 1];
@@ -47,7 +50,8 @@ export function useUndoRedoHistory<TState extends Record<string, unknown>>(
     setUndoStack((stack) => [...stack, pickTrackedKeys(state, Object.keys(snapshot) as (keyof TState)[])]);
     setRedoStack((stack) => stack.slice(0, -1));
     patch(snapshot);
-  }, [redoStack, state, patch]);
+    onReplay?.(state, snapshot);
+  }, [redoStack, state, patch, onReplay]);
 
   // Marks the next state change as hydration/replay, so it isn't itself captured for undo.
   const markAsHydration = useCallback(() => {

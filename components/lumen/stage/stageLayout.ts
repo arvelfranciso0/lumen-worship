@@ -41,18 +41,18 @@ type ElementDefaults = Omit<StageElement, "kind">;
 export const STAGE_ELEMENT_CATALOG: { kind: StageElementKind; label: string; sample: string; defaults: ElementDefaults }[] = [
   {
     kind: "currentLyrics", label: "Current lyrics", sample: "Amazing grace how sweet the sound",
-    defaults: { x: 3, y: 12, w: 94, h: 50, fontSize: 9, align: "left", color: "#ffffff", chords: true },
+    defaults: { x: 3, y: 12, w: 94, h: 48, fontSize: 9, align: "left", color: "#ffffff", chords: true },
   },
   {
     kind: "nextLyrics", label: "Next lyrics", sample: "That saved a wretch like me",
-    defaults: { x: 3, y: 66, w: 94, h: 22, fontSize: 6, align: "left", color: "#8b8b95", chords: false },
+    defaults: { x: 3, y: 62, w: 94, h: 16, fontSize: 6, align: "left", color: "#8b8b95", chords: false },
   },
   { kind: "section", label: "Section", sample: "Verse 1", defaults: { x: 3, y: 3, w: 30, h: 7, fontSize: 5, align: "left", color: "#facc15" } },
   { kind: "nextSection", label: "Next section", sample: "Next: Chorus", defaults: { x: 35, y: 3, w: 30, h: 7, fontSize: 4.5, align: "left", color: "#8b8b95" } },
   { kind: "songInfo", label: "Song title & key", sample: "Amazing Grace · G", defaults: { x: 3, y: 90, w: 46, h: 7, fontSize: 4, align: "left", color: "#cfcfd6" } },
   { kind: "nextSong", label: "Next song", sample: "Up next: Goodness of God", defaults: { x: 51, y: 90, w: 46, h: 7, fontSize: 4, align: "right", color: "#8b8b95" } },
   { kind: "clock", label: "Clock", sample: "10:42", defaults: { x: 75, y: 3, w: 22, h: 8, fontSize: 6, align: "right", color: "#ffffff" } },
-  { kind: "message", label: "Message to the team", sample: "Repeat the chorus", defaults: { x: 20, y: 40, w: 60, h: 14, fontSize: 6, align: "center", color: "#f87171" } },
+  { kind: "message", label: "Message to the team", sample: "Repeat the chorus", defaults: { x: 51, y: 79, w: 46, h: 10, fontSize: 5, align: "center", color: "#f87171" } },
   { kind: "notes", label: "Slide notes", sample: "Drums build here", defaults: { x: 3, y: 80, w: 46, h: 8, fontSize: 3.5, align: "left", color: "#60a5fa" } },
 ];
 
@@ -79,7 +79,7 @@ export const STAGE_PRESETS: { id: string; label: string; description: string; el
       { ...defaultElement("currentLyrics"), y: 6, h: 58, fontSize: 11, align: "center", chords: false },
       { ...defaultElement("nextLyrics"), y: 68, h: 20, align: "center" },
       { ...defaultElement("clock"), y: 90, h: 8, fontSize: 5 },
-      defaultElement("message"),
+      { ...defaultElement("message"), x: 3, y: 89, w: 70 },
     ],
   },
   {

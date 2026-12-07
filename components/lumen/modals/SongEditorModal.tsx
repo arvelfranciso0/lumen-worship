@@ -13,7 +13,7 @@ export function SongEditorModal({ lumen }: { lumen: UseLumen }) {
   const { state } = lumen;
   const {
     isEdit, song, title, setTitle, artist, setArtist, key, setKey, bpm, setBpm, cat, setCat,
-    tagsText, setTagsText, ccli, setCcli, lyricsText, setLyricsText, error, setError,
+    tagsText, setTagsText, ccli, setCcli, lyricsText, setLyricsText, error, setError, notice,
     fileRef, close, onFile, submit,
   } = useSongEditorForm(lumen);
 
@@ -71,6 +71,7 @@ export function SongEditorModal({ lumen }: { lumen: UseLumen }) {
             onLyricsTextChange={setLyricsText}
             error={error}
           />
+          {notice && !title && <div role="status" className="text-[12.5px] text-ok">{notice}</div>}
         </div>
 
         <div className="flex justify-end gap-2.25 p-[14px_20px] border-t border-border bg-panel2">

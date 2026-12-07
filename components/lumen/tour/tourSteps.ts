@@ -32,7 +32,7 @@ export function stepSurface(step: TourStep): TourSurface {
 // Tour step sequences per mode; `target` matches a data-tour attribute in the tree.
 const ALL_STEPS: Record<TourMode, TourStep[]> = {
   songs: [
-    { target: "search", title: "Find a song fast", body: "Search by title, artist, or tag — or ⌘K for search across everything (songs, Bible books, lineups)." },
+    { target: "search", title: "Find a song fast", body: "Search by title, artist, tag, or lyrics — or Ctrl+K for search across everything (songs, Bible books, lineups)." },
     { target: "upload", title: "Add your own songs", body: "Songs are added from their lyrics — no special file format needed. Next opens the editor." },
     {
       target: "song-editor-fields",

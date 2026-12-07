@@ -40,9 +40,9 @@ export function SidebarFilterBar({
           onChange={(changeEvent) => patch({ query: changeEvent.target.value })}
           onKeyDown={bible ? (keyEvent) => { if (keyEvent.key === "Enter") onGoToBibleQuery(); } : undefined}
           placeholder={bible ? "Go to reference — e.g. John 3:16" : "Search songs, lyrics, tags"}
-          className="w-full h-9 p-[0_44px_0_28px] rounded-[10px] border border-border bg-panel2 text-[13px] outline-none focus:border-accent focus:shadow-[0_0_0_3px_var(--accent-soft)]"
+          className="w-full h-9 p-[0_66px_0_28px] rounded-[10px] border border-border bg-panel2 text-[13px] outline-none focus:border-accent focus:shadow-[0_0_0_3px_var(--accent-soft)]"
         />
-        <span className="absolute right-2.5 font-mono text-[10px] text-faint border border-border rounded-[5px] p-[2px_5px]">⌘K</span>
+        <span className="absolute right-2.5 font-mono text-[10px] text-faint border border-border rounded-[5px] p-[2px_5px]">Ctrl+K</span>
       </div>
 
       {/* Shows the resolved Bible reference as a clickable row. */}

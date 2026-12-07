@@ -15,6 +15,9 @@ import type { UseLumen } from "../useLumen";
 // Minimum caption font size for the thumbnail-sized slide preview.
 const THUMBNAIL_CAPTION_MIN_SIZE = "5px";
 
+// Longest note that still fits a stage screen.
+const MAX_NOTE_LENGTH = 120;
+
 // Hex alpha appended to a section color for its label-row tint.
 const SECTION_TINT_ALPHA = "33";
 
@@ -25,7 +28,7 @@ const SLIDE_ACTION_CLASS =
 export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
   const {
     state, slides, idx: currentSlideIndex, patch, look, allLooks, bible, lyricFamily, song,
-    outputAspectRatio, reorderSlides, duplicateSlide, mergeSlideWithNext, splitSlide,
+    outputAspectRatio, reorderSlides, duplicateSlide, mergeSlideWithNext, splitSlide, setSlideNote,
     lineupScope, addStandbySlide, removeStandbySlide, renameStandbySlide,
   } = lumen;
   // Bible verses and lineup items are shown as-is; only real songs can be rearranged.
@@ -45,6 +48,14 @@ export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [renamingSlideIndex, setRenamingSlideIndex] = useState<number | null>(null);
   const [slideNameDraft, setSlideNameDraft] = useState("");
+
+  // The slide whose note is being typed; tied to its song so switching songs can't save it on another one.
+  const [noteDraft, setNoteDraft] = useState<{ songId: string; index: number; text: string } | null>(null);
+
+  const commitNote = () => {
+    if (noteDraft && noteDraft.songId === song.id) setSlideNote(noteDraft.index, noteDraft.text);
+    setNoteDraft(null);
+  };
 
   const commitSlideRename = () => {
     if (standby && renamingSlideIndex !== null) {
@@ -85,6 +96,8 @@ export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
             <div className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(210px,1fr))]">
               {group.items.map(({ slide, index }) => {
                 const effectiveLook = slide.lookId ? looksById.get(slide.lookId) : undefined;
+                const isEditingNote = songIsEditable && noteDraft?.songId === song.id && noteDraft.index === index;
+                const startNote = () => setNoteDraft({ songId: song.id, index, text: slide.note ?? "" });
                 const isLive = index === currentSlideIndex;
                 const slideSectionColor = bible ? null : sectionColor(slide.label);
                 const canMerge = !bible && index < slides.length - 1 && slides[index + 1].label === slide.label;
@@ -92,7 +105,7 @@ export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
                 return (
                   <div
                     key={index}
-                    draggable={songIsEditable}
+                    draggable={songIsEditable && !isEditingNote}
                     onDragStart={() => setDraggedIndex(index)}
                     onDragOver={(dragEvent) => dragEvent.preventDefault()}
                     onDrop={() => { if (draggedIndex !== null) reorderSlides(draggedIndex, index); setDraggedIndex(null); }}
@@ -149,6 +162,14 @@ export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
                       {songIsEditable && (
                         <span className="flex-none flex items-center gap-0.5 font-normal">
                           <button
+                            onClick={(clickEvent) => { clickEvent.stopPropagation(); startNote(); }}
+                            title={slide.note ? "Edit note" : "Add note for the team"}
+                            aria-label={slide.note ? "Edit note" : "Add note for the team"}
+                            className={SLIDE_ACTION_CLASS}
+                          >
+                            <EditIcon className="w-3.5 h-3.5" />
+                          </button>
+                          <button
                             onClick={(clickEvent) => { clickEvent.stopPropagation(); duplicateSlide(index); }}
                             title="Duplicate slide"
                             aria-label="Duplicate slide"
@@ -197,6 +218,28 @@ export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
                         className="px-2 py-1 border-b border-border font-mono text-[11px] text-accent truncate"
                       >
                         {chordSummary(slide.lineChords, state.transposeSemitones).join("  ")}
+                      </div>
+                    )}
+                    {isEditingNote ? (
+                      <input
+                        autoFocus
+                        value={noteDraft.text}
+                        maxLength={MAX_NOTE_LENGTH}
+                        placeholder="Note for the team, e.g. Drums build here"
+                        aria-label="Slide note"
+                        onClick={(clickEvent) => clickEvent.stopPropagation()}
+                        onChange={(changeEvent) => setNoteDraft({ ...noteDraft, text: changeEvent.target.value })}
+                        onBlur={commitNote}
+                        onKeyDown={(keyEvent) => {
+                          keyEvent.stopPropagation();
+                          if (keyEvent.key === "Enter") commitNote();
+                          if (keyEvent.key === "Escape") setNoteDraft(null);
+                        }}
+                        className="block w-full h-7 px-2 border border-accent bg-panel2 text-[11.5px] text-text outline-none"
+                      />
+                    ) : slide.note && !bible && (
+                      <div title={slide.note} className="px-2 py-1 border-b border-border text-[11.5px] text-muted truncate">
+                        {slide.note}
                       </div>
                     )}
                     {/* Scales the thumbnail to match the output's aspect ratio. */}
