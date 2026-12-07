@@ -6,7 +6,10 @@ import { LookBackground } from "./LookBackground";
 import { SlideStage } from "./SlideStage";
 import { sectionColor } from "../song/sectionColors";
 import { groupSlides } from "../song/slideGrouping";
-import { isLineupItemSongId } from "../song/lineupItems";
+import { chordSummary, hasChords } from "../song/chords";
+import { isLineupItemSongId, lineupItemTitle } from "../song/lineupItems";
+import { EditIcon, TrashIcon } from "../ui/icons";
+import { BLANK_LOOK } from "../sampleLooks";
 import type { UseLumen } from "../useLumen";
 
 // Minimum caption font size for the thumbnail-sized slide preview.
@@ -23,15 +26,42 @@ export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
   const {
     state, slides, idx: currentSlideIndex, patch, look, allLooks, bible, lyricFamily, song,
     outputAspectRatio, reorderSlides, duplicateSlide, mergeSlideWithNext, splitSlide,
+    lineupScope, addStandbySlide, removeStandbySlide, renameStandbySlide,
   } = lumen;
   // Bible verses and lineup items are shown as-is; only real songs can be rearranged.
   const songIsEditable = !bible && !isLineupItemSongId(song.id);
 
+  // The standby item being shown, when its background-only slides can be added to, removed, or named.
+  const standby = useMemo(() => {
+    if (!lineupScope || !isLineupItemSongId(song.id)) return null;
+    const entry = state.lineups
+      .find((lineup) => lineup.id === lineupScope.lineupId)?.entries
+      .find((candidate) => candidate.id === lineupScope.entryId);
+    if (entry?.item?.type !== "standby") return null;
+    return { scope: lineupScope, itemTitle: lineupItemTitle(entry.item), slideNames: entry.item.slideNames ?? [] };
+  }, [lineupScope, song.id, state.lineups]);
+  const standbyScope = standby?.scope ?? null;
+
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
+  const [renamingSlideIndex, setRenamingSlideIndex] = useState<number | null>(null);
+  const [slideNameDraft, setSlideNameDraft] = useState("");
+
+  const commitSlideRename = () => {
+    if (standby && renamingSlideIndex !== null) {
+      renameStandbySlide(standby.scope.lineupId, standby.scope.entryId, renamingSlideIndex, slideNameDraft);
+    }
+    setRenamingSlideIndex(null);
+  };
 
   const grouping = bible ? "none" : state.slideGrouping;
   const showGroupLabels = grouping !== "none";
-  const groups = useMemo(() => groupSlides(slides, grouping), [slides, grouping]);
+  // A standby item's slides stay together under the item's name, whatever each slide is called.
+  const standbyTitle = standby?.itemTitle ?? null;
+  const groups = useMemo(() => {
+    if (standbyTitle === null) return groupSlides(slides, grouping);
+    const items = slides.map((slide, index) => ({ slide, index }));
+    return [{ label: grouping === "none" ? "" : standbyTitle, items }];
+  }, [slides, grouping, standbyTitle]);
 
   // Maps look id to look, built once per allLooks change.
   const looksById = useMemo(() => new Map(allLooks.map((lookOption) => [lookOption.id, lookOption])), [allLooks]);
@@ -82,7 +112,40 @@ export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
                       )}
                       style={slideSectionColor ? { background: slideSectionColor + SECTION_TINT_ALPHA, color: slideSectionColor } : undefined}
                     >
-                      <span className="flex-1 min-w-0 truncate">{slide.label}</span>
+                      {renamingSlideIndex === index ? (
+                        <input
+                          autoFocus
+                          value={slideNameDraft}
+                          maxLength={60}
+                          placeholder={standby?.itemTitle}
+                          aria-label="Slide name"
+                          onClick={(clickEvent) => clickEvent.stopPropagation()}
+                          onChange={(changeEvent) => setSlideNameDraft(changeEvent.target.value)}
+                          onBlur={commitSlideRename}
+                          onKeyDown={(keyEvent) => {
+                            keyEvent.stopPropagation();
+                            if (keyEvent.key === "Enter") commitSlideRename();
+                            if (keyEvent.key === "Escape") setRenamingSlideIndex(null);
+                          }}
+                          className="flex-1 min-w-0 h-5 px-1 rounded-1 border border-accent bg-panel2 text-[11px] font-normal text-text outline-none"
+                        />
+                      ) : (
+                        <span className="flex-1 min-w-0 truncate">{slide.label}</span>
+                      )}
+                      {standby && renamingSlideIndex !== index && (
+                        <button
+                          onClick={(clickEvent) => {
+                            clickEvent.stopPropagation();
+                            setSlideNameDraft(standby.slideNames[index] ?? "");
+                            setRenamingSlideIndex(index);
+                          }}
+                          title="Rename slide"
+                          aria-label="Rename slide"
+                          className={SLIDE_ACTION_CLASS}
+                        >
+                          <EditIcon className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                       {songIsEditable && (
                         <span className="flex-none flex items-center gap-0.5 font-normal">
                           <button
@@ -113,8 +176,29 @@ export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
                           </button>
                         </span>
                       )}
+                      {standbyScope && slides.length > 1 && (
+                        <button
+                          onClick={(clickEvent) => {
+                            clickEvent.stopPropagation();
+                            removeStandbySlide(standbyScope.lineupId, standbyScope.entryId, index);
+                          }}
+                          title="Remove slide"
+                          aria-label="Remove slide"
+                          className={cx(SLIDE_ACTION_CLASS, "hover:text-danger")}
+                        >
+                          <TrashIcon className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                       <span className="font-mono text-faint font-normal flex-none">{index + 1}</span>
                     </div>
+                    {state.showChords && !bible && hasChords(slide.lineChords) && (
+                      <div
+                        title="Chords (operator only)"
+                        className="px-2 py-1 border-b border-border font-mono text-[11px] text-accent truncate"
+                      >
+                        {chordSummary(slide.lineChords, state.transposeSemitones).join("  ")}
+                      </div>
+                    )}
                     {/* Scales the thumbnail to match the output's aspect ratio. */}
                     <div
                       className="relative rounded-b-[9px] overflow-hidden"
@@ -135,6 +219,22 @@ export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
                   </div>
                 );
               })}
+              {standbyScope && groupIndex === groups.length - 1 && (
+                <button
+                  onClick={() => addStandbySlide(standbyScope.lineupId, standbyScope.entryId, BLANK_LOOK.id)}
+                  title="Add a blank slide"
+                  className="flex flex-col rounded-2.5 border border-dashed border-border2 bg-transparent p-0 cursor-pointer text-muted transition-colors hover:text-accent hover:border-accent"
+                >
+                  <span className="block h-6.5" aria-hidden="true" />
+                  <span
+                    className="w-full flex flex-col items-center justify-center gap-1.5"
+                    style={{ aspectRatio: outputAspectRatio }}
+                  >
+                    <span className="text-[28px] leading-none font-light">+</span>
+                    <span className="text-[12px] font-medium">Add more slide</span>
+                  </span>
+                </button>
+              )}
             </div>
           </div>
         ))}

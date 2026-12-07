@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { getElectronDisplay } from "../electron-bridges/electronDisplay";
 import type { LumenState } from "../lumenState";
 import type { PatchFn } from "./useUndoRedoHistory";
 
@@ -25,7 +26,7 @@ export function useKeyboardShortcuts({ go, patch, startPresenting, stopPresentin
         stopPresenting();
         patch({
           settingsOpen: false, lyricsEditorOpen: false, uploadOpen: false,
-          displaysModalOpen: false, hotkeysOpen: false,
+          hotkeysOpen: false,
           globalSearchOpen: false, globalSearchQuery: "",
           bibleTranslationsPanelOpen: false, sidebarDrawerOpen: false,
         });
@@ -44,6 +45,11 @@ export function useKeyboardShortcuts({ go, patch, startPresenting, stopPresentin
         if (keyboardEvent.shiftKey) redo(); else undo();
         return;
       }
+      if (isCmdOrCtrl && (pressedKey === "y" || pressedKey === "Y")) {
+        keyboardEvent.preventDefault();
+        redo();
+        return;
+      }
       if (pressedKey === "ArrowRight" || pressedKey === " " || pressedKey === "PageDown") { keyboardEvent.preventDefault(); go(1); }
       else if (pressedKey === "ArrowLeft" || pressedKey === "PageUp" || pressedKey === "Backspace") { keyboardEvent.preventDefault(); go(-1); }
       // B toggles Blank, Shift+B toggles Black.
@@ -56,4 +62,9 @@ export function useKeyboardShortcuts({ go, patch, startPresenting, stopPresentin
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [go, patch, startPresenting, stopPresenting, undo, redo]);
+
+  // Replays keys pressed on a full-screen output or stage window as if pressed here.
+  useEffect(() => getElectronDisplay()?.onPresentationKey?.((keyPress) => {
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { ...keyPress, bubbles: true, cancelable: true }));
+  }), []);
 }

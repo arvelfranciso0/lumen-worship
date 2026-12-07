@@ -22,13 +22,25 @@ function isScriptureItem(item: LineupItem): item is Extract<LineupItem, { type: 
 }
 
 export function lineupItemTitle(item: LineupItem): string {
-  if (!isScriptureItem(item)) return "Standby";
+  if (!isScriptureItem(item)) return (item.type === "standby" && item.name?.trim()) || "Standby";
   return item.reference + (item.translation ? " " + item.translation : "");
 }
 
-// One slide per item step: standby is a single empty slide, scripture one slide per verse.
+// Number of background-only slides in a standby item; at least one.
+export function standbySlideCount(item: LineupItem): number {
+  if (item.type !== "standby") return 0;
+  return Math.max(1, Math.floor(item.slideCount ?? 1));
+}
+
+// One slide per item step: standby has one empty slide per slideCount, scripture one slide per verse.
 export function lineupItemSections(item: LineupItem): Section[] {
-  if (!isScriptureItem(item)) return [{ label: "Standby", lines: [] }];
+  if (!isScriptureItem(item)) {
+    const itemLabel = lineupItemTitle(item);
+    const slideNames = item.type === "standby" ? item.slideNames ?? [] : [];
+    return Array.from({ length: standbySlideCount(item) || 1 }, (_unused, slideIndex) => ({
+      label: slideNames[slideIndex]?.trim() || itemLabel, lines: [],
+    }));
+  }
   if (item.verses.length === 0) return [{ label: item.reference, lines: [""] }];
   return item.verses.map((verse) => ({ label: "v" + verse.label, lines: [verse.text] }));
 }

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  buildScriptureItem, isLineupItemSongId, lineupItemSections, lineupItemSong, lineupItemSongId, lineupItemTitle,
+  buildScriptureItem, isLineupItemSongId, standbySlideCount, lineupItemSections, lineupItemSong, lineupItemSongId, lineupItemTitle,
 } from "./lineupItems.ts";
 
 const BOOKS = [
@@ -19,6 +19,15 @@ test("item song ids are recognizable and tied to the entry", () => {
 
 test("standby is one empty slide", () => {
   assert.deepEqual(lineupItemSections({ type: "standby" }), [{ label: "Standby", lines: [] }]);
+  assert.equal(lineupItemSections({ type: "standby", slideCount: 3 }).length, 3);
+  assert.equal(standbySlideCount({ type: "standby", slideCount: 0 }), 1);
+  assert.equal(lineupItemTitle({ type: "standby", name: "  Welcome  " }), "Welcome");
+  assert.equal(lineupItemTitle({ type: "standby", name: "   " }), "Standby");
+  assert.equal(lineupItemSections({ type: "standby", name: "Welcome", slideCount: 2 })[1].label, "Welcome");
+  assert.deepEqual(
+    lineupItemSections({ type: "standby", name: "Welcome", slideCount: 3, slideNames: ["Countdown", " ", "Offering"] }).map((section) => section.label),
+    ["Countdown", "Welcome", "Offering"]
+  );
 });
 
 test("an item of a removed type falls back to a standby slide", () => {

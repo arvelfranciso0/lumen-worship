@@ -3,7 +3,9 @@
 const fs = require("node:fs");
 const { ipcMain, shell } = require("electron");
 
-function registerIpcHandlers({ db, getOperatorWindow, gpuCompatFlagPath, gpuAccelerationDisabled, updater, outputWindowManager }) {
+function registerIpcHandlers({
+  db, getOperatorWindow, gpuCompatFlagPath, gpuAccelerationDisabled, updater, outputWindowManager, remoteServer, stageWindowManager,
+}) {
   ipcMain.handle("repo:loadAll", () => db.loadAll());
   ipcMain.handle("repo:upsertSong", (_event, song) => db.upsertSong(song));
   ipcMain.handle("repo:deleteSong", (_event, id) => db.deleteSong(id));
@@ -48,11 +50,46 @@ function registerIpcHandlers({ db, getOperatorWindow, gpuCompatFlagPath, gpuAcce
   // Starts downloading an available update the user chose to get (used for betas).
   ipcMain.handle("update:download", () => updater.downloadUpdate());
 
-  ipcMain.handle("output:open", (_event, displayId) => outputWindowManager.open(displayId));
+  ipcMain.handle("output:open", (_event, displayIds, title) => outputWindowManager.open(displayIds, title));
   ipcMain.handle("output:close", () => outputWindowManager.close());
 
   ipcMain.on("output:state", (event, payload) => outputWindowManager.pushState(event, payload));
   ipcMain.on("output:ready", (event) => outputWindowManager.handleReady(event));
+
+  // Phone remote: only the operator window may manage pairings or push state.
+  const fromOperator = (event) => {
+    const operatorWindow = getOperatorWindow();
+    return !!operatorWindow && event.sender === operatorWindow.webContents;
+  };
+  const operatorOnly = (handler) => (event, ...args) => {
+    if (!fromOperator(event)) throw new Error("Not allowed");
+    return handler(...args);
+  };
+  ipcMain.handle("remote:status", operatorOnly(() => remoteServer.getStatus()));
+  ipcMain.handle("remote:start", operatorOnly(() => remoteServer.start()));
+  ipcMain.handle("remote:stop", operatorOnly(() => remoteServer.stop()));
+  ipcMain.handle("remote:createPairing", operatorOnly((options) => remoteServer.createPairing(options || {})));
+  ipcMain.handle("remote:updatePairing", operatorOnly((pairingId, changes) => remoteServer.updatePairing(pairingId, changes || {})));
+  ipcMain.handle("remote:control", operatorOnly((action, itemId, allow) => remoteServer.operatorControl(action, itemId, allow)));
+  ipcMain.handle("remote:resolveSubmission", operatorOnly((submissionId, accepted) => remoteServer.resolveSubmission(submissionId, accepted)));
+  ipcMain.handle("remote:setPaused", operatorOnly((pairingId, paused) => remoteServer.setPaused(pairingId, paused)));
+  ipcMain.handle("remote:disconnectPairing", operatorOnly((pairingId) => remoteServer.disconnectPairing(pairingId)));
+  ipcMain.handle("remote:deletePairing", operatorOnly((pairingId) => remoteServer.deletePairing(pairingId)));
+  ipcMain.handle("remote:setAddress", operatorOnly((address) => remoteServer.setAddress(address)));
+  ipcMain.on("remote:state", (event, payload) => remoteServer.pushState(event, payload));
+  ipcMain.on("remote:queryResult", (event, payload) => remoteServer.handleQueryResult(event, payload));
+
+  // Stage screens: Wi-Fi devices use the remote server, windows on this computer a loopback-only one.
+  ipcMain.handle("stage:setScreens", operatorOnly((screens) => remoteServer.setStageScreens(screens)));
+  ipcMain.handle("stage:openWindow", operatorOnly(async (screenId, title, displayId) => {
+    const url = await remoteServer.stageLocalUrl(screenId);
+    if (!url) throw new Error("This stage screen isn't ready yet. Try again.");
+    return stageWindowManager.open(screenId, url, String(title || "Stage screen").slice(0, 60), typeof displayId === "number" ? displayId : null);
+  }));
+  ipcMain.handle("stage:closeWindow", operatorOnly((screenId) => stageWindowManager.close(screenId)));
+  ipcMain.handle("stage:windows", operatorOnly(() => stageWindowManager.list()));
+  ipcMain.handle("display:identify", operatorOnly(() => stageWindowManager.identifyDisplays()));
+  ipcMain.on("stage:state", (event, payload) => remoteServer.pushStageState(event, payload));
 }
 
 module.exports = { registerIpcHandlers };

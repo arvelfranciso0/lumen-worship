@@ -5,13 +5,14 @@ import { cx } from "../cx";
 
 type ResizeHandleProps = {
   axis: "horizontal" | "vertical";
-  onResizeDelta: (deltaPixels: number) => void;
+  onResizeDelta: (deltaPixels: number, handle: HTMLDivElement | null) => void;
   className?: string;
 };
 
 // Reports the incremental pointer-movement delta on every drag step.
 export function ResizeHandle({ axis, onResizeDelta, className }: ResizeHandleProps) {
   const lastPointerPositionRef = useRef(0);
+  const handleRef = useRef<HTMLDivElement>(null);
   // Accumulates pointer delta and flushes once per animation frame.
   const pendingDeltaRef = useRef(0);
   const rafIdRef = useRef<number | null>(null);
@@ -26,7 +27,7 @@ export function ResizeHandle({ axis, onResizeDelta, className }: ResizeHandlePro
     if (pendingDeltaRef.current === 0) return;
     const deltaPixels = pendingDeltaRef.current;
     pendingDeltaRef.current = 0;
-    onResizeDeltaRef.current(deltaPixels);
+    onResizeDeltaRef.current(deltaPixels, handleRef.current);
   }, []);
 
   const handlePointerMove = useCallback((moveEvent: PointerEvent) => {
@@ -68,6 +69,7 @@ export function ResizeHandle({ axis, onResizeDelta, className }: ResizeHandlePro
   return (
     // The 3px bar is the divider; the ::after pseudo-element widens the grab target.
     <div
+      ref={handleRef}
       onPointerDown={handlePointerDown}
       className={cx(
         "flex-none relative z-10 select-none bg-border2 hover:bg-accent transition-colors after:absolute after:content-['']",

@@ -13,6 +13,10 @@ import { SidebarFilterBar } from "./sidebar/SidebarFilterBar";
 import { SidebarTabSwitcher } from "./sidebar/SidebarTabSwitcher";
 import { SongList } from "./sidebar/SongList";
 import { BackgroundsPanel } from "../modals/BackgroundsPanel";
+import { ScreensSidebar } from "../screens/ScreensSidebar";
+import { getElectronDisplay } from "../electron-bridges/electronDisplay";
+import { getElectronRemote } from "../electron-bridges/electronRemote";
+import { PhonesSidebar } from "../phones/PhonesSidebar";
 
 export function Sidebar({ lumen, breakpoint }: { lumen: UseLumen; breakpoint: Breakpoint }) {
   const { state, patch, list, passage, bibleBooks } = lumen;
@@ -20,6 +24,8 @@ export function Sidebar({ lumen, breakpoint }: { lumen: UseLumen; breakpoint: Br
   // The sidebar follows the browsed tab, not what's live.
   const bible = state.sidebarTab === "bible";
   const lineupsMode = state.sidebarTab === "lineups";
+  const screensTab = state.screensTabOpen && !!getElectronDisplay();
+  const phonesTab = state.phonesTabOpen && !!getElectronRemote();
 
   // The open lineup stays open while browsing other tabs; ← returns to the list.
   const viewingLineup = state.lineups.find((lineup) => lineup.id === state.viewingLineupId) || null;
@@ -64,9 +70,17 @@ export function Sidebar({ lumen, breakpoint }: { lumen: UseLumen; breakpoint: Br
       }
     >
       <div className="p-[14px_14px_10px] flex flex-col gap-2.5 border-b border-border">
-        <SidebarTabSwitcher sidebarTab={state.sidebarTab} mediaTabOpen={state.mediaTabOpen} patch={patch} />
+        <SidebarTabSwitcher
+          sidebarTab={state.sidebarTab}
+          mediaTabOpen={state.mediaTabOpen}
+          screensTabOpen={screensTab}
+          showScreensTab={!!getElectronDisplay()}
+          phonesTabOpen={phonesTab}
+          showPhonesTab={!!getElectronRemote()}
+          patch={patch}
+        />
 
-        {!lineupsMode && !state.mediaTabOpen && (
+        {!lineupsMode && !state.mediaTabOpen && !screensTab && !phonesTab && (
           <SidebarFilterBar
             lumen={lumen}
             bible={bible}
@@ -78,7 +92,11 @@ export function Sidebar({ lumen, breakpoint }: { lumen: UseLumen; breakpoint: Br
         )}
       </div>
 
-      {state.mediaTabOpen ? (
+      {screensTab ? (
+        <ScreensSidebar lumen={lumen} />
+      ) : phonesTab ? (
+        <PhonesSidebar lumen={lumen} />
+      ) : state.mediaTabOpen ? (
         <BackgroundsPanel lumen={lumen} />
       ) : (
         <>

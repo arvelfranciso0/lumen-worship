@@ -1,4 +1,7 @@
 import type { Section } from "../data";
+import {
+  chordsFromChordLine, hasChords, isChordOnlyLine, lineWithInlineChords, parseInlineChords, type ChordMark,
+} from "./chords.ts";
 
 export type ParsedSong = {
   title: string;
@@ -14,12 +17,21 @@ export type ParsedSong = {
 const SECTION_LABEL_WORDS = [
   "Verse", "Chorus", "Pre-Chorus", "Bridge", "Intro", "Outro", "Tag", "Interlude", "Refrain", "Ending",
 ];
-// Spanish section words, accepted when typing but saved as their English label.
-const SECTION_LABEL_ALIASES: Record<string, string> = { verso: "Verse", coro: "Chorus", puente: "Bridge" };
+// Other spellings and Spanish section words, accepted when typing but saved as the English label.
+const SECTION_LABEL_ALIASES: Record<string, string> = {
+  "pre chorus": "Pre-Chorus", prechorus: "Pre-Chorus", verso: "Verse", coro: "Chorus", puente: "Bridge",
+};
 const SECTION_LABEL_PATTERN = new RegExp(
   "^(" + [...SECTION_LABEL_WORDS, ...Object.keys(SECTION_LABEL_ALIASES)].map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")\\s*(\\d+)?$",
   "i"
 );
+
+// The section a line names, like "Chorus", "[Verse 2]", "(Bridge)" or "Pre-Chorus:"; null for any other line.
+export function sectionLabelOf(line: string): string | null {
+  const unwrapped = line.trim().replace(/^[[({]\s*(.*?)\s*[\])}]$/, "$1").replace(/\s*:$/, "");
+  const match = unwrapped.match(SECTION_LABEL_PATTERN);
+  return match ? normalizeSectionLabel(match[1], match[2]) : null;
+}
 
 function normalizeSectionLabel(word: string, number?: string): string {
   const canonical = SECTION_LABEL_ALIASES[word.toLowerCase()]
@@ -29,37 +41,58 @@ function normalizeSectionLabel(word: string, number?: string): string {
 }
 
 // A recognized label starts a new section; a blank line starts a new slide within it.
+// Chords may be written inline ("[G]Amazing") or on their own line above the lyric.
 export function parseLyricsBlock(rawText: string): Section[] {
-  const lines = rawText.replace(/\r\n/g, "\n").split("\n");
+  const rawLines = rawText.replace(/\r\n/g, "\n").split("\n");
   const sections: Section[] = [];
   let label: string | null = null;
   let autoVerseCount = 0;
   let current: string[] = [];
+  let currentChords: ChordMark[][] = [];
 
   const flush = () => {
     if (current.length === 0) return;
-    if (label === null) {
-      autoVerseCount += 1;
-      sections.push({ label: "Verse " + autoVerseCount, lines: current });
-    } else {
-      sections.push({ label, lines: current });
-    }
+    const sectionLabel = label === null ? "Verse " + (autoVerseCount += 1) : label;
+    sections.push(hasChords(currentChords)
+      ? { label: sectionLabel, lines: current, lineChords: currentChords }
+      : { label: sectionLabel, lines: current });
     current = [];
+    currentChords = [];
   };
 
-  for (const rawLine of lines) {
+  for (let lineIndex = 0; lineIndex < rawLines.length; lineIndex += 1) {
+    const rawLine = rawLines[lineIndex].trimEnd();
     const line = rawLine.trim();
-    const match = line.match(SECTION_LABEL_PATTERN);
-    if (match) {
+    const sectionLabel = sectionLabelOf(line);
+    if (sectionLabel) {
       flush();
-      label = normalizeSectionLabel(match[1], match[2]);
+      label = sectionLabel;
       continue;
     }
     if (line === "") {
       flush();
       continue;
     }
-    current.push(line);
+    if (isChordOnlyLine(line)) {
+      const nextRaw = (rawLines[lineIndex + 1] ?? "").trimEnd();
+      const nextLine = nextRaw.trim();
+      const lyricFollows = nextLine !== "" && !sectionLabelOf(nextLine) && !isChordOnlyLine(nextLine)
+        && parseInlineChords(nextLine).chords.length === 0;
+      if (lyricFollows) {
+        const indent = nextRaw.length - nextRaw.trimStart().length;
+        current.push(nextLine);
+        currentChords.push(chordsFromChordLine(rawLine, indent));
+        lineIndex += 1;
+        continue;
+      }
+      const leading = rawLine.length - rawLine.trimStart().length;
+      current.push("");
+      currentChords.push(chordsFromChordLine(rawLine, leading));
+      continue;
+    }
+    const inline = parseInlineChords(line);
+    current.push(inline.text);
+    currentChords.push(inline.chords);
   }
   flush();
 
@@ -74,7 +107,8 @@ export function sectionsToText(sections: Section[]): string {
     const label = sections[index].label;
     const slides: string[] = [];
     while (index < sections.length && sections[index].label === label) {
-      slides.push(sections[index].lines.join("\n"));
+      const section = sections[index];
+      slides.push(section.lines.map((line, lineIndex) => lineWithInlineChords(line, section.lineChords?.[lineIndex])).join("\n"));
       index += 1;
     }
     blocks.push(label + "\n" + slides.join("\n\n"));

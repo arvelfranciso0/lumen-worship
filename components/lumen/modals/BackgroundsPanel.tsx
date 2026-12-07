@@ -3,6 +3,8 @@
 import { useMemo, useRef } from "react";
 import { cx } from "../cx";
 import { isCustomBackground, LOOK_CATEGORIES } from "../data";
+import { BLANK_LOOK } from "../sampleLooks";
+import { isLineupItemSongId } from "../song/lineupItems";
 import { InteractiveButton } from "../ui/Interactive";
 import { ApplyToAllIcon, ApplyToRemainingIcon, UploadIcon } from "../ui/icons";
 import { LookBackground } from "../presentation/LookBackground";
@@ -15,7 +17,7 @@ const BACKGROUND_ACTION_CLASS =
 export function BackgroundsPanel({ lumen }: { lumen: UseLumen }) {
   const {
     state, patch, bible, idx, cur, slideCount, allLooks, addBackground, deleteBackground, askConfirm,
-    setSlideLook, applySlideLookToLabel, applyLookToAllSlides, outputAspectRatio,
+    setSlideLook, applySlideLookToLabel, applyLookToAllSlides, outputAspectRatio, song,
   } = lumen;
   const backgroundFileInputRef = useRef<HTMLInputElement>(null);
   const category = state.backgroundCategory;
@@ -41,7 +43,8 @@ export function BackgroundsPanel({ lumen }: { lumen: UseLumen }) {
       return;
     }
     setSlideLook(slideIndex, lookId);
-    applySlideLookToLabel(slideIndex, lookId);
+    // Songs share a background across same-named sections; lineup items (e.g. standby) are set one slide at a time.
+    if (!isLineupItemSongId(song.id)) applySlideLookToLabel(slideIndex, lookId);
   };
 
   // Applies the current slide's background to every slide in the deck.
@@ -133,7 +136,7 @@ export function BackgroundsPanel({ lumen }: { lumen: UseLumen }) {
         ))}
       </div>
 
-      <div className="grid gap-3 mt-2.5 content-start grid-cols-[repeat(auto-fill,minmax(210px,1fr))]">
+      <div className="grid gap-3 mt-2.5 content-start justify-center grid-cols-[repeat(auto-fill,210px)]">
         {filteredLooks.map((lookOption) => {
           const on = lookOption.id === targetLookId;
           const custom = isCustomBackground(lookOption);
@@ -161,7 +164,7 @@ export function BackgroundsPanel({ lumen }: { lumen: UseLumen }) {
                 )}
                 <span title={lookOption.name} className="text-[11px] truncate w-full text-left">{lookOption.name}</span>
               </button>
-              <button
+              {lookOption.id !== BLANK_LOOK.id && <button
                 onClick={(clickEvent) => {
                   clickEvent.stopPropagation();
                   if (custom) {
@@ -174,7 +177,7 @@ export function BackgroundsPanel({ lumen }: { lumen: UseLumen }) {
                 className="absolute top-2.5 right-2.5 w-5 h-5 rounded-full bg-[rgba(0,0,0,.55)] text-white text-[11px] cursor-pointer border-none flex items-center justify-center z-1"
               >
                 ✕
-              </button>
+              </button>}
             </div>
           );
         })}

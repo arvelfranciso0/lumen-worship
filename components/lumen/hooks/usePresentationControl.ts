@@ -5,8 +5,12 @@ import { getElectronDisplay } from "../electron-bridges/electronDisplay";
 import type { LumenState } from "../lumenState";
 import type { PatchFn } from "./useUndoRedoHistory";
 
-// Starts/stops presenting, including the 3-2-1 countdown and mirroring into OS fullscreen.
-export function usePresentationControl(state: LumenState, patch: PatchFn<LumenState>, secondaryDisplayAvailable: boolean) {
+// Starts/stops presenting with a 3-2-1 countdown; the desktop app always uses the output window
+// (a separate window on this screen when there is no second one), the browser a full-screen overlay.
+export function usePresentationControl(
+  state: LumenState, patch: PatchFn<LumenState>, secondaryDisplayAvailable: boolean,
+  { onLive, onStop }: { onLive?: () => void; onStop?: () => void } = {},
+) {
   // Timer id for the 3-2-1 countdown; a ref so it survives re-renders.
   const presentCountdownTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -31,10 +35,11 @@ export function usePresentationControl(state: LumenState, patch: PatchFn<LumenSt
         // Clears the countdown and starts presenting in the same patch.
         patch((previousState) => ({
           presentCountdown: null,
-          ...(secondaryDisplayAvailable
+          ...(secondaryDisplayAvailable || getElectronDisplay()
             ? (previousState.outputEnabled ? {} : { outputEnabled: true })
             : { presenting: true }),
         }));
+        onLive?.();
         return;
       }
       patch({ presentCountdown: remainingSeconds });
@@ -42,12 +47,13 @@ export function usePresentationControl(state: LumenState, patch: PatchFn<LumenSt
     };
 
     tick(3);
-  }, [isPresenting, patch, secondaryDisplayAvailable, state.presentCountdown]);
+  }, [isPresenting, patch, secondaryDisplayAvailable, state.presentCountdown, onLive]);
 
   const stopPresenting = useCallback(() => {
     clearPresentCountdownTimer();
     patch({ presentCountdown: null, presenting: false, outputEnabled: false });
-  }, [clearPresentCountdownTimer, patch]);
+    onStop?.();
+  }, [clearPresentCountdownTimer, patch, onStop]);
 
   // Mirrors state.presenting into the operator window's real OS fullscreen state.
   useEffect(() => {

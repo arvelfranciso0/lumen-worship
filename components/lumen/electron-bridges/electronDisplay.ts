@@ -12,10 +12,15 @@ export type DisplayInfo = {
 
 export type OutputStatus = {
   active: boolean;
-  selectedDisplayId: number | "auto";
+  // Monitors the audience output is showing on right now.
+  displayIds: number[];
+  // The first of those monitors, used for the preview's shape.
   display: DisplayInfo | null;
   displays: DisplayInfo[];
 };
+
+// Parts of the slide the audience output shows; all on by default.
+export type AudienceLayers = { text: boolean; background: boolean; caption: boolean };
 
 // State the operator window pushes to the audience output window on every change.
 export type OutputState = {
@@ -36,13 +41,19 @@ export type OutputState = {
   performanceMode: boolean;
   // Set when Bible Compare is active: both translations' wording of the current verse.
   compare?: { verseNumber: string; lines: string[]; caption: string };
+  layers?: AudienceLayers;
 };
+
+export type PresentationKeyPress = { key: string; code: string; shiftKey: boolean; ctrlKey: boolean; metaKey: boolean; altKey: boolean };
 
 export type ElectronDisplayBridge = {
   list: () => Promise<DisplayInfo[]>;
   getStatus: () => Promise<OutputStatus>;
   onStatusChanged: (callback: (status: OutputStatus) => void) => () => void;
-  openOutput: (displayId: number | "auto") => Promise<{ ok: boolean; reason?: string }>;
+  // Shows the audience output full screen on each of these monitors and closes it everywhere else; title names it in Alt+Tab.
+  openOutput: (displayIds: number[], title?: string) => Promise<{ ok: boolean; reason?: string }>;
+  // Keys pressed on a full-screen output or stage window, sent back to this window.
+  onPresentationKey?: (callback: (keyPress: PresentationKeyPress) => void) => () => void;
   closeOutput: () => Promise<{ ok: boolean }>;
   sendState: (payload: OutputState) => void;
   onState: (callback: (payload: OutputState) => void) => () => void;

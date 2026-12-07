@@ -6,7 +6,7 @@ import { getRepository } from "@/lib/repository";
 import { createEntry, createId } from "../../../electron/lineupEntries.js";
 import type { Lineup, LineupEntry, LineupItem } from "../data";
 import type { LumenState } from "../lumenState";
-import { lineupItemSongId } from "../song/lineupItems";
+import { lineupItemSongId, standbySlideCount } from "../song/lineupItems";
 import type { PatchFn } from "./useUndoRedoHistory";
 
 // Drops a lineup's slide backgrounds for entries that are no longer in it.
@@ -112,6 +112,72 @@ export function useLineupActions(patch: PatchFn<LumenState>) {
     mutateLineupEntries(lineupId, (entries) => entries.map((entry) => (entry.id === entryId ? { ...entry, item } : entry)));
   }, [mutateLineupEntries]);
 
+  // Adds or removes one background-only slide on a standby item, keeping each slide's background in place.
+  const changeStandbySlides = useCallback((
+    lineupId: string, entryId: string,
+    change: { add: true; lookId?: string } | { removeIndex: number } | { renameIndex: number; name: string },
+  ) => {
+    patch((previousState) => {
+      const targetLineup = previousState.lineups.find((lineup) => lineup.id === lineupId);
+      const targetEntry = targetLineup?.entries.find((entry) => entry.id === entryId);
+      if (!targetLineup || targetEntry?.item?.type !== "standby") return {};
+      const count = standbySlideCount(targetEntry.item);
+      if ("removeIndex" in change && (count <= 1 || change.removeIndex >= count)) return {};
+      if ("renameIndex" in change && change.renameIndex >= count) return {};
+
+      const looks = (previousState.lineupSongLooks[lineupId]?.[entryId] ?? []).slice(0, count);
+      while (looks.length < count) looks.push(null);
+      const slideNames = (targetEntry.item.slideNames ?? []).slice(0, count);
+      while (slideNames.length < count) slideNames.push("");
+      if ("add" in change) {
+        looks.push(change.lookId ?? looks[count - 1] ?? null);
+        slideNames.push("");
+      } else if ("removeIndex" in change) {
+        looks.splice(change.removeIndex, 1);
+        slideNames.splice(change.removeIndex, 1);
+      } else {
+        slideNames[change.renameIndex] = change.name.trim().slice(0, 60);
+      }
+
+      const updatedLineup: Lineup = {
+        ...targetLineup,
+        entries: targetLineup.entries.map((entry) => (
+          entry.id === entryId
+            ? {
+              ...entry,
+              item: {
+                ...targetEntry.item, type: "standby", slideCount: looks.length,
+                slideNames: slideNames.some(Boolean) ? slideNames : undefined,
+              },
+            }
+            : entry
+        )),
+      };
+      const lineupChange = applyLineupChange(previousState, updatedLineup);
+      const lineupSongLooks = lineupChange.lineupSongLooks ?? previousState.lineupSongLooks;
+      const showingThisItem = previousState.liveEntryId === entryId;
+      return {
+        ...lineupChange,
+        lineupSongLooks: { ...lineupSongLooks, [lineupId]: { ...lineupSongLooks[lineupId], [entryId]: looks } },
+        ...(showingThisItem && "removeIndex" in change && previousState.idx >= change.removeIndex && previousState.idx > 0
+          ? { idx: previousState.idx - 1 } : {}),
+      };
+    });
+  }, [patch]);
+
+  const addStandbySlide = useCallback((lineupId: string, entryId: string, lookId?: string) => {
+    changeStandbySlides(lineupId, entryId, { add: true, lookId });
+  }, [changeStandbySlides]);
+
+  const removeStandbySlide = useCallback((lineupId: string, entryId: string, slideIndex: number) => {
+    changeStandbySlides(lineupId, entryId, { removeIndex: slideIndex });
+  }, [changeStandbySlides]);
+
+  // Names one standby slide; an empty name falls back to the item's name.
+  const renameStandbySlide = useCallback((lineupId: string, entryId: string, slideIndex: number, name: string) => {
+    changeStandbySlides(lineupId, entryId, { renameIndex: slideIndex, name });
+  }, [changeStandbySlides]);
+
   const removeSongFromLineup = useCallback((lineupId: string, entryId: string) => {
     mutateLineupEntries(lineupId, (entries) => entries.filter((entry) => entry.id !== entryId));
   }, [mutateLineupEntries]);
@@ -127,5 +193,6 @@ export function useLineupActions(patch: PatchFn<LumenState>) {
   return {
     createLineup, updateLineup, deleteLineup, reorderLineupSongs,
     addSongToLineup, addLineupItem, updateLineupItem, removeSongFromLineup, renameLineup,
+    addStandbySlide, removeStandbySlide, renameStandbySlide,
   };
 }

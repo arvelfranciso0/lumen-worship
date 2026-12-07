@@ -1,0 +1,145 @@
+"use client";
+
+import { useCallback, useMemo } from "react";
+import { getRepository } from "@/lib/repository";
+import type { CustomBackground, LookOption, Song } from "../data";
+import {
+  decodeLineupFile, encodeLineupFile, LINEUP_FILE_EXTENSION, type LineupFileBackground, type LineupFileContents,
+} from "../lineups/lineupFile";
+import { collectLineups, planLineupImport, usedLookIds, type LineupImportChoices, type LineupLibrary } from "../lineups/lineupTransfer";
+import type { LumenState } from "../lumenState";
+import { generateVideoPoster } from "../media/backgroundMedia";
+import { clampFraming } from "../presentation/backgroundFraming";
+import type { PatchFn } from "./useUndoRedoHistory";
+
+const DOWNLOAD_URL_LIFETIME_MS = 10 * 60_000;
+
+function downloadBlob(blob: Blob, fileName: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  // Kept alive while the Save dialog is open and the file is being written.
+  setTimeout(() => URL.revokeObjectURL(url), DOWNLOAD_URL_LIFETIME_MS);
+}
+
+// Reads a saved background's bytes; desktop files are named after their type ("bg-x.mp4").
+async function readBackground(background: CustomBackground, framing: LineupFileBackground["framing"]): Promise<LineupFileBackground> {
+  const response = await fetch(background.url).catch(() => null);
+  if (!response?.ok) {
+    throw new Error("Couldn't read the background “" + background.name + "”. Change it in the lineup, or export without backgrounds.");
+  }
+  const data = await response.blob();
+  const mimeType = background.url.startsWith("blob:")
+    ? data.type
+    : background.mediaType + "/" + decodeURIComponent(background.url).split(".").slice(1).join(".");
+  return { id: background.id, name: background.name, mediaType: background.mediaType, mimeType, framing, data };
+}
+
+// Exports lineups to a .lumen file and imports them on another computer.
+export function useLineupTransfer(
+  state: LumenState, patch: PatchFn<LumenState>, allSongs: Song[], allLooks: LookOption[], look: LookOption
+) {
+  const { lineups, lineupSongLooks, customBackgrounds, songOverrides, songMetaOverrides, backgroundFraming } = state;
+
+  const lineupLibrary = useMemo<LineupLibrary>(() => ({
+    songs: allSongs.map((song) => (songOverrides[song.id] ? { ...song, sections: songOverrides[song.id] } : song)),
+    lineups,
+    looks: lineupSongLooks,
+    backgroundIds: customBackgrounds.map((background) => background.id),
+    editedSongIds: [...Object.keys(songOverrides), ...Object.keys(songMetaOverrides)],
+  }), [allSongs, songOverrides, songMetaOverrides, lineups, lineupSongLooks, customBackgrounds]);
+
+  // The lineups' contents, plus the uploaded images and videos they show.
+  const collectForExport = useCallback((lineupIds: string[]) => {
+    const collected = collectLineups(lineupIds, lineupLibrary, { available: allLooks.map((option) => option.id), fallback: look.id });
+    const lookIds = usedLookIds(collected.looks);
+    return { collected, backgrounds: customBackgrounds.filter((background) => lookIds.has(background.id)) };
+  }, [lineupLibrary, allLooks, look.id, customBackgrounds]);
+
+  const exportLineups = useCallback(async (lineupIds: string[], includeBackgrounds: boolean) => {
+    const { collected, backgrounds } = collectForExport(lineupIds);
+    const fileBackgrounds: LineupFileBackground[] = [];
+    for (const background of includeBackgrounds ? backgrounds : []) {
+      fileBackgrounds.push(await readBackground(background, backgroundFraming[background.id]));
+    }
+    const baseName = collected.lineups.length === 1 ? collected.lineups[0].name : "Lumen lineups";
+    const safeName = baseName.replace(/[<>:"/\\|?*]/g, " ").replace(/\s+/g, " ").trim() || "Lineup";
+    downloadBlob(encodeLineupFile({ ...collected, backgrounds: fileBackgrounds }), safeName + LINEUP_FILE_EXTENSION);
+  }, [collectForExport, backgroundFraming]);
+
+  // Reads a picked file and opens the import dialog with its contents, or the reason it can't be used.
+  const openLineupImport = useCallback(async (file: File) => {
+    try {
+      const contents = await decodeLineupFile(file);
+      patch({ lineupImport: { fileName: file.name, contents } });
+    } catch (error) {
+      patch({ lineupImport: { fileName: file.name, error: error instanceof Error ? error.message : "This file couldn't be read." } });
+    }
+  }, [patch]);
+
+  const importLineups = useCallback(async (contents: LineupFileContents, choices: LineupImportChoices) => {
+    const plan = planLineupImport(contents, lineupLibrary, choices);
+    const repository = getRepository();
+
+    const addedBackgrounds: CustomBackground[] = [];
+    const addedFraming: LumenState["backgroundFraming"] = {};
+    for (const { id, name, mediaType, mimeType, framing, data } of plan.addedBackgrounds) {
+      // Copied into memory so the background keeps working once a USB drive is removed.
+      const bytes = await data.arrayBuffer();
+      await repository.addBackground({ id, name, mediaType, mimeType, data: bytes });
+      addedBackgrounds.unshift({ id, name, mediaType, url: URL.createObjectURL(new Blob([bytes], { type: mimeType })) });
+      if (framing) addedFraming[id] = clampFraming(framing);
+    }
+    for (const song of plan.addedSongs) await repository.upsertSong(song);
+    for (const { songId, sections, meta } of plan.songEdits) {
+      await repository.setSongOverride(songId, sections);
+      await repository.setSongMetaOverride(songId, meta);
+    }
+    for (const lineup of plan.lineups) await repository.upsertLineup(lineup);
+
+    const importedById = new Map(plan.lineups.map((lineup) => [lineup.id, lineup]));
+    const usedLooks = usedLookIds(plan.looks);
+    patch((previousState) => {
+      const existingIds = new Set(previousState.lineups.map((lineup) => lineup.id));
+      const activeLineup = previousState.activeLineupId ? importedById.get(previousState.activeLineupId) : undefined;
+      return {
+        customBackgrounds: [...addedBackgrounds, ...previousState.customBackgrounds],
+        backgroundFraming: { ...previousState.backgroundFraming, ...addedFraming },
+        // Brings back built-in backgrounds removed on this computer that the lineups use.
+        deletedLookIds: previousState.deletedLookIds.filter((lookId) => !usedLooks.has(lookId)),
+        customSongs: [...plan.addedSongs.slice().reverse(), ...previousState.customSongs],
+        songOverrides: {
+          ...previousState.songOverrides,
+          ...Object.fromEntries(plan.songEdits.map(({ songId, sections }) => [songId, sections])),
+        },
+        songMetaOverrides: {
+          ...previousState.songMetaOverrides,
+          ...Object.fromEntries(plan.songEdits.map(({ songId, meta }) => [songId, meta])),
+        },
+        lineups: [
+          ...plan.lineups.filter((lineup) => !existingIds.has(lineup.id)),
+          ...previousState.lineups.map((lineup) => importedById.get(lineup.id) ?? lineup),
+        ],
+        lineupSongLooks: { ...previousState.lineupSongLooks, ...plan.looks },
+        ...(activeLineup ? { setEntries: activeLineup.entries, setName: activeLineup.name } : {}),
+        viewingLineupId: plan.lineups.length === 1 ? plan.lineups[0].id : null,
+        lineupImport: null,
+      };
+    });
+
+    for (const background of addedBackgrounds) {
+      if (background.mediaType !== "video") continue;
+      generateVideoPoster(background.url).then((posterUrl) => {
+        patch((previousState) => ({
+          customBackgrounds: previousState.customBackgrounds.map((entry) => (entry.id === background.id ? { ...entry, posterUrl } : entry)),
+        }));
+      }).catch((error) => {
+        console.error("Failed to generate poster for background " + background.id + ":", error);
+      });
+    }
+  }, [lineupLibrary, patch]);
+
+  return { lineupLibrary, collectForExport, exportLineups, openLineupImport, importLineups };
+}

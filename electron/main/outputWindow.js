@@ -1,14 +1,16 @@
-// The fullscreen "audience" output window and multi-display management.
+// The full-screen audience output: one window per chosen monitor, all showing the same slide.
 
 const path = require("node:path");
 const { BrowserWindow, screen } = require("electron");
+const { forwardPresentationKey } = require("./presentationKeys");
 
 function createOutputWindowManager({ getOperatorWindow, resolveAppUrl }) {
-  let outputWindow = null;
-  // The most recent payload pushed via output:state, replayed once the output window loads.
+  // displayId → output window on that monitor.
+  const outputWindows = new Map();
+  // The most recent payload pushed via output:state, replayed once each output window loads.
   let lastOutputStatePayload = null;
-  // Which display the output window uses; "auto" picks the first non-primary display.
-  let selectedOutputDisplayId = "auto";
+  // Window title shown in Alt+Tab and the taskbar.
+  let outputTitle = "Main output · Lumen";
 
   function serializeDisplay(display) {
     const primaryId = screen.getPrimaryDisplay().id;
@@ -27,26 +29,21 @@ function createOutputWindowManager({ getOperatorWindow, resolveAppUrl }) {
     return screen.getAllDisplays().map(serializeDisplay);
   }
 
-  function pickAutoDisplay() {
-    const displays = screen.getAllDisplays();
-    const primaryId = screen.getPrimaryDisplay().id;
-    return displays.find((d) => d.id !== primaryId) || null;
+  function findDisplay(displayId) {
+    return screen.getAllDisplays().find((display) => display.id === displayId) || null;
   }
 
-  function resolveOutputDisplay() {
-    if (selectedOutputDisplayId !== "auto") {
-      const match = screen.getAllDisplays().find((d) => d.id === selectedOutputDisplayId);
-      if (match) return match;
-    }
-    return pickAutoDisplay();
+  function liveEntries() {
+    return [...outputWindows].filter(([, win]) => !win.isDestroyed());
   }
 
   function outputStatusPayload() {
-    const display = resolveOutputDisplay();
+    const displayIds = liveEntries().map(([displayId]) => displayId);
+    const firstDisplay = displayIds.length ? findDisplay(displayIds[0]) : null;
     return {
-      active: !!(outputWindow && !outputWindow.isDestroyed()),
-      selectedDisplayId: selectedOutputDisplayId,
-      display: display ? serializeDisplay(display) : null,
+      active: displayIds.length > 0,
+      displayIds,
+      display: firstDisplay ? serializeDisplay(firstDisplay) : null,
       displays: listDisplays(),
     };
   }
@@ -58,27 +55,22 @@ function createOutputWindowManager({ getOperatorWindow, resolveAppUrl }) {
     }
   }
 
-  async function openOutputWindow() {
-    console.log("[output] openOutputWindow() called; all displays:", listDisplays());
-    const display = resolveOutputDisplay();
-    if (!display) {
-      console.log("[output] no secondary display resolved, bailing out");
-      return { ok: false, reason: "no-secondary-display" };
-    }
-    console.log("[output] opening on display", display.id, display.bounds);
+  // Full screen on its monitor; a second monitor opens without taking the keyboard from Lumen.
+  function placeOnDisplay(win, display) {
+    // Listed in Alt+Tab and the taskbar only on this laptop's screen, where Lumen can hide it.
+    win.setSkipTaskbar(display.id !== screen.getPrimaryDisplay().id);
+    win.setFullScreen(false);
+    win.setBounds(display.bounds);
+    win.setFullScreen(true);
+    if (display.id !== screen.getPrimaryDisplay().id) win.showInactive();
+    else win.show();
+  }
 
-    if (outputWindow && !outputWindow.isDestroyed()) {
-      outputWindow.setFullScreen(false);
-      outputWindow.setBounds(display.bounds);
-      outputWindow.setFullScreen(true);
-      outputWindow.show();
-      broadcastOutputStatus();
-      return { ok: true };
-    }
-
+  async function createOutputWindow(display) {
     const win = new BrowserWindow({
       x: display.bounds.x, y: display.bounds.y, width: display.bounds.width, height: display.bounds.height,
-      frame: false, show: false, autoHideMenuBar: true, backgroundColor: "#000000", skipTaskbar: true,
+      title: outputTitle,
+      frame: false, skipTaskbar: display.id !== screen.getPrimaryDisplay().id, show: false, autoHideMenuBar: true, backgroundColor: "#000000",
       webPreferences: {
         // Uses its own minimal preload rather than the operator's, so this window gets no privileged APIs.
         preload: path.join(__dirname, "..", "preload", "output.js"),
@@ -88,92 +80,100 @@ function createOutputWindowManager({ getOperatorWindow, resolveAppUrl }) {
         sandbox: false,
       },
     });
-    outputWindow = win;
+    outputWindows.set(display.id, win);
     win.webContents.on("did-fail-load", (_event, errorCode, errorDescription) => {
       console.error("[output] window failed to load:", errorCode, errorDescription);
-    });
-    win.webContents.on("did-finish-load", () => {
-      console.log("[output] page finished loading, waiting for output:ready…");
     });
     win.webContents.on("render-process-gone", (_event, details) => {
       console.error("[output] renderer process gone:", details.reason);
     });
+    // Esc on any output ends the show everywhere; other keys still move the slides in Lumen.
+    win.webContents.on("before-input-event", (inputEvent, input) => {
+      if (input.type !== "keyDown") return;
+      inputEvent.preventDefault();
+      if (input.key === "Escape") closeAll();
+      forwardPresentationKey(getOperatorWindow, input);
+    });
+    win.on("page-title-updated", (titleEvent) => titleEvent.preventDefault());
     win.on("closed", () => {
-      console.log("[output] window closed");
-      if (outputWindow === win) outputWindow = null;
+      if (outputWindows.get(display.id) === win) outputWindows.delete(display.id);
       broadcastOutputStatus();
     });
-    // Broadcasts status immediately, before the page finishes loading.
     broadcastOutputStatus();
-    win.loadURL(await resolveAppUrl("output=1"));
     // Stays hidden until output:ready confirms the page has rendered.
-    return { ok: true };
+    await win.loadURL(await resolveAppUrl("output=1"));
   }
 
-  function closeOutputWindow() {
-    if (outputWindow && !outputWindow.isDestroyed()) outputWindow.close();
-    outputWindow = null;
-    broadcastOutputStatus();
-  }
-
-  // Re-bounds the output window only if its target bounds changed.
-  function retargetOutputWindow() {
-    if (!outputWindow || outputWindow.isDestroyed()) return;
-    const display = resolveOutputDisplay();
-    if (!display) return;
-    const current = outputWindow.getBounds();
-    const target = display.bounds;
-    if (current.x === target.x && current.y === target.y && current.width === target.width && current.height === target.height) return;
-    outputWindow.setFullScreen(false);
-    outputWindow.setBounds(target);
-    outputWindow.setFullScreen(true);
-  }
-
-  // Closes the output window only when its display was actually removed.
-  function handleDisplayRemoved() {
-    if (outputWindow && !outputWindow.isDestroyed() && !resolveOutputDisplay()) {
-      closeOutputWindow();
-      return;
+  // Opens a window on every chosen monitor that is plugged in and closes the rest.
+  async function open(displayIds, title) {
+    if (typeof title === "string" && title.trim()) {
+      outputTitle = title.trim().slice(0, 60) + " · Lumen";
+      for (const [, win] of liveEntries()) win.setTitle(outputTitle);
     }
-    retargetOutputWindow();
+    const wanted = (Array.isArray(displayIds) ? displayIds : [])
+      .filter((displayId) => Number.isInteger(displayId))
+      .map(findDisplay)
+      .filter(Boolean);
+    const wantedIds = new Set(wanted.map((display) => display.id));
+    for (const [displayId, win] of liveEntries()) {
+      if (!wantedIds.has(displayId)) win.close();
+    }
+    const opening = [];
+    for (const display of wanted) {
+      const existing = outputWindows.get(display.id);
+      if (existing && !existing.isDestroyed()) continue;
+      opening.push(createOutputWindow(display).catch((error) => {
+        console.error("[output] could not open on display", display.id, error);
+      }));
+    }
+    await Promise.all(opening);
     broadcastOutputStatus();
+    return { ok: liveEntries().length > 0 || wanted.length === 0 };
   }
 
-  function handleDisplaysChanged() {
-    retargetOutputWindow();
+  function closeAll() {
+    for (const [, win] of liveEntries()) win.close();
+    outputWindows.clear();
     broadcastOutputStatus();
-  }
-
-  function open(displayId) {
-    selectedOutputDisplayId = displayId ?? "auto";
-    return openOutputWindow();
-  }
-
-  function close() {
-    closeOutputWindow();
     return { ok: true };
   }
 
-  // Relays the operator's live state to the output window.
+  // Closes outputs whose monitor was unplugged and re-fits the rest.
+  function handleDisplaysChanged() {
+    for (const [displayId, win] of liveEntries()) {
+      const display = findDisplay(displayId);
+      if (!display) {
+        win.close();
+        continue;
+      }
+      const current = win.getBounds();
+      const target = display.bounds;
+      if (current.x !== target.x || current.y !== target.y || current.width !== target.width || current.height !== target.height) {
+        win.setFullScreen(false);
+        win.setBounds(target);
+        win.setFullScreen(true);
+      }
+    }
+    broadcastOutputStatus();
+  }
+
+  // Relays the operator's live state to every output window.
   function pushState(event, payload) {
     // Ignores state pushes from any window other than the operator.
     if (BrowserWindow.fromWebContents(event.sender) !== getOperatorWindow()) return;
     lastOutputStatePayload = payload;
-    if (outputWindow && !outputWindow.isDestroyed()) outputWindow.webContents.send("output:state", payload);
+    for (const [, win] of liveEntries()) win.webContents.send("output:state", payload);
   }
 
-  // Reveals the output window once it signals it has rendered.
+  // Reveals an output window once it signals it has rendered.
   function handleReady(event) {
     const win = BrowserWindow.fromWebContents(event.sender);
-    console.log("[output] output:ready received; is the tracked output window?", win === outputWindow);
-    if (win !== outputWindow || win.isDestroyed()) return;
+    const entry = liveEntries().find(([, candidate]) => candidate === win);
+    if (!entry) return;
     // Replays the last pushed state before showing the window.
     if (lastOutputStatePayload) win.webContents.send("output:state", lastOutputStatePayload);
-    const display = resolveOutputDisplay();
-    if (display) win.setBounds(display.bounds);
-    win.setFullScreen(true);
-    win.show();
-    console.log("[output] window shown on", display?.bounds);
+    const display = findDisplay(entry[0]);
+    if (display) placeOnDisplay(win, display);
     broadcastOutputStatus();
   }
 
@@ -181,8 +181,8 @@ function createOutputWindowManager({ getOperatorWindow, resolveAppUrl }) {
     listDisplays,
     outputStatusPayload,
     open,
-    close,
-    handleDisplayRemoved,
+    close: closeAll,
+    handleDisplayRemoved: handleDisplaysChanged,
     handleDisplaysChanged,
     pushState,
     handleReady,

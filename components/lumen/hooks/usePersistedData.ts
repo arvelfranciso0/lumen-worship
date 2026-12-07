@@ -6,6 +6,7 @@ import { normalizeBibleLanguage } from "../../../electron/bibleXml.js";
 import { DEFAULT_LAYOUT_SIZES } from "../data";
 import { generateVideoPoster } from "../media/backgroundMedia";
 import { resolveTourSeenOnHydrate, type LumenState } from "../lumenState";
+import { migrateOutputDisplayId } from "../screens/presentPlan";
 import { speedPctToDurationMs } from "./useSlideTransition";
 import type { PatchFn } from "./useUndoRedoHistory";
 
@@ -37,6 +38,8 @@ export function usePersistedData(state: LumenState, patch: PatchFn<LumenState>, 
         ...(data.prefs.layoutSizes ? { layoutSizes: { ...DEFAULT_LAYOUT_SIZES, ...data.prefs.layoutSizes } } : {}),
         // Forces outputEnabled off on every launch.
         outputEnabled: false,
+        // Reads the older single-monitor setting as a list.
+        ...(data.prefs.outputDisplayIds === undefined ? { outputDisplayIds: migrateOutputDisplayId(data.prefs.outputDisplayId) } : {}),
         // Migrates the legacy hasSeenOnboarding flag into per-mode tourSeen, once.
         ...(data.prefs.tourSeen ? {} : { tourSeen: resolveTourSeenOnHydrate(data.prefs.hasSeenOnboarding ?? false) }),
         // Converts a legacy percentage-based transition speed into a duration.
@@ -76,13 +79,14 @@ export function usePersistedData(state: LumenState, patch: PatchFn<LumenState>, 
         favs: state.favs, look: state.look, scale: state.scale, theme: state.theme,
         font: state.font, setEntries: state.setEntries, setName: state.setName,
         layoutSizes: state.layoutSizes, layoutVisibility: state.layoutVisibility, lyricStyle: state.lyricStyle,
-        // outputEnabled is not persisted; only outputDisplayId is saved.
-        bibleHighlights: state.bibleHighlights, outputDisplayId: state.outputDisplayId,
+        // outputEnabled is not persisted; only the chosen monitors are saved.
+        bibleHighlights: state.bibleHighlights, outputDisplayIds: state.outputDisplayIds, audienceLayers: state.audienceLayers, audienceName: state.audienceName,
         autoUpdateEnabled: state.autoUpdateEnabled, betaUpdatesEnabled: state.betaUpdatesEnabled, hasSeenOnboarding: state.hasSeenOnboarding,
-        performanceMode: state.performanceMode, uiScale: state.uiScale, transitionType: state.transitionType,
+        remotePermissions: state.remotePermissions,
+        performanceMode: state.performanceMode, showChords: state.showChords, stageScreens: state.stageScreens, uiScale: state.uiScale, transitionType: state.transitionType,
         transitionDurationMs: state.transitionDurationMs,
         operatorNotes: state.operatorNotes, tourSeen: state.tourSeen,
-        deletedLookIds: state.deletedLookIds,
+        deletedLookIds: state.deletedLookIds, backgroundFraming: state.backgroundFraming,
         lineupSongLooks: state.lineupSongLooks,
       });
     }, 400);
@@ -91,9 +95,9 @@ export function usePersistedData(state: LumenState, patch: PatchFn<LumenState>, 
     prefsLoaded, patch,
     state.favs, state.look, state.scale, state.theme, state.font, state.setEntries, state.setName,
     state.layoutSizes, state.layoutVisibility, state.lyricStyle, state.bibleHighlights,
-    state.outputDisplayId, state.autoUpdateEnabled, state.betaUpdatesEnabled, state.hasSeenOnboarding,
-    state.performanceMode, state.uiScale, state.transitionType, state.transitionDurationMs,
-    state.operatorNotes, state.tourSeen, state.deletedLookIds, state.lineupSongLooks,
+    state.outputDisplayIds, state.audienceLayers, state.audienceName, state.autoUpdateEnabled, state.betaUpdatesEnabled, state.hasSeenOnboarding, state.remotePermissions,
+    state.performanceMode, state.showChords, state.stageScreens, state.uiScale, state.transitionType, state.transitionDurationMs,
+    state.operatorNotes, state.tourSeen, state.deletedLookIds, state.backgroundFraming, state.lineupSongLooks,
   ]);
 
   return { prefsLoaded };

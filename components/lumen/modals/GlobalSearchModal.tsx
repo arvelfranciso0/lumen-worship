@@ -24,15 +24,15 @@ export function GlobalSearchModal({ lumen }: { lumen: UseLumen }) {
 
   const select = (result: SearchResult) => {
     if (result.kind === "song") {
-      patch({ mode: "songs", sidebarTab: "songs", liveEntryId: null, liveLineupId: null, mediaTabOpen: false, songId: result.id, idx: 0, globalSearchOpen: false, globalSearchQuery: "" });
+      patch({ mode: "songs", sidebarTab: "songs", liveEntryId: null, liveLineupId: null, mediaTabOpen: false, screensTabOpen: false, phonesTabOpen: false, songId: result.id, idx: 0, globalSearchOpen: false, globalSearchQuery: "" });
     } else if (result.kind === "slide-note") {
       const songId = result.id.split("|")[0];
-      patch({ mode: "songs", sidebarTab: "songs", liveEntryId: null, liveLineupId: null, mediaTabOpen: false, songId, idx: 0, globalSearchOpen: false, globalSearchQuery: "" });
+      patch({ mode: "songs", sidebarTab: "songs", liveEntryId: null, liveLineupId: null, mediaTabOpen: false, screensTabOpen: false, phonesTabOpen: false, songId, idx: 0, globalSearchOpen: false, globalSearchQuery: "" });
     } else if (result.kind === "bible-book") {
-      patch({ mode: "bible", sidebarTab: "bible", mediaTabOpen: false, book: result.id, chapter: 1, idx: 0, globalSearchOpen: false, globalSearchQuery: "" });
+      patch({ mode: "bible", sidebarTab: "bible", mediaTabOpen: false, screensTabOpen: false, phonesTabOpen: false, book: result.id, chapter: 1, idx: 0, globalSearchOpen: false, globalSearchQuery: "" });
     } else if (result.kind === "lineup") {
       const lineup = state.lineups.find((entry) => entry.id === result.id);
-      if (lineup) patch({ sidebarTab: "lineups", viewingLineupId: lineup.id, mediaTabOpen: false, globalSearchOpen: false, globalSearchQuery: "" });
+      if (lineup) patch({ sidebarTab: "lineups", viewingLineupId: lineup.id, mediaTabOpen: false, screensTabOpen: false, phonesTabOpen: false, globalSearchOpen: false, globalSearchQuery: "" });
     } else if (result.kind === "background") {
       patch({ look: result.id, globalSearchOpen: false, globalSearchQuery: "" });
     }

@@ -19,9 +19,10 @@ const LineupModal = dynamic(() => import("./modals/LineupModal").then((mod) => m
 const PresentationOverlay = dynamic(() => import("./presentation/PresentationOverlay").then((mod) => mod.PresentationOverlay), { ssr: false });
 const TourOverlay = dynamic(() => import("./tour/TourOverlay").then((mod) => mod.TourOverlay), { ssr: false });
 const LineupItemDialog = dynamic(() => import("./modals/LineupItemDialog").then((mod) => mod.LineupItemDialog), { ssr: false });
+const LineupExportDialog = dynamic(() => import("./modals/LineupExportDialog").then((mod) => mod.LineupExportDialog), { ssr: false });
+const LineupImportDialog = dynamic(() => import("./modals/LineupImportDialog").then((mod) => mod.LineupImportDialog), { ssr: false });
 const ConfirmDialog = dynamic(() => import("./modals/ConfirmDialog").then((mod) => mod.ConfirmDialog), { ssr: false });
 const HotkeysModal = dynamic(() => import("./modals/HotkeysModal").then((mod) => mod.HotkeysModal), { ssr: false });
-const DisplaysModal = dynamic(() => import("./modals/DisplaysModal").then((mod) => mod.DisplaysModal), { ssr: false });
 const BibleTranslationsPanel = dynamic(() => import("./bible/BibleTranslationsPanel").then((mod) => mod.BibleTranslationsPanel), { ssr: false });
 const GlobalSearchModal = dynamic(() => import("./modals/GlobalSearchModal").then((mod) => mod.GlobalSearchModal), { ssr: false });
 
@@ -73,7 +74,7 @@ export function LumenApp(props: LumenProps) {
         {isDesktop && (sidebarShown ? (
           <ResizeHandle
             axis="horizontal"
-            onResizeDelta={(deltaPixels) => lumen.adjustLayoutSize("sidebarWidth", deltaPixels)}
+            onResizeDelta={(deltaPixels, handle) => lumen.adjustLayoutSize("sidebarWidth", deltaPixels, handle?.previousElementSibling?.getBoundingClientRect().width)}
           />
         ) : (
           <button
@@ -94,7 +95,7 @@ export function LumenApp(props: LumenProps) {
         {isDesktop && (previewShown ? (
           <ResizeHandle
             axis="horizontal"
-            onResizeDelta={(deltaPixels) => lumen.adjustLayoutSize("previewWidth", -deltaPixels)}
+            onResizeDelta={(deltaPixels, handle) => lumen.adjustLayoutSize("previewWidth", -deltaPixels, handle?.nextElementSibling?.getBoundingClientRect().width)}
           />
         ) : (
           <button
@@ -116,9 +117,10 @@ export function LumenApp(props: LumenProps) {
       {/* Stays mounted so it can decide on its own when to auto-start. */}
       <TourOverlay lumen={lumen} />
       {lumen.state.lineupItemDialog && <LineupItemDialog lumen={lumen} />}
+      {lumen.state.lineupExportId && <LineupExportDialog lumen={lumen} />}
+      {lumen.state.lineupImport && <LineupImportDialog lumen={lumen} />}
       {lumen.state.confirmDialog && <ConfirmDialog lumen={lumen} />}
       {lumen.state.hotkeysOpen && <HotkeysModal lumen={lumen} />}
-      {lumen.state.displaysModalOpen && <DisplaysModal lumen={lumen} />}
       {lumen.state.bibleTranslationsPanelOpen && <BibleTranslationsPanel lumen={lumen} />}
       {lumen.state.globalSearchOpen && <GlobalSearchModal lumen={lumen} />}
     </div>

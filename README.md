@@ -24,6 +24,8 @@ components under `components/lumen/`.
 - Custom backgrounds (images/video) and built-in gradient "Looks."
 - Bible translations are imported as downloaded `.json` files (Settings → Bible Translations) —
   none are bundled with the app.
+- Export lineups to a `.lumen` file (songs and, optionally, backgrounds included) and import them on
+  another computer.
 - Song lineups/sets, favorites, free-typing lyrics editor with automatic section parsing.
 - Resizable, show/hideable layout panels (sidebar, preview column, slides strip).
 - Desktop build only: auto-update (checks GitHub Releases, notifies via a bell in the header,

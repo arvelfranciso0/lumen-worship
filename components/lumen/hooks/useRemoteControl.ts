@@ -1,0 +1,173 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { BibleBook, Lineup, Song } from "../data";
+import {
+  getElectronRemote, REMOTE_STATUS_OFF, type RemoteCommand, type RemoteQuery, type RemoteStatus,
+} from "../electron-bridges/electronRemote";
+import type { LumenState, Slide } from "../lumenState";
+import {
+  buildRemoteBibleBooks, buildRemoteBibleChapter, buildRemoteLineupList, buildRemoteLiveState, buildRemoteSongList,
+  buildRemoteTranslationList,
+} from "../remote/remoteSnapshot";
+import type { PatchFn } from "./useUndoRedoHistory";
+
+type RemoteControlInput = {
+  state: LumenState;
+  patch: PatchFn<LumenState>;
+  go: (direction: number) => void;
+  song: Song;
+  slides: Slide[];
+  idx: number;
+  nxt: Slide | undefined;
+  allSongs: Song[];
+  findSong: (songId: string) => Song | undefined;
+  bibleBooks: BibleBook[];
+};
+
+// Runs phone remote commands and keeps connected phones in sync with what's live; Electron only.
+export function useRemoteControl(input: RemoteControlInput) {
+  const { state, song, slides, idx, nxt } = input;
+  const [remoteStatus, setRemoteStatus] = useState<RemoteStatus>(REMOTE_STATUS_OFF);
+
+  // Latest values for the long-lived command and query listeners.
+  const latest = useRef(input);
+  useEffect(() => {
+    latest.current = input;
+  });
+
+  useEffect(() => {
+    const electronRemote = getElectronRemote();
+    if (!electronRemote) return;
+    const applyStatus = (status: Partial<RemoteStatus>) => setRemoteStatus(withStatusDefaults(status));
+    electronRemote.getStatus().then(applyStatus).catch(() => {});
+    return electronRemote.onStatusChanged(applyStatus);
+  }, []);
+
+  useEffect(() => {
+    const electronRemote = getElectronRemote();
+    if (!electronRemote) return;
+    const unsubscribeCommands = electronRemote.onCommand((remoteCommand) => runRemoteCommand(remoteCommand, latest.current));
+    const unsubscribeQueries = electronRemote.onQuery((query) => {
+      electronRemote.sendQueryResult(query.requestId, answerRemoteQuery(query, latest.current));
+    });
+    return () => {
+      unsubscribeCommands();
+      unsubscribeQueries();
+    };
+  }, []);
+
+  const bible = state.mode === "bible";
+  const liveLineupName = state.lineups.find((lineup) => lineup.id === state.liveLineupId)?.name ?? state.setName;
+
+  const liveState = useMemo(() => buildRemoteLiveState({
+    mode: state.mode,
+    title: bible ? state.book + " " + state.chapter : song.title,
+    subtitle: bible ? state.trans : state.mode === "lineups" ? liveLineupName : song.artist,
+    slides, idx, next: nxt, blank: state.blank, black: state.black,
+    songId: song.id, liveLineupId: state.liveLineupId, liveEntryId: state.liveEntryId,
+    book: state.book, chapter: state.chapter, translation: state.trans,
+  }), [
+    state.mode, bible, state.book, state.chapter, state.trans, song.title, song.artist, song.id, liveLineupName,
+    slides, idx, nxt, state.blank, state.black, state.liveLineupId, state.liveEntryId,
+  ]);
+
+  useEffect(() => {
+    const electronRemote = getElectronRemote();
+    if (!electronRemote || !remoteStatus.running) return;
+    electronRemote.sendState(liveState);
+  }, [liveState, remoteStatus.running]);
+
+  return { remoteStatus };
+}
+
+// Fills in any fields an older background process doesn't send yet, so the UI never reads undefined.
+function withStatusDefaults(status: Partial<RemoteStatus>): RemoteStatus {
+  return {
+    ...REMOTE_STATUS_OFF,
+    ...status,
+    pairings: status.pairings ?? [],
+    inbox: status.inbox ?? [],
+    stageScreens: status.stageScreens ?? [],
+    control: { ...REMOTE_STATUS_OFF.control, ...status.control },
+  };
+}
+
+function runRemoteCommand(remoteCommand: RemoteCommand, current: RemoteControlInput) {
+  const { patch, go } = current;
+  switch (remoteCommand.command) {
+    case "next":
+      go(1);
+      return;
+    case "previous":
+      go(-1);
+      return;
+    case "goToSlide":
+      if (remoteCommand.args.index < current.slides.length) patch({ idx: remoteCommand.args.index });
+      return;
+    case "toggleBlank":
+      patch((previousState) => ({ blank: !previousState.blank, black: false }));
+      return;
+    case "toggleBlack":
+      patch((previousState) => ({ black: !previousState.black, blank: false }));
+      return;
+    case "clearScreen":
+      patch({ blank: true, black: false });
+      return;
+    case "showScreen":
+      patch({ blank: false, black: false });
+      return;
+    case "playSong": {
+      const { songId } = remoteCommand.args;
+      if (!current.allSongs.some((candidate) => candidate.id === songId)) return;
+      patch({ mode: "songs", songId, liveEntryId: null, liveLineupId: null, idx: 0 });
+      return;
+    }
+    case "playLineupEntry": {
+      const lineup: Lineup | undefined = current.state.lineups.find((candidate) => candidate.id === remoteCommand.args.lineupId);
+      const entry = lineup?.entries.find((candidate) => candidate.id === remoteCommand.args.entryId);
+      if (!lineup || !entry || !current.findSong(entry.songId)) return;
+      patch({
+        mode: "lineups", songId: entry.songId, liveEntryId: entry.id, liveLineupId: lineup.id, idx: 0,
+        activeLineupId: lineup.id, setEntries: lineup.entries, setName: lineup.name,
+      });
+      return;
+    }
+    case "setTranslation": {
+      const { code } = remoteCommand.args;
+      if (!current.state.downloadedTranslations.some((entry) => entry.code === code)) return;
+      patch({ trans: code });
+      return;
+    }
+    case "playVerse": {
+      const { book, chapter, verseIndex } = remoteCommand.args;
+      const verses = current.bibleBooks
+        .find((candidate) => candidate.name === book)?.chapters
+        .find((candidate) => candidate.number === chapter)?.verses;
+      if (!verses || verseIndex >= verses.length) return;
+      patch({ mode: "bible", book, chapter, idx: verseIndex });
+      return;
+    }
+  }
+}
+
+function answerRemoteQuery(query: RemoteQuery, current: RemoteControlInput): unknown {
+  switch (query.kind) {
+    case "songs":
+      return buildRemoteSongList(current.allSongs);
+    case "lineups":
+      return buildRemoteLineupList(current.state.lineups, current.findSong);
+    case "bibleBooks": {
+      const installed = current.state.downloadedTranslations.some((entry) => entry.code === current.state.trans);
+      // The new translation is still loading right after a switch.
+      const loading = installed && current.bibleBooks.length === 0;
+      return { translation: current.state.trans, loading, books: buildRemoteBibleBooks(current.bibleBooks) };
+    }
+    case "bibleTranslations":
+      return { current: current.state.trans, translations: buildRemoteTranslationList(current.state.downloadedTranslations) };
+    case "bibleChapter":
+      return buildRemoteBibleChapter(current.bibleBooks, query.params.book, query.params.chapter);
+    default:
+      return null;
+  }
+}

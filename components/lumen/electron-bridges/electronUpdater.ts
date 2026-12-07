@@ -1,4 +1,4 @@
-// releaseNotes is the GitHub release's description, rendered to HTML, shown in the header bell's popover.
+// releaseNotes is the GitHub release's description, rendered to HTML, shown in the header Updates popover.
 export type UpdateStatus =
   | { status: "idle" | "checking" }
   // Beta updates stay "available" until the user chooses to download them.

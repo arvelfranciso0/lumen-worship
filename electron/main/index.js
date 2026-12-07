@@ -7,6 +7,8 @@ const { createOutputWindowManager } = require("./outputWindow.js");
 const { createUpdater } = require("./updater.js");
 const { registerMediaProtocolScheme, registerMediaProtocolHandler } = require("./mediaProtocol.js");
 const { registerIpcHandlers } = require("./ipcHandlers.js");
+const { createRemoteServer } = require("./remoteServer.js");
+const { createStageWindowManager } = require("./stageWindow.js");
 
 let db;
 let operatorWindow;
@@ -15,6 +17,8 @@ const getOperatorWindow = () => operatorWindow;
 
 const updater = createUpdater({ getOperatorWindow });
 const outputWindowManager = createOutputWindowManager({ getOperatorWindow, resolveAppUrl });
+const remoteServer = createRemoteServer({ getOperatorWindow });
+const stageWindowManager = createStageWindowManager({ getOperatorWindow });
 
 // Reads the GPU-acceleration compatibility flag from a marker file before app.ready.
 const gpuCompatFlagPath = path.join(app.getPath("userData"), "disable-gpu-acceleration");
@@ -43,6 +47,8 @@ async function createWindow() {
     operatorWindow = null;
     // Closes the output window when the operator window closes.
     outputWindowManager.close();
+    stageWindowManager.closeAll();
+    remoteServer.shutdown();
   });
 }
 
@@ -55,13 +61,16 @@ app.whenReady().then(() => {
   const backgroundsDir = path.join(app.getPath("userData"), "backgrounds");
   registerMediaProtocolHandler(backgroundsDir);
 
-  registerIpcHandlers({ db, getOperatorWindow, gpuCompatFlagPath, gpuAccelerationDisabled, updater, outputWindowManager });
+  registerIpcHandlers({
+    db, getOperatorWindow, gpuCompatFlagPath, gpuAccelerationDisabled, updater, outputWindowManager, remoteServer, stageWindowManager,
+  });
   createWindow();
   // Checks for updates only in packaged builds.
   updater.checkForUpdatesIfEnabled();
 
   screen.on("display-added", outputWindowManager.handleDisplaysChanged);
   screen.on("display-removed", outputWindowManager.handleDisplayRemoved);
+  screen.on("display-removed", stageWindowManager.handleDisplaysChanged);
   screen.on("display-metrics-changed", outputWindowManager.handleDisplaysChanged);
 
   app.on("activate", () => {
@@ -76,4 +85,5 @@ app.on("window-all-closed", () => {
 app.on("before-quit", () => {
   if (db) db.close();
   closeStaticServer();
+  remoteServer.shutdown();
 });

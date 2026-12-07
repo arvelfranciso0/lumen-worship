@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0b0f">
+  <meta name="color-scheme" content="dark light">
+  <title>Lumen Remote</title>
+  <link rel="stylesheet" href="/remote/remote.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <button id="back-button" class="back-button" aria-label="Back" title="Back" hidden>‹</button>
+      <span id="connection-dot" class="dot" aria-hidden="true"></span>
+      <div class="brand-text">
+        <div class="brand-name">Lumen Remote</div>
+        <div id="device-label" class="brand-sub"></div>
+      </div>
+    </div>
+  </header>
+
+  <main id="app">
+    <section id="message-view" class="message" hidden>
+      <div id="message-title" class="message-title"></div>
+      <div id="message-body" class="message-body"></div>
+      <button id="message-action" class="primary-button" hidden></button>
+    </section>
+
+    <section id="control-view" hidden>
+      <div id="paused-banner" class="paused-banner" hidden>Paused by the operator — controls are locked</div>
+      <div id="control-strip" class="control-strip" hidden>
+        <span id="control-dot" class="control-dot" aria-hidden="true"></span>
+        <span id="control-label" class="control-label"></span>
+        <button id="up-next-jump" class="control-button primary" hidden></button>
+        <button id="control-action" class="control-button" hidden></button>
+      </div>
+      <div id="control-request" class="control-request" hidden>
+        <span id="control-request-text" class="control-label"></span>
+        <button id="request-allow" class="control-button allow">Allow</button>
+        <button id="request-deny" class="control-button">Deny</button>
+      </div>
+      <nav id="tabs" class="tabs" role="tablist"></nav>
+
+      <div id="live-panel" class="panel">
+        <div id="up-next" class="up-next" hidden>
+          <div class="group-title">Up next</div>
+          <div id="up-next-list" class="list"></div>
+        </div>
+        <div class="now">
+          <div id="live-title" class="now-title"></div>
+          <div id="live-subtitle" class="now-subtitle"></div>
+        </div>
+        <div id="screen-state" class="screen-state" hidden></div>
+        <div class="slide current">
+          <div id="current-label" class="slide-label"></div>
+          <div id="current-text" class="slide-text"></div>
+        </div>
+        <div class="slide next">
+          <div class="slide-label">Next <span id="next-label"></span></div>
+          <div id="next-text" class="slide-text"></div>
+        </div>
+        <div id="slide-list" class="slide-list"></div>
+      </div>
+
+      <div id="songs-panel" class="panel" hidden>
+        <input id="song-search" class="search" type="search" placeholder="Search songs" autocomplete="off">
+        <div id="song-list" class="list"></div>
+      </div>
+
+      <div id="lineups-panel" class="panel" hidden>
+        <div id="lineup-header" class="list-header" hidden>
+          <div id="lineup-name" class="list-title"></div>
+        </div>
+        <div id="lineup-list" class="list"></div>
+      </div>
+
+      <div id="bible-panel" class="panel" hidden>
+        <div id="version-bar" class="version-bar" hidden>
+          <button id="version-button" class="version-button">
+            <span class="version-caption">Bible version</span>
+            <span id="version-label" class="version-label"></span>
+            <span class="version-chevron" aria-hidden="true">▾</span>
+          </button>
+          <div id="version-list" class="list version-list" hidden></div>
+        </div>
+        <div id="bible-header" class="list-header" hidden>
+          <div id="bible-title" class="list-title"></div>
+        </div>
+        <div id="bible-content"></div>
+      </div>
+
+      <div id="add-panel" class="panel" hidden>
+        <form id="song-form" class="song-form" autocomplete="off">
+          <label class="field">
+            <span class="field-label">Title</span>
+            <input id="song-title" class="field-input" maxlength="120" required placeholder="e.g. Way Maker">
+          </label>
+          <label class="field">
+            <span class="field-label">Artist <span class="field-optional">(optional)</span></span>
+            <input id="song-artist" class="field-input" maxlength="120" placeholder="e.g. Sinach">
+          </label>
+          <label class="field">
+            <span class="field-label">Lyrics</span>
+            <textarea id="song-lyrics" class="field-input lyrics-input" maxlength="20000" required
+              placeholder="Verse 1&#10;You are here, moving in our midst&#10;&#10;Chorus&#10;Way maker, miracle worker"></textarea>
+          </label>
+          <div class="field-hint">
+            Type or paste the lyrics. Put a heading like <b>Verse 1</b> or <b>Chorus</b> on its own line to start a section,
+            and leave a blank line to start a new slide.
+          </div>
+          <div class="form-actions">
+            <button type="button" id="upload-button" class="secondary-button">Upload .txt</button>
+            <input id="upload-input" type="file" accept=".txt,text/plain" hidden>
+            <button type="submit" id="send-song-button" class="primary-button">Send to Inbox</button>
+          </div>
+        </form>
+        <div id="sent-songs" class="sent-songs" hidden>
+          <div class="group-title">Sent songs</div>
+          <div id="sent-song-list" class="list"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer id="controls" class="controls" hidden>
+    <div id="ready-card" class="ready-card" hidden>
+      <div class="ready-label">Ready</div>
+      <div id="ready-title" class="ready-title"></div>
+      <div id="ready-preview" class="ready-preview"></div>
+    </div>
+    <button id="stop-button" class="stop-button" title="Stop: disconnect this phone from Lumen" aria-label="Stop and disconnect this phone">
+      <svg class="transport-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>Stop
+    </button>
+    <div id="step-buttons" class="step-buttons">
+      <button id="previous-button" class="step-button" aria-label="Previous slide">‹ Prev</button>
+      <button id="play-button" class="step-button play-toggle" data-mode="prepare" aria-label="Prepare mode: tap to go Live">
+        <svg id="play-icon" class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>
+        <span id="play-label">Prepare</span>
+      </button>
+      <button id="next-button" class="step-button primary" aria-label="Next slide">Next ›</button>
+    </div>
+    <div id="mode-hint" class="mode-hint"></div>
+    <div id="screen-buttons" class="screen-buttons">
+      <button id="blank-button" class="toggle-button" aria-pressed="false">Blank</button>
+      <button id="black-button" class="toggle-button" aria-pressed="false">Black</button>
+    </div>
+  </footer>
+
+  <div id="queue-sheet" class="sheet-backdrop" hidden>
+    <div class="sheet" role="dialog" aria-labelledby="queue-sheet-title">
+      <div id="queue-sheet-title" class="sheet-title"></div>
+      <div id="queue-sheet-body" class="sheet-body"></div>
+      <div class="sheet-actions">
+        <button id="queue-cancel" class="secondary-button">Cancel</button>
+        <button id="queue-confirm" class="primary-button">Add to Up next</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+  <script src="/remote/remote.js"></script>
+</body>
+</html>

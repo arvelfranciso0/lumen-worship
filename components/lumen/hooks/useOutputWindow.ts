@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getElectronDisplay, type OutputStatus } from "../electron-bridges/electronDisplay";
 import type { LumenState } from "../lumenState";
+import { audienceDisplayIdsOf } from "../screens/presentPlan";
+import { audienceDisplayName } from "../screens/screenStatus";
 import type { PatchFn } from "./useUndoRedoHistory";
 
-const DEFAULT_OUTPUT_STATUS: OutputStatus = { active: false, selectedDisplayId: "auto", display: null, displays: [] };
+const DEFAULT_OUTPUT_STATUS: OutputStatus = { active: false, displayIds: [], display: null, displays: [] };
 
-// Tracks and drives the second-monitor audience output window (Electron only).
+// Tracks and drives the audience output windows, one per chosen monitor (Electron only).
 export function useOutputWindow(state: LumenState, patch: PatchFn<LumenState>) {
   const [outputStatus, setOutputStatus] = useState<OutputStatus>(DEFAULT_OUTPUT_STATUS);
 
@@ -18,12 +20,17 @@ export function useOutputWindow(state: LumenState, patch: PatchFn<LumenState>) {
     return electronDisplay.onStatusChanged(setOutputStatus);
   }, []);
 
-  // Opens, closes, or re-targets the second-monitor output window when the user's choice changes.
+  // The chosen monitors that are plugged in, as a stable key so the effect only reruns when they change.
+  const targetKey = audienceDisplayIdsOf(state.outputDisplayIds, outputStatus).join(",");
+  const hasTarget = targetKey !== "";
+  const outputTitle = audienceDisplayName(state.audienceName);
+
+  // Opens, closes, or moves the output windows when the chosen monitors change.
   useEffect(() => {
     const electronDisplay = getElectronDisplay();
     if (!electronDisplay) return;
-    if (state.outputEnabled) {
-      electronDisplay.openOutput(state.outputDisplayId).then((result) => {
+    if (state.outputEnabled && targetKey) {
+      electronDisplay.openOutput(targetKey.split(",").map(Number), outputTitle).then((result) => {
         if (!result.ok) {
           // Resets outputEnabled if opening the output window fails.
           console.error("Failed to open second-monitor output window:", result.reason);
@@ -46,7 +53,15 @@ export function useOutputWindow(state: LumenState, patch: PatchFn<LumenState>) {
         console.error("display:status IPC call failed:", error);
       });
     }
-  }, [state.outputEnabled, state.outputDisplayId, patch]);
+  }, [state.outputEnabled, targetKey, outputTitle, patch]);
+
+  // Stops presenting when every output window is closed by hand.
+  const wasActiveRef = useRef(false);
+  useEffect(() => {
+    const wasActive = wasActiveRef.current;
+    wasActiveRef.current = outputStatus.active;
+    if (wasActive && !outputStatus.active && state.outputEnabled && hasTarget) patch({ outputEnabled: false });
+  }, [outputStatus.active, state.outputEnabled, hasTarget, patch]);
 
   // Present/F5/Fullscreen route to a second monitor when available, otherwise fall back to same-window fullscreen.
   const secondaryDisplayAvailable = useMemo(
@@ -54,11 +69,15 @@ export function useOutputWindow(state: LumenState, patch: PatchFn<LumenState>) {
     [outputStatus.displays]
   );
 
-  // Aspect ratio of the display currently or about to present, for cropping previews consistently.
+  // Shape of the first monitor showing or about to show the output, for cropping previews consistently.
+  const firstTargetId = hasTarget ? Number(targetKey.split(",")[0]) : null;
   const outputAspectRatio = useMemo(() => {
-    const targetDisplay = outputStatus.display ?? outputStatus.displays.find((display) => !display.isPrimary) ?? null;
+    const targetDisplay = outputStatus.display
+      ?? outputStatus.displays.find((display) => display.id === firstTargetId)
+      ?? outputStatus.displays.find((display) => !display.isPrimary)
+      ?? null;
     return targetDisplay && targetDisplay.height > 0 ? targetDisplay.width / targetDisplay.height : 16 / 9;
-  }, [outputStatus.display, outputStatus.displays]);
+  }, [outputStatus.display, outputStatus.displays, firstTargetId]);
 
   return { outputStatus, secondaryDisplayAvailable, outputAspectRatio };
 }

@@ -1,3 +1,7 @@
+import type { AudienceLayers } from "@/components/lumen/electron-bridges/electronDisplay";
+import type { StageScreen } from "@/components/lumen/stage/stageLayout";
+import type { BackgroundFraming } from "@/components/lumen/presentation/backgroundFraming";
+import type { RemotePermission } from "@/components/lumen/electron-bridges/electronRemote";
 import type { BibleHighlights, BibleTranslation, CustomBackground, DownloadedBibleTranslation, Lineup, LineupEntry, LayoutSizes, LayoutVisibility, LyricFontId, LyricStyle, Section, Song, TourSeenFlags } from "@/components/lumen/data";
 
 export type PersistedPrefs = Partial<{
@@ -15,12 +19,19 @@ export type PersistedPrefs = Partial<{
   lyricStyle: LyricStyle;
   bibleHighlights: BibleHighlights;
   // outputEnabled is not persisted; it's session-only runtime state in useLumen's LumenState.
-  outputDisplayId: number | "auto";
+  // Superseded by outputDisplayIds; read once on load to migrate, never written.
+  outputDisplayId: number | "auto" | "window" | "none";
+  outputDisplayIds: number[] | null;
+  audienceLayers: AudienceLayers;
+  audienceName: string;
   autoUpdateEnabled: boolean;
   betaUpdatesEnabled: boolean;
+  remotePermissions: RemotePermission[];
   // Superseded by tourSeen; no longer written or read.
   hasSeenOnboarding: boolean;
   performanceMode: boolean;
+  showChords: boolean;
+  stageScreens: StageScreen[];
   uiScale: number;
   transitionType: "cut" | "fade" | "slide" | "zoom" | "push";
   // Superseded by transitionDurationMs; read once on load to migrate, never written.
@@ -29,6 +40,7 @@ export type PersistedPrefs = Partial<{
   operatorNotes: string;
   tourSeen: TourSeenFlags;
   deletedLookIds: string[];
+  backgroundFraming: Record<string, BackgroundFraming>;
   // Per-lineup slide background overrides, keyed by lineup id then entry id.
   lineupSongLooks: Record<string, Record<string, (string | null)[]>>;
 }>;

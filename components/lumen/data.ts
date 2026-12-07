@@ -1,4 +1,6 @@
 import type { CSSProperties } from "react";
+import type { ChordMark } from "./song/chords";
+import type { BackgroundFraming } from "./presentation/backgroundFraming";
 
 // Global lyric style applied to every line on screen, set once in Settings.
 export type LyricStyle = {
@@ -82,6 +84,8 @@ export type Section = {
   lines: string[];
   // Parallel to `lines`: lineHighlights[i] is the highlighted ranges within lines[i].
   lineHighlights?: HighlightRange[][];
+  // Parallel to `lines`: chords above each line, never shown to the audience.
+  lineChords?: ChordMark[][];
   // Operator-only note and optional per-slide background override for this slide.
   note?: string;
   lookId?: string;
@@ -104,7 +108,7 @@ export type Song = {
 
 // Non-song lineup steps; scripture stores its verse text so it shows without loading a translation.
 export type LineupItem =
-  | { type: "standby" }
+  | { type: "standby"; slideCount?: number; name?: string; slideNames?: string[] }
   | { type: "scripture"; reference: string; translation: string; verses: { label: string; text: string }[] };
 
 export type LineupItemType = LineupItem["type"];
@@ -152,7 +156,7 @@ export const DEFAULT_LAYOUT_VISIBILITY: LayoutVisibility = {
 };
 
 export const LAYOUT_SIZE_LIMITS: Record<keyof LayoutSizes, { min: number; max: number }> = {
-  sidebarWidth: { min: 310, max: 480 },
+  sidebarWidth: { min: 310, max: 600 },
   previewWidth: { min: 300, max: 640 },
   songEditorWidth: { min: 420, max: 1100 },
   bibleNavHeight: { min: 90, max: 600 },
@@ -168,7 +172,7 @@ export const UI_SCALE_OPTIONS: { value: number; label: string }[] = [
 ];
 
 // Viewport-relative caps that keep the main panel usable on narrow windows.
-export const SIDEBAR_VIEWPORT_SHARE = "26vw";
+export const SIDEBAR_VIEWPORT_SHARE = "38vw";
 export const PREVIEW_VIEWPORT_SHARE = "30vw";
 
 export const LAYOUT_PANELS:{ id: LayoutPanelId; label: string; description: string }[] = [
@@ -183,6 +187,8 @@ export type Look = {
   swatch: string;
   css: string;
   note?: "image" | "video";
+  // Saved size and position on the screen; merged in from state.backgroundFraming.
+  framing?: BackgroundFraming;
 };
 
 // An uploaded image/video background, layered alongside the builtin gradient Looks.
@@ -193,6 +199,8 @@ export type CustomBackground = {
   url: string;
   // A captured preview frame (data URL), generated client-side; not persisted.
   posterUrl?: string;
+  // Saved size and position on the screen; merged in from state.backgroundFraming.
+  framing?: BackgroundFraming;
 };
 
 // Which translation a Bible-compare request can actually be honoured against, or null.

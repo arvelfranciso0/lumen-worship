@@ -7,10 +7,11 @@ import type { PatchFn } from "./useUndoRedoHistory";
 
 // Panel resize/show-hide actions for the sidebar, preview column, and slides strip.
 export function useLayoutPanels(patch: PatchFn<LumenState>) {
-  const adjustLayoutSize = useCallback((sizeKey: keyof LayoutSizes, deltaPixels: number) => {
+  // renderedSize is the panel's on-screen size, which a viewport cap can make smaller than the saved size.
+  const adjustLayoutSize = useCallback((sizeKey: keyof LayoutSizes, deltaPixels: number, renderedSize?: number) => {
     patch((previousState) => {
       const sizeLimits = LAYOUT_SIZE_LIMITS[sizeKey];
-      const currentSize = previousState.layoutSizes[sizeKey];
+      const currentSize = renderedSize ? Math.min(renderedSize, previousState.layoutSizes[sizeKey]) : previousState.layoutSizes[sizeKey];
       const nextSize = Math.min(sizeLimits.max, Math.max(sizeLimits.min, currentSize + deltaPixels));
       return { layoutSizes: { ...previousState.layoutSizes, [sizeKey]: nextSize } };
     });

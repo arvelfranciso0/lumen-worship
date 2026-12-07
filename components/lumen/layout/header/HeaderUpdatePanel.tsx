@@ -9,9 +9,9 @@ import {
 } from "./headerUpdateInfo";
 import { useUpdateAlertShake } from "./useUpdateAlertShake";
 import { ReleaseNotesMarkdown } from "./ReleaseNotesMarkdown";
-import { BellIcon } from "../../ui/icons";
+import { UpdateIcon } from "../../ui/icons";
 
-// Updates bell button and its release-notes/download/install popover.
+// Updates button and its release-notes/download/install popover.
 export function HeaderUpdatePanel({
   updateStatus, installUpdate, downloadUpdate,
 }: {
@@ -37,7 +37,7 @@ export function HeaderUpdatePanel({
           isShaking && "animate-[bellShake_0.65s_ease-in-out]",
         )}
       >
-        <BellIcon className="w-5 h-5" />
+        <UpdateIcon className="w-5 h-5" />
         {updatePending && (
           <span
             className={cx(
