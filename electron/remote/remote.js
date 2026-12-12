@@ -36,9 +36,11 @@
     paused: false,
     control: null,
     pendingQueue: null,
-    // Prepare (hold) mode: taps only get an item ready; Show puts it on screen. Phones start in Prepare.
-    holdMode: true,
+    // Paused (hold mode): taps only get an item ready; Resume puts it on screen. Phones start live, with Pause showing.
+    holdMode: false,
     ready: null,
+    // Bible version picked while paused; switched to on Resume.
+    pendingTranslation: null,
     wakeLock: null,
     homeTab: "live",
     historyDepth: 0,
@@ -75,7 +77,7 @@
     return element;
   }
 
-  // ready marks the item waiting for Show; markLive adds a "Live" label to what's on screen.
+  // ready marks the item waiting for Resume; markLive adds a "Live" label to what's on screen.
   function createRow({ title, subtitle, tag, live, ready, markLive, wrap, onSelect }) {
     const row = createElement("button", "row" + (live ? " live" : "") + (ready ? " ready" : ""));
     const main = createElement("div", "row-main");
@@ -163,36 +165,45 @@
 
   const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
-  // ---- Stop / Live / Prepare ----
+  // ---- Stop / Pause / Resume ----
 
-  // A tap on a slide, song, lineup item or verse: gets it ready in Prepare, or puts it on screen in Live.
+  // A tap on a slide, song, lineup item or verse: gets it ready while paused, or puts it on screen otherwise.
   function present(command, args, description, preview) {
     if (session.holdMode) {
       session.ready = { command, args, description, preview: preview || "" };
       renderTransport();
-      showToast("Ready — press Show to put it on screen");
+      showToast("Ready — tap Resume to put it on screen");
       return;
     }
     sendCommand(command, args, description).then((sent) => { if (sent && command !== "goToSlide") goLiveTab(); });
   }
 
-  const SHOW_ICON = '<path d="M8 5.5v13l10.5-6.5z"/>';
-  const LIVE_ICON = '<circle cx="12" cy="12" r="6.5"/>';
-  const PREPARE_ICON = '<circle cx="12" cy="12" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/>';
+  const RESUME_ICON = '<path d="M8 5.5v13l10.5-6.5z"/>';
+  const PAUSE_ICON = '<rect x="6.5" y="5.5" width="4" height="13" rx="1"/><rect x="13.5" y="5.5" width="4" height="13" rx="1"/>';
 
-  // Shows the ready item (if any) and switches to Live, where taps go straight on screen.
+  // Resume: switches to the Bible version and shows the item picked while paused, then taps go straight on screen.
   async function goLive() {
+    const pendingTranslation = session.pendingTranslation;
     const ready = session.ready;
+    // A verse picked while paused carries its version, so the laptop switches both together.
+    const readySwitchesVersion = !!ready && ready.command === "playVerse" && ready.args.translation === pendingTranslation;
+    if (pendingTranslation && !readySwitchesVersion) {
+      const liveTranslation = session.liveState && session.liveState.translation;
+      if (pendingTranslation !== liveTranslation && !(await sendCommand("setTranslation", { code: pendingTranslation }))) return;
+      session.pendingTranslation = null;
+    }
     if (ready) {
       const sent = await sendCommand(ready.command, ready.args, ready.description);
       if (!sent) return;
       session.ready = null;
     }
+    session.pendingTranslation = null;
     session.holdMode = false;
     renderTransport();
     if (ready && ready.command !== "goToSlide") goLiveTab();
   }
 
+  // Pause: the screen stays as it is and taps only get an item ready.
   function prepare() {
     session.holdMode = true;
     renderTransport();
@@ -212,24 +223,31 @@
 
   function renderTransport() {
     const ready = session.ready;
-    elements.readyCard.hidden = !ready;
-    if (ready) {
-      elements.readyTitle.textContent = ready.description;
-      elements.readyPreview.textContent = ready.preview;
-      elements.readyPreview.hidden = !ready.preview;
+    const pendingTranslation = session.pendingTranslation;
+    elements.readyCard.hidden = !ready && !pendingTranslation;
+    if (ready || pendingTranslation) {
+      const versionNote = pendingTranslation ? "Bible version: " + translationLabel(pendingTranslation) : "";
+      elements.readyTitle.textContent = ready ? ready.description : versionNote;
+      const preview = [ready ? versionNote : "", ready ? ready.preview : ""].filter(Boolean).join(" — ");
+      elements.readyPreview.textContent = preview;
+      elements.readyPreview.hidden = !preview;
     }
     const live = !session.holdMode;
     elements.playButton.dataset.mode = live ? "live" : "prepare";
-    elements.playButton.classList.toggle("has-ready", !!ready);
+    elements.playButton.classList.toggle("has-ready", !!ready || !!pendingTranslation);
     elements.playButton.setAttribute("aria-label", live
-      ? "Live mode: tap to switch to Prepare" : ready ? "Show the ready item" : "Prepare mode: tap to go Live");
-    elements.playIcon.innerHTML = live ? LIVE_ICON : ready ? SHOW_ICON : PREPARE_ICON;
-    elements.playLabel.textContent = live ? "Live" : ready ? "Show" : "Prepare";
+      ? "Live: tap Pause to hold the screen" : ready ? "Resume and show the ready item" : "Paused: tap Resume to show your taps");
+    elements.playIcon.innerHTML = live ? PAUSE_ICON : RESUME_ICON;
+    elements.playLabel.textContent = live ? "Pause" : "Resume";
+    // While paused, the screen can't be moved, blanked or blacked from this phone.
+    for (const button of [elements.previousButton, elements.nextButton, elements.blankButton, elements.blackButton]) {
+      button.disabled = !live;
+    }
     renderLive();
     renderListsLiveMarkers();
     elements.modeHint.textContent = session.holdMode
-      ? "Prepare — taps only get a slide, song or verse ready. Tap Prepare to go Live."
-      : "Live — taps go straight on screen. Tap Live to switch to Prepare.";
+      ? "Paused — Prev, Next, Blank and Black are off, and taps only get a slide, song or verse ready. Tap Resume to show it."
+      : "Live — taps go straight on screen. Tap Pause to hold the screen.";
   }
 
   // ---- Screen control and Up next ----
@@ -622,7 +640,7 @@
     }
     if (!session.bibleBooks) {
       elements.bibleContent.replaceChildren(createElement("div", "row-sub", "Loading…"));
-      const result = await runQuery("bibleBooks");
+      const result = await runQuery("bibleBooks", translationParams({}));
       if (!result) return;
       // Lumen is still loading a translation it just switched to; ask again shortly.
       if (result.loading) {
@@ -645,8 +663,22 @@
   }
 
   // Reloads Bible data when the translation changes, from this phone or the laptop.
+  // The version the phone's Bible list shows: the one picked while paused, otherwise the one on screen.
+  function browsedTranslation() {
+    return session.pendingTranslation || (session.liveState && session.liveState.translation);
+  }
+
+  // Asks for Bible data in the version picked while paused, if any.
+  function translationParams(params) {
+    return session.pendingTranslation ? { ...params, translation: session.pendingTranslation } : params;
+  }
+
+  function verseArgs(bookName, verseIndex) {
+    return translationParams({ book: bookName, chapter: session.bibleChapter, verseIndex });
+  }
+
   function handleTranslationChange() {
-    const translation = session.liveState && session.liveState.translation;
+    const translation = browsedTranslation();
     if (translation && translation !== session.booksTranslation) {
       session.booksTranslation = translation;
       if (session.bibleBooks) {
@@ -664,9 +696,11 @@
   }
 
   function renderVersionBar() {
-    const current = session.liveState ? session.liveState.translation : session.booksTranslation;
+    const liveTranslation = session.liveState ? session.liveState.translation : session.booksTranslation;
+    // While paused, the bar shows the version that Resume will switch to.
+    const current = session.pendingTranslation || liveTranslation;
     elements.versionBar.hidden = !current;
-    elements.versionLabel.textContent = translationLabel(current);
+    elements.versionLabel.textContent = translationLabel(current) + (session.pendingTranslation ? " (on Resume)" : "");
     elements.versionButton.disabled = !can("bibleVersion");
     elements.versionList.hidden = !session.versionListOpen || !session.translations;
     if (elements.versionList.hidden) return;
@@ -682,7 +716,17 @@
           live: entry.code === current,
           onSelect: () => {
             session.versionListOpen = false;
-            if (entry.code !== current) sendCommand("setTranslation", { code: entry.code });
+            if (session.holdMode) {
+              session.pendingTranslation = entry.code === liveTranslation ? null : entry.code;
+              // A verse got ready in another version no longer matches the list.
+              const ready = session.ready;
+              if (ready && ready.command === "playVerse" && (ready.args.translation || null) !== session.pendingTranslation) session.ready = null;
+              if (session.pendingTranslation) showToast("Ready — tap Resume to switch to " + entry.name);
+              renderTransport();
+              handleTranslationChange();
+            } else if (entry.code !== current) {
+              sendCommand("setTranslation", { code: entry.code });
+            }
             renderVersionBar();
           },
         }));
@@ -706,7 +750,7 @@
     session.bibleChapter = chapterNumber;
     session.bibleVerses = null;
     elements.bibleContent.replaceChildren(createElement("div", "row-sub", "Loading…"));
-    session.bibleVerses = await runQuery("bibleChapter", { book: bookName, chapter: chapterNumber });
+    session.bibleVerses = await runQuery("bibleChapter", translationParams({ book: bookName, chapter: chapterNumber }));
     renderBible();
   }
 
@@ -767,11 +811,11 @@
         tag: verse.label,
         wrap: true,
         live: chapterIsLive && liveState.slideIndex === verseIndex,
-        ready: isReady("playVerse", { book: book.name, chapter: session.bibleChapter, verseIndex }),
+        ready: isReady("playVerse", verseArgs(book.name, verseIndex)),
         markLive: true,
         onSelect: () => {
           const reference = book.name + " " + session.bibleChapter + ":" + verse.label;
-          present("playVerse", { book: book.name, chapter: session.bibleChapter, verseIndex }, reference, verse.text);
+          present("playVerse", verseArgs(book.name, verseIndex), reference, verse.text);
         },
       }));
     }

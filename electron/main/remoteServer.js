@@ -356,7 +356,7 @@ function createRemoteServer({ getOperatorWindow }) {
     const auth = authenticate(body.key, body.token);
     if (auth.error) return sendJson(response, auth.status, { error: auth.error });
     if (auth.pairing.paused) return sendJson(response, 423, { error: "paused" });
-    const verdict = checkCommand(body.command, auth.pairing.permissions);
+    const verdict = checkCommand(body.command, auth.pairing.permissions, body.args);
     if (verdict === "unknown") return sendJson(response, 400, { error: "unknown-command" });
     if (verdict === "forbidden") return sendJson(response, 403, { error: "forbidden" });
     const args = cleanCommandArgs(body.command, body.args);
@@ -379,7 +379,7 @@ function createRemoteServer({ getOperatorWindow }) {
     const auth = authenticate(body.key, body.token);
     if (auth.error) return sendJson(response, auth.status, { error: auth.error });
     if (auth.pairing.paused) return sendJson(response, 423, { error: "paused" });
-    const verdict = checkCommand(body.command, auth.pairing.permissions);
+    const verdict = checkCommand(body.command, auth.pairing.permissions, body.args);
     if (verdict === "unknown") return sendJson(response, 400, { error: "unknown-command" });
     if (verdict === "forbidden") return sendJson(response, 403, { error: "forbidden" });
     const args = cleanCommandArgs(body.command, body.args);

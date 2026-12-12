@@ -101,6 +101,8 @@ export type LumenState = {
   deletedLookIds: string[];
   // Size and position of each background on the screen, keyed by look id.
   backgroundFraming: Record<string, BackgroundFraming>;
+  // How much each background is darkened behind the words, by look id.
+  backgroundDim: Record<string, number>;
   songMetaOverrides: Record<string, Partial<Song>>;
   // Per-lineup slide background overrides keyed by lineup id then entry id, kept separate from songOverrides.
   lineupSongLooks: Record<string, Record<string, (string | null)[]>>;
@@ -179,7 +181,7 @@ export const HISTORY_TRACKED_KEYS: (keyof LumenState)[] = [
   "songOverrides", "songMetaOverrides", "setEntries", "setName", "lyricStyle",
   "bibleHighlights", "favs", "lineups", "lineupSongLooks",
   "customSongs", "font", "scale", "transitionType", "transitionDurationMs",
-  "backgroundFraming",
+  "backgroundFraming", "backgroundDim",
 ];
 
 export const INITIAL_STATE: LumenState = {
@@ -205,7 +207,7 @@ export const INITIAL_STATE: LumenState = {
   performanceMode: false, showChords: false, uiScale: 1,
   transitionType: "cut", transitionDurationMs: DEFAULT_TRANSITION_MS,
   operatorNotes: "",
-  tourSeen: TOUR_SEEN_DEFAULT, deletedLookIds: [], backgroundFraming: {},
+  tourSeen: TOUR_SEEN_DEFAULT, deletedLookIds: [], backgroundFraming: {}, backgroundDim: {},
   songMetaOverrides: {},
   lineupSongLooks: {},
 

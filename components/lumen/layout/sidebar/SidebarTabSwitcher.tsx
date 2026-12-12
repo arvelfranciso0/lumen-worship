@@ -14,6 +14,8 @@ type SidebarTabSwitcherProps = {
   // The Phones tab only exists in the desktop app, which runs the phone remote.
   showPhonesTab: boolean;
   patch: UseLumen["patch"];
+  // Full-width bar above the sidebar and slides: every tab shows its name and opens a hidden sidebar.
+  wide?: boolean;
 };
 
 const BROWSE_TABS = [
@@ -22,19 +24,24 @@ const BROWSE_TABS = [
   { tab: "lineups", label: "Lineups", Icon: LineupsTabIcon },
 ] as const;
 
+
 const CLOSED_PANELS = { mediaTabOpen: false, screensTabOpen: false, phonesTabOpen: false };
 
-const tabClassName = (isActive: boolean) => cx(
-  "flex-auto min-w-0 h-7.5 flex items-center justify-center gap-1 px-1.5 rounded-1.5 border-none cursor-pointer text-[12px] transition-colors",
-  isActive ? "bg-accent text-white font-semibold" : "bg-transparent text-muted font-medium hover:text-text"
+// Icon tabs share the width equally and the active tab takes what its label needs; wide tabs size to their labels.
+const tabClassName = (isActive: boolean, wide: boolean) => cx(
+  "h-7.5 flex items-center justify-center gap-1.5 rounded-1.5 border-none cursor-pointer text-[12px] transition-colors",
+  wide ? "flex-none px-3" : isActive ? "flex-[0_1_auto] min-w-0 px-2.5" : "flex-[1_1_0] min-w-7 px-1",
+  isActive ? "bg-accent text-white font-semibold" : "bg-transparent text-muted font-medium hover:text-text hover:bg-raise"
 );
 
 // Songs / Bible / Lineups / Media / Screens / Phones tabs; switching tabs never changes what's live.
 export function SidebarTabSwitcher({
-  sidebarTab, mediaTabOpen, screensTabOpen, showScreensTab, phonesTabOpen, showPhonesTab, patch,
+  sidebarTab, mediaTabOpen, screensTabOpen, showScreensTab, phonesTabOpen, showPhonesTab, patch, wide = false,
 }: SidebarTabSwitcherProps) {
-  // With the desktop-only tabs, labels don't fit, so only the active tab shows its name.
-  const showLabel = (isActive: boolean) => !(showScreensTab || showPhonesTab) || isActive;
+  const open = (change: Partial<UseLumen["state"]>) => patch((previousState) => ({
+    ...change,
+    ...(wide && !previousState.layoutVisibility.sidebar ? { layoutVisibility: { ...previousState.layoutVisibility, sidebar: true } } : {}),
+  }));
   const panelOpen = mediaTabOpen || screensTabOpen || phonesTabOpen;
   const panelTabs = [
     { key: "media", label: "Media", Icon: MediaTabIcon, active: mediaTabOpen && !screensTabOpen && !phonesTabOpen, shown: true, open: { mediaTabOpen: true } },
@@ -42,29 +49,30 @@ export function SidebarTabSwitcher({
     { key: "phones", label: "Phones", Icon: PhoneRemoteIcon, active: phonesTabOpen, shown: showPhonesTab, open: { phonesTabOpen: true } },
   ];
   return (
-    <div className="flex gap-0.5 p-1 rounded-2.5 bg-panel2 border border-border">
+    <div className={cx("flex gap-1", wide && "overflow-x-auto")}>
       {BROWSE_TABS.map(({ tab, label, Icon }) => (
         <button
           key={tab}
           title={label}
           aria-label={label}
-          onClick={() => patch({ sidebarTab: tab, ...CLOSED_PANELS })}
-          className={tabClassName(!panelOpen && sidebarTab === tab)}
+          onClick={() => open({ sidebarTab: tab, ...CLOSED_PANELS })}
+          className={tabClassName(!panelOpen && sidebarTab === tab, wide)}
         >
           <Icon className="w-3.5 h-3.5 flex-none" />
-          {showLabel(!panelOpen && sidebarTab === tab) && <span className="truncate">{label}</span>}
+          {/* In the narrow sidebar the labels don't all fit, so only the active tab shows its name. */}
+          {(wide || (!panelOpen && sidebarTab === tab)) && <span className="truncate">{label}</span>}
         </button>
       ))}
-      {panelTabs.filter((panelTab) => panelTab.shown).map(({ key, label, Icon, active, open }) => (
+      {panelTabs.filter((panelTab) => panelTab.shown).map(({ key, label, Icon, active, open: opens }) => (
         <button
           key={key}
-          onClick={() => patch({ ...CLOSED_PANELS, ...open })}
+          onClick={() => open({ ...CLOSED_PANELS, ...opens })}
           title={label}
           aria-label={label}
-          className={tabClassName(active)}
+          className={tabClassName(active, wide)}
         >
           <Icon className="w-3.5 h-3.5 flex-none" />
-          {showLabel(active) && <span className="truncate">{label}</span>}
+          {(wide || active) && <span className="truncate">{label}</span>}
         </button>
       ))}
     </div>

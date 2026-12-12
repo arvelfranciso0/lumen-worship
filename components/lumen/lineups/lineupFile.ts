@@ -21,6 +21,8 @@ export type LineupFileBackground = {
   mediaType: "image" | "video";
   mimeType: string;
   framing?: BackgroundFraming;
+  // How much it is darkened behind the words, 0 to 1.
+  dim?: number;
   data: Blob;
 };
 
@@ -128,6 +130,7 @@ function cleanBackground(record: Record<string, unknown>, data: Blob): LineupFil
         ...(framing.auto === true ? { auto: true } : {}),
       },
     } : {}),
+    ...(asNumber(record.dim, 0) > 0 ? { dim: Math.min(1, asNumber(record.dim, 0)) } : {}),
   };
 }
 

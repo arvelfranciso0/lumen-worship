@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { getRepository } from "@/lib/repository";
 import type { BibleBook, Lineup, Song } from "../data";
 import {
   getElectronRemote, REMOTE_STATUS_OFF, type RemoteCommand, type RemoteQuery, type RemoteStatus,
@@ -49,7 +50,9 @@ export function useRemoteControl(input: RemoteControlInput) {
     if (!electronRemote) return;
     const unsubscribeCommands = electronRemote.onCommand((remoteCommand) => runRemoteCommand(remoteCommand, latest.current));
     const unsubscribeQueries = electronRemote.onQuery((query) => {
-      electronRemote.sendQueryResult(query.requestId, answerRemoteQuery(query, latest.current));
+      Promise.resolve(answerRemoteQuery(query, latest.current))
+        .then((result) => electronRemote.sendQueryResult(query.requestId, result))
+        .catch(() => electronRemote.sendQueryResult(query.requestId, null));
     });
     return () => {
       unsubscribeCommands();
@@ -140,7 +143,11 @@ function runRemoteCommand(remoteCommand: RemoteCommand, current: RemoteControlIn
       return;
     }
     case "playVerse": {
-      const { book, chapter, verseIndex } = remoteCommand.args;
+      const { book, chapter, verseIndex, translation } = remoteCommand.args;
+      if (translation) {
+        void playVerseInTranslation(translation, book, chapter, verseIndex, current);
+        return;
+      }
       const verses = current.bibleBooks
         .find((candidate) => candidate.name === book)?.chapters
         .find((candidate) => candidate.number === chapter)?.verses;
@@ -151,6 +158,33 @@ function runRemoteCommand(remoteCommand: RemoteCommand, current: RemoteControlIn
   }
 }
 
+// The last other Bible version a phone browsed, read from disk once.
+let otherTranslationBooks: { code: string; books: Promise<BibleBook[] | null> } | null = null;
+
+// Books of an installed Bible version: the one on screen when it's loaded, otherwise read from disk.
+async function booksOfTranslation(code: string, current: RemoteControlInput): Promise<BibleBook[] | null> {
+  if (code === current.state.trans && current.bibleBooks.length > 0) return current.bibleBooks;
+  if (!current.state.downloadedTranslations.some((entry) => entry.code === code)) return null;
+  if (otherTranslationBooks?.code !== code) {
+    const books = getRepository().getBibleTranslationData(code).then((data) => data?.books ?? null).catch(() => null);
+    otherTranslationBooks = { code, books };
+  }
+  return otherTranslationBooks.books;
+}
+
+// Switches to a Bible version and one of its verses together, so the book name always matches the version.
+async function playVerseInTranslation(translation: string, book: string, chapter: number, verseIndex: number, current: RemoteControlInput) {
+  const books = await booksOfTranslation(translation, current);
+  const verses = books?.find((candidate) => candidate.name === book)?.chapters.find((candidate) => candidate.number === chapter)?.verses;
+  if (!verses || verseIndex >= verses.length) return;
+  current.patch({ mode: "bible", trans: translation, book, chapter, idx: verseIndex });
+}
+
+// A Bible version other than the one on screen, browsed from a paused phone.
+function otherTranslation(code: string | undefined, current: RemoteControlInput) {
+  return code && code !== current.state.trans ? code : null;
+}
+
 function answerRemoteQuery(query: RemoteQuery, current: RemoteControlInput): unknown {
   switch (query.kind) {
     case "songs":
@@ -158,6 +192,12 @@ function answerRemoteQuery(query: RemoteQuery, current: RemoteControlInput): unk
     case "lineups":
       return buildRemoteLineupList(current.state.lineups, current.findSong);
     case "bibleBooks": {
+      const browsed = otherTranslation(query.params.translation, current);
+      if (browsed) {
+        return booksOfTranslation(browsed, current).then((books) => ({
+          translation: browsed, loading: false, books: buildRemoteBibleBooks(books ?? []),
+        }));
+      }
       const installed = current.state.downloadedTranslations.some((entry) => entry.code === current.state.trans);
       // The new translation is still loading right after a switch.
       const loading = installed && current.bibleBooks.length === 0;
@@ -165,8 +205,14 @@ function answerRemoteQuery(query: RemoteQuery, current: RemoteControlInput): unk
     }
     case "bibleTranslations":
       return { current: current.state.trans, translations: buildRemoteTranslationList(current.state.downloadedTranslations) };
-    case "bibleChapter":
+    case "bibleChapter": {
+      const browsed = otherTranslation(query.params.translation, current);
+      if (browsed) {
+        return booksOfTranslation(browsed, current)
+          .then((books) => buildRemoteBibleChapter(books ?? [], query.params.book, query.params.chapter));
+      }
       return buildRemoteBibleChapter(current.bibleBooks, query.params.book, query.params.chapter);
+    }
     default:
       return null;
   }

@@ -43,6 +43,16 @@ function isNonNegativeInteger(value) {
   return Number.isInteger(value) && value >= 0 && value < 100000;
 }
 
+function isTranslationCode(value) {
+  return typeof value === "string" && value.length > 0 && value.length <= 80 && !/[\u0000-\u001f]/.test(value);
+}
+
+// Adds an optional Bible translation code to cleaned arguments; null when it is given but invalid.
+function withOptionalTranslation(cleaned, input) {
+  if (!cleaned || input.translation === undefined) return cleaned;
+  return isTranslationCode(input.translation) ? { ...cleaned, translation: input.translation } : null;
+}
+
 // Validates a command's arguments; returns the cleaned arguments or null.
 function cleanCommandArgs(command, args) {
   const input = args && typeof args === "object" ? args : {};
@@ -58,12 +68,11 @@ function cleanCommandArgs(command, args) {
         && typeof input.entryId === "string" && ID_PATTERN.test(input.entryId)
         ? { lineupId: input.lineupId, entryId: input.entryId } : null;
     case "setTranslation":
-      return typeof input.code === "string" && input.code.length > 0 && input.code.length <= 80 && !/[\u0000-\u001f]/.test(input.code)
-        ? { code: input.code } : null;
+      return isTranslationCode(input.code) ? { code: input.code } : null;
     case "playVerse":
-      return typeof input.book === "string" && input.book.length > 0 && input.book.length <= 60
+      return withOptionalTranslation(typeof input.book === "string" && input.book.length > 0 && input.book.length <= 60
         && isNonNegativeInteger(input.chapter) && isNonNegativeInteger(input.verseIndex)
-        ? { book: input.book, chapter: input.chapter, verseIndex: input.verseIndex } : null;
+        ? { book: input.book, chapter: input.chapter, verseIndex: input.verseIndex } : null, input);
     default:
       return null;
   }
@@ -73,11 +82,13 @@ function cleanCommandArgs(command, args) {
 function cleanQueryParams(kind, params) {
   const input = params && typeof params === "object" ? params : {};
   switch (kind) {
-    case "songs": case "lineups": case "bibleBooks": case "bibleTranslations":
+    case "songs": case "lineups": case "bibleTranslations":
       return {};
+    case "bibleBooks":
+      return withOptionalTranslation({}, input);
     case "bibleChapter":
-      return typeof input.book === "string" && input.book.length > 0 && input.book.length <= 60 && isNonNegativeInteger(input.chapter)
-        ? { book: input.book, chapter: input.chapter } : null;
+      return withOptionalTranslation(typeof input.book === "string" && input.book.length > 0 && input.book.length <= 60 && isNonNegativeInteger(input.chapter)
+        ? { book: input.book, chapter: input.chapter } : null, input);
     default:
       return null;
   }
@@ -107,10 +118,13 @@ function cleanSongSubmission(input) {
 }
 
 // "ok", "unknown" or "forbidden" for a command under the given permissions.
-function checkCommand(command, permissions) {
+// A verse sent with its translation also switches the Bible version, so it needs that permission too.
+function checkCommand(command, permissions, args) {
   const required = COMMAND_PERMISSIONS[command];
   if (!required) return "unknown";
-  return permissions.includes(required) ? "ok" : "forbidden";
+  if (!permissions.includes(required)) return "forbidden";
+  const switchesTranslation = command === "playVerse" && args && typeof args === "object" && args.translation !== undefined;
+  return switchesTranslation && !permissions.includes(COMMAND_PERMISSIONS.setTranslation) ? "forbidden" : "ok";
 }
 
 function checkQuery(kind, permissions) {

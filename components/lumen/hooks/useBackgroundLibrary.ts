@@ -2,14 +2,15 @@
 
 import { useCallback } from "react";
 import { getRepository } from "@/lib/repository";
-import { LOOKS } from "../data";
+import { LOOKS, MAX_BACKGROUND_DIM } from "../data";
 import { downscaleImage, generateVideoPoster, MAX_BACKGROUND_IMAGE_DIMENSION } from "../media/backgroundMedia";
 import type { LumenState } from "../lumenState";
 import { clampFraming, hasManualPosition, type BackgroundFraming } from "../presentation/backgroundFraming";
 import type { PatchFn } from "./useUndoRedoHistory";
 
-function withoutFraming(framingById: LumenState["backgroundFraming"], lookId: string) {
-  const remaining = { ...framingById };
+// The map without one look's entry.
+function withoutLook<TValue>(valuesById: Record<string, TValue>, lookId: string) {
+  const remaining = { ...valuesById };
   delete remaining[lookId];
   return remaining;
 }
@@ -57,7 +58,8 @@ export function useBackgroundLibrary(patch: PatchFn<LumenState>) {
     patch((previousState) => ({
       customBackgrounds: previousState.customBackgrounds.filter((background) => background.id !== backgroundId),
       look: previousState.look === backgroundId ? LOOKS[0].id : previousState.look,
-      backgroundFraming: withoutFraming(previousState.backgroundFraming, backgroundId),
+      backgroundFraming: withoutLook(previousState.backgroundFraming, backgroundId),
+      backgroundDim: withoutLook(previousState.backgroundDim, backgroundId),
     }));
   }, [patch]);
 
@@ -68,7 +70,7 @@ export function useBackgroundLibrary(patch: PatchFn<LumenState>) {
       backgroundFramingDraft: null,
       backgroundFraming: hasManualPosition(clamped)
         ? { ...previousState.backgroundFraming, [lookId]: clamped }
-        : withoutFraming(previousState.backgroundFraming, lookId),
+        : withoutLook(previousState.backgroundFraming, lookId),
     }));
   }, [patch]);
 
@@ -77,5 +79,13 @@ export function useBackgroundLibrary(patch: PatchFn<LumenState>) {
     patch({ backgroundFramingDraft: { lookId, framing: clampFraming(framing) } });
   }, [patch]);
 
-  return { addBackground, deleteBackground, setBackgroundFraming, previewBackgroundFraming };
+  // Darkens a background behind the words, wherever it's used; 0 removes it.
+  const setBackgroundDim = useCallback((lookId: string, dim: number) => {
+    const clamped = Math.round(Math.min(Math.max(dim, 0), MAX_BACKGROUND_DIM) * 100) / 100;
+    patch((previousState) => ({
+      backgroundDim: clamped > 0 ? { ...previousState.backgroundDim, [lookId]: clamped } : withoutLook(previousState.backgroundDim, lookId),
+    }));
+  }, [patch]);
+
+  return { addBackground, deleteBackground, setBackgroundFraming, previewBackgroundFraming, setBackgroundDim };
 }

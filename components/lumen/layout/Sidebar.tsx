@@ -18,6 +18,23 @@ import { getElectronDisplay } from "../electron-bridges/electronDisplay";
 import { getElectronRemote } from "../electron-bridges/electronRemote";
 import { PhonesSidebar } from "../phones/PhonesSidebar";
 
+// Songs / Bible / Lineups / Media / Screens / Phones; wide above the sidebar and slides on desktop.
+export function SidebarTabs({ lumen, wide = false }: { lumen: UseLumen; wide?: boolean }) {
+  const { state, patch } = lumen;
+  return (
+    <SidebarTabSwitcher
+      sidebarTab={state.sidebarTab}
+      mediaTabOpen={state.mediaTabOpen}
+      screensTabOpen={state.screensTabOpen && !!getElectronDisplay()}
+      showScreensTab={!!getElectronDisplay()}
+      phonesTabOpen={state.phonesTabOpen && !!getElectronRemote()}
+      showPhonesTab={!!getElectronRemote()}
+      patch={patch}
+      wide={wide}
+    />
+  );
+}
+
 export function Sidebar({ lumen, breakpoint }: { lumen: UseLumen; breakpoint: Breakpoint }) {
   const { state, patch, list, passage, bibleBooks } = lumen;
 
@@ -48,6 +65,9 @@ export function Sidebar({ lumen, breakpoint }: { lumen: UseLumen; breakpoint: Br
     });
   };
 
+  const tabsAbove = breakpoint === "desktop";
+  const showFilterBar = !lineupsMode && !state.mediaTabOpen && !screensTab && !phonesTab;
+
   const resultCount = bible
     ? (bibleQuery.bookQuery && visibleBibleBooks.length !== bibleBooks.length
       ? visibleBibleBooks.length + " books"
@@ -69,28 +89,23 @@ export function Sidebar({ lumen, breakpoint }: { lumen: UseLumen; breakpoint: Br
           : breakpoint === "tablet" ? { width: 320, maxWidth: "85vw" } : undefined
       }
     >
-      <div className="p-[14px_14px_10px] flex flex-col gap-2.5 border-b border-border">
-        <SidebarTabSwitcher
-          sidebarTab={state.sidebarTab}
-          mediaTabOpen={state.mediaTabOpen}
-          screensTabOpen={screensTab}
-          showScreensTab={!!getElectronDisplay()}
-          phonesTabOpen={phonesTab}
-          showPhonesTab={!!getElectronRemote()}
-          patch={patch}
-        />
+      {(!tabsAbove || showFilterBar) && (
+        <div className="p-[14px_14px_10px] flex flex-col gap-2.5 border-b border-border">
+          {/* On desktop the tabs sit in a wide bar above the sidebar instead. */}
+          {!tabsAbove && <SidebarTabs lumen={lumen} />}
 
-        {!lineupsMode && !state.mediaTabOpen && !screensTab && !phonesTab && (
-          <SidebarFilterBar
-            lumen={lumen}
-            bible={bible}
-            bibleTarget={bibleTarget}
-            onGoToBibleQuery={goToBibleQuery}
-            hasBibleTranslations={hasBibleTranslations}
-            resultCount={resultCount}
-          />
-        )}
-      </div>
+          {showFilterBar && (
+            <SidebarFilterBar
+              lumen={lumen}
+              bible={bible}
+              bibleTarget={bibleTarget}
+              onGoToBibleQuery={goToBibleQuery}
+              hasBibleTranslations={hasBibleTranslations}
+              resultCount={resultCount}
+            />
+          )}
+        </div>
+      )}
 
       {screensTab ? (
         <ScreensSidebar lumen={lumen} />
