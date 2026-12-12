@@ -34,7 +34,7 @@ function exportHome(): LineupFileContents {
   return {
     ...collectLineups(["lineup-1"], HOME, LOOK_IDS),
     backgrounds: [
-      { id: "bg-newest", name: "a.jpg", mediaType: "image", mimeType: "image/jpeg", data: new Blob(["first"]), framing: { zoom: 2, x: 1, y: 0 } },
+      { id: "bg-newest", name: "a.jpg", mediaType: "image", mimeType: "image/jpeg", data: new Blob(["first"]), framing: { zoom: 2, x: 1, y: 0 }, dim: 0.4 },
       { id: "bg-photo", name: "b.mp4", mediaType: "video", mimeType: "video/mp4", data: new Blob(["second file"]) },
     ],
   };
@@ -57,6 +57,8 @@ test("a file reads back as it was written, including background bytes", async ()
   assert.deepEqual(decoded.songs, contents.songs);
   assert.deepEqual(decoded.looks, contents.looks);
   assert.deepEqual(decoded.backgrounds[0].framing, { zoom: 2, x: 1, y: 0 });
+  assert.equal(decoded.backgrounds[0].dim, 0.4);
+  assert.equal(decoded.backgrounds[1].dim, undefined);
   assert.deepEqual(await Promise.all(decoded.backgrounds.map((background) => background.data.text())), ["first", "second file"]);
 });
 

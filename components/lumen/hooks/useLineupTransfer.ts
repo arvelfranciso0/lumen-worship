@@ -25,7 +25,9 @@ function downloadBlob(blob: Blob, fileName: string) {
 }
 
 // Reads a saved background's bytes; desktop files are named after their type ("bg-x.mp4").
-async function readBackground(background: CustomBackground, framing: LineupFileBackground["framing"]): Promise<LineupFileBackground> {
+async function readBackground(
+  background: CustomBackground, framing: LineupFileBackground["framing"], dim: number | undefined,
+): Promise<LineupFileBackground> {
   const response = await fetch(background.url).catch(() => null);
   if (!response?.ok) {
     throw new Error("Couldn't read the background “" + background.name + "”. Change it in the lineup, or export without backgrounds.");
@@ -34,14 +36,17 @@ async function readBackground(background: CustomBackground, framing: LineupFileB
   const mimeType = background.url.startsWith("blob:")
     ? data.type
     : background.mediaType + "/" + decodeURIComponent(background.url).split(".").slice(1).join(".");
-  return { id: background.id, name: background.name, mediaType: background.mediaType, mimeType, framing, data };
+  return {
+    id: background.id, name: background.name, mediaType: background.mediaType, mimeType, framing, data,
+    ...(dim ? { dim } : {}),
+  };
 }
 
 // Exports lineups to a .lumen file and imports them on another computer.
 export function useLineupTransfer(
   state: LumenState, patch: PatchFn<LumenState>, allSongs: Song[], allLooks: LookOption[], look: LookOption
 ) {
-  const { lineups, lineupSongLooks, customBackgrounds, songOverrides, songMetaOverrides, backgroundFraming } = state;
+  const { lineups, lineupSongLooks, customBackgrounds, songOverrides, songMetaOverrides, backgroundFraming, backgroundDim } = state;
 
   const lineupLibrary = useMemo<LineupLibrary>(() => ({
     songs: allSongs.map((song) => (songOverrides[song.id] ? { ...song, sections: songOverrides[song.id] } : song)),
@@ -62,12 +67,12 @@ export function useLineupTransfer(
     const { collected, backgrounds } = collectForExport(lineupIds);
     const fileBackgrounds: LineupFileBackground[] = [];
     for (const background of includeBackgrounds ? backgrounds : []) {
-      fileBackgrounds.push(await readBackground(background, backgroundFraming[background.id]));
+      fileBackgrounds.push(await readBackground(background, backgroundFraming[background.id], backgroundDim[background.id]));
     }
     const baseName = collected.lineups.length === 1 ? collected.lineups[0].name : "Lumen lineups";
     const safeName = baseName.replace(/[<>:"/\\|?*]/g, " ").replace(/\s+/g, " ").trim() || "Lineup";
     downloadBlob(encodeLineupFile({ ...collected, backgrounds: fileBackgrounds }), safeName + LINEUP_FILE_EXTENSION);
-  }, [collectForExport, backgroundFraming]);
+  }, [collectForExport, backgroundFraming, backgroundDim]);
 
   // Reads a picked file and opens the import dialog with its contents, or the reason it can't be used.
   const openLineupImport = useCallback(async (file: File) => {
@@ -85,12 +90,14 @@ export function useLineupTransfer(
 
     const addedBackgrounds: CustomBackground[] = [];
     const addedFraming: LumenState["backgroundFraming"] = {};
-    for (const { id, name, mediaType, mimeType, framing, data } of plan.addedBackgrounds) {
+    const addedDim: LumenState["backgroundDim"] = {};
+    for (const { id, name, mediaType, mimeType, framing, dim, data } of plan.addedBackgrounds) {
       // Copied into memory so the background keeps working once a USB drive is removed.
       const bytes = await data.arrayBuffer();
       await repository.addBackground({ id, name, mediaType, mimeType, data: bytes });
       addedBackgrounds.unshift({ id, name, mediaType, url: URL.createObjectURL(new Blob([bytes], { type: mimeType })) });
       if (framing) addedFraming[id] = clampFraming(framing);
+      if (dim) addedDim[id] = dim;
     }
     for (const song of plan.addedSongs) await repository.upsertSong(song);
     for (const { songId, sections, meta } of plan.songEdits) {
@@ -107,6 +114,7 @@ export function useLineupTransfer(
       return {
         customBackgrounds: [...addedBackgrounds, ...previousState.customBackgrounds],
         backgroundFraming: { ...previousState.backgroundFraming, ...addedFraming },
+        backgroundDim: { ...previousState.backgroundDim, ...addedDim },
         // Brings back built-in backgrounds removed on this computer that the lineups use.
         deletedLookIds: previousState.deletedLookIds.filter((lookId) => !usedLooks.has(lookId)),
         customSongs: [...plan.addedSongs.slice().reverse(), ...previousState.customSongs],

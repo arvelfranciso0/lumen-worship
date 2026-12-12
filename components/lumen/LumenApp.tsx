@@ -7,7 +7,7 @@ import { MainPanel } from "./layout/MainPanel";
 import { MobileTabBar } from "./layout/MobileTabBar";
 import { PreviewPanel } from "./presentation/PreviewPanel";
 import { ResizeHandle } from "./layout/ResizeHandle";
-import { Sidebar } from "./layout/Sidebar";
+import { Sidebar, SidebarTabs } from "./layout/Sidebar";
 import { useLumen, type LumenProps } from "./useLumen";
 import { useViewportBreakpoint } from "./hooks/useViewportBreakpoint";
 import { useInterfaceZoom } from "./hooks/useInterfaceZoom";
@@ -50,47 +50,62 @@ export function LumenApp(props: LumenProps) {
   const showMain = !isMobile || lumen.state.mobileView === "slides";
   const showPreview = !isMobile ? previewShown : lumen.state.mobileView === "live";
 
+  // Sidebar and slides area; on desktop they sit under the wide tab bar.
+  const sidebarAndSlides = (
+    <>
+      {showDrawerSidebar && (
+        <div
+          onClick={() => lumen.patch({ sidebarDrawerOpen: false })}
+          className="fixed inset-x-0 top-14 short:top-12 bottom-0 z-55 bg-[rgba(6,6,8,.55)]"
+        />
+      )}
+
+      {showInlineSidebar && <Sidebar lumen={lumen} breakpoint={breakpoint} />}
+
+      {showDrawerSidebar && (
+        <div className="fixed top-14 short:top-12 left-0 bottom-0 z-60 shadow-app flex">
+          <Sidebar lumen={lumen} breakpoint={breakpoint} />
+        </div>
+      )}
+
+      {showMobileSidebar && <Sidebar lumen={lumen} breakpoint={breakpoint} />}
+
+      {isDesktop && (sidebarShown ? (
+        <ResizeHandle
+          axis="horizontal"
+          onResizeDelta={(deltaPixels, handle) => lumen.adjustLayoutSize("sidebarWidth", deltaPixels, handle?.previousElementSibling?.getBoundingClientRect().width)}
+        />
+      ) : (
+        <button
+          onClick={() => lumen.toggleLayoutPanel("sidebar")}
+          title="Show Library panel"
+          className="w-5 flex-none bg-panel2 border-r border-border text-faint cursor-pointer [writing-mode:vertical-rl] text-[10px] font-semibold tracking-[.06em] uppercase py-2.5 hover:text-text hover:bg-raise"
+        >
+          Library
+        </button>
+      ))}
+
+      {showMain && (
+        <main className="flex-1 flex flex-col min-w-0 min-h-0 bg-panel">
+          <MainPanel lumen={lumen} />
+        </main>
+      )}
+    </>
+  );
+
   return (
     <div data-theme={lumen.theme} style={accentVars} className="h-screen min-w-80 flex flex-col bg-bg text-text overflow-hidden">
       <Header lumen={lumen} breakpoint={breakpoint} />
       <div className="flex-1 flex min-h-0 relative">
-        {showDrawerSidebar && (
-          <div
-            onClick={() => lumen.patch({ sidebarDrawerOpen: false })}
-            className="fixed inset-x-0 top-14 short:top-12 bottom-0 z-55 bg-[rgba(6,6,8,.55)]"
-          />
-        )}
-
-        {showInlineSidebar && <Sidebar lumen={lumen} breakpoint={breakpoint} />}
-
-        {showDrawerSidebar && (
-          <div className="fixed top-14 short:top-12 left-0 bottom-0 z-60 shadow-app flex">
-            <Sidebar lumen={lumen} breakpoint={breakpoint} />
+        {isDesktop ? (
+          // The tabs span the sidebar and slides, up to the preview panel.
+          <div className="flex-1 flex flex-col min-w-0 min-h-0">
+            <div className="flex-none p-[10px_14px] border-b border-border bg-panel">
+              <SidebarTabs lumen={lumen} wide />
+            </div>
+            <div className="flex-1 flex min-h-0">{sidebarAndSlides}</div>
           </div>
-        )}
-
-        {showMobileSidebar && <Sidebar lumen={lumen} breakpoint={breakpoint} />}
-
-        {isDesktop && (sidebarShown ? (
-          <ResizeHandle
-            axis="horizontal"
-            onResizeDelta={(deltaPixels, handle) => lumen.adjustLayoutSize("sidebarWidth", deltaPixels, handle?.previousElementSibling?.getBoundingClientRect().width)}
-          />
-        ) : (
-          <button
-            onClick={() => lumen.toggleLayoutPanel("sidebar")}
-            title="Show Library panel"
-            className="w-5 flex-none bg-panel2 border-r border-border text-faint cursor-pointer [writing-mode:vertical-rl] text-[10px] font-semibold tracking-[.06em] uppercase py-2.5 hover:text-text hover:bg-raise"
-          >
-            Library
-          </button>
-        ))}
-
-        {showMain && (
-          <main className="flex-1 flex flex-col min-w-0 min-h-0 bg-panel">
-            <MainPanel lumen={lumen} />
-          </main>
-        )}
+        ) : sidebarAndSlides}
 
         {isDesktop && (previewShown ? (
           <ResizeHandle

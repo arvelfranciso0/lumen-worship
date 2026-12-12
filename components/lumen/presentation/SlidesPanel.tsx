@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { cx } from "../cx";
 import { LookBackground } from "./LookBackground";
 import { SlideStage } from "./SlideStage";
@@ -22,15 +22,47 @@ const MAX_NOTE_LENGTH = 120;
 const SECTION_TINT_ALPHA = "33";
 
 const SLIDE_ACTION_CLASS =
-  "w-5 h-5 flex items-center justify-center border-none bg-transparent p-0 text-[12px] leading-none text-muted transition-colors disabled:opacity-30 not-disabled:cursor-pointer not-disabled:hover:text-text";
+  "w-5 h-5 flex items-center justify-center border-none bg-transparent p-0 text-[12px] leading-none text-muted transition-colors disabled:opacity-20 disabled:cursor-default not-disabled:cursor-pointer not-disabled:hover:text-text";
+
+// Slide actions stay out of the way until the card is hovered or focused; touch screens always show them.
+const HOVER_REVEAL_CLASS =
+  "transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100";
+
+const MIN_CARD_WIDTH = 210;
+const CARD_GAP = 12;
+
+// How many slide cards fit side by side in the slides area.
+function useCardColumns(containerRef: RefObject<HTMLDivElement | null>) {
+  const [columns, setColumns] = useState(4);
+  useLayoutEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    const observer = new ResizeObserver(([entry]) => {
+      setColumns(Math.max(1, Math.floor((entry.contentRect.width + CARD_GAP) / (MIN_CARD_WIDTH + CARD_GAP))));
+    });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [containerRef]);
+  return columns;
+}
+
+const columnsStyle = (count: number) => ({ gridTemplateColumns: "repeat(" + count + ", minmax(0, 1fr))" });
 
 // The slides grid, filling the rest of the main column.
 export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
   const {
     state, slides, idx: currentSlideIndex, patch, look, allLooks, bible, lyricFamily, song,
     outputAspectRatio, reorderSlides, duplicateSlide, mergeSlideWithNext, splitSlide, setSlideNote,
-    lineupScope, addStandbySlide, removeStandbySlide, renameStandbySlide,
+    lineupScope, addStandbySlide, removeStandbySlide, renameStandbySlide, shortTransLabel,
   } = lumen;
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const columns = useCardColumns(scrollRef);
+
+  // What these slides are, so it's clear which song or passage is showing.
+  const lineupName = lineupScope ? state.lineups.find((lineup) => lineup.id === lineupScope.lineupId)?.name : undefined;
+  const heading = bible
+    ? { title: state.book + " " + state.chapter, details: [shortTransLabel(state.trans)] }
+    : { title: song.title, details: [song.artist, song.key ? "Key " + song.key : ""] };
   // Bible verses and lineup items are shown as-is; only real songs can be rearranged.
   const songIsEditable = !bible && !isLineupItemSongId(song.id);
 
@@ -79,12 +111,29 @@ export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
 
   return (
     <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
+      <div className="flex-none flex items-baseline gap-2 min-w-0 px-3 pt-2.5 pb-0.5">
+        <h2 className="m-0 text-[15px] font-semibold tracking-[-0.01em] truncate">{heading.title}</h2>
+        <span className="text-[12px] text-muted truncate">
+          {[...heading.details, slides.length + (slides.length === 1 ? " slide" : " slides")].filter(Boolean).join(" · ")}
+        </span>
+        {lineupName && !bible && (
+          <span className="ml-auto flex-none text-[11.5px] text-faint truncate max-w-[40%]" title={"From the lineup " + lineupName}>
+            From {lineupName}
+          </span>
+        )}
+      </div>
       <div
+        ref={scrollRef}
         className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden pt-2.5 pr-1 pl-2 pb-3"
         data-tour="slides"
       >
-        {groups.map((group, groupIndex) => (
-          <div key={groupIndex} className={showGroupLabels ? "mb-3.5" : ""}>
+        {/* Sections share one grid, so a short section sits beside the next instead of on a row of its own. */}
+        <div className="grid gap-x-3 gap-y-4 items-start" style={columnsStyle(columns)}>
+        {groups.map((group, groupIndex) => {
+          const cardCount = group.items.length + (standbyScope && groupIndex === groups.length - 1 ? 1 : 0);
+          const span = Math.max(1, Math.min(columns, cardCount));
+          return (
+          <div key={groupIndex} className="min-w-0" style={{ gridColumn: "span " + span }}>
             {showGroupLabels && (
               <div
                 className="text-[10.5px] font-semibold tracking-[.06em] uppercase text-accent mb-2"
@@ -93,7 +142,7 @@ export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
                 {group.label}
               </div>
             )}
-            <div className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(210px,1fr))]">
+            <div className="grid gap-3" style={columnsStyle(span)}>
               {group.items.map(({ slide, index }) => {
                 const effectiveLook = slide.lookId ? looksById.get(slide.lookId) : undefined;
                 const isEditingNote = songIsEditable && noteDraft?.songId === song.id && noteDraft.index === index;
@@ -112,7 +161,7 @@ export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
                     onDragEnd={() => setDraggedIndex(null)}
                     onClick={() => patch({ idx: index })}
                     className={cx(
-                      "relative rounded-2.5 cursor-pointer bg-panel border",
+                      "group relative rounded-2.5 cursor-pointer bg-panel border",
                       isLive ? "border-accent shadow-[0_0_0_3px_var(--accent-soft)]" : "border-border",
                       draggedIndex === index && "opacity-40"
                     )}
@@ -154,13 +203,13 @@ export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
                           }}
                           title="Rename slide"
                           aria-label="Rename slide"
-                          className={SLIDE_ACTION_CLASS}
+                          className={cx(SLIDE_ACTION_CLASS, !isLive && HOVER_REVEAL_CLASS)}
                         >
                           <EditIcon className="w-3.5 h-3.5" />
                         </button>
                       )}
                       {songIsEditable && (
-                        <span className="flex-none flex items-center gap-0.5 font-normal">
+                        <span className={cx("flex-none flex items-center gap-0.5 font-normal", !isLive && HOVER_REVEAL_CLASS)}>
                           <button
                             onClick={(clickEvent) => { clickEvent.stopPropagation(); startNote(); }}
                             title={slide.note ? "Edit note" : "Add note for the team"}
@@ -205,43 +254,13 @@ export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
                           }}
                           title="Remove slide"
                           aria-label="Remove slide"
-                          className={cx(SLIDE_ACTION_CLASS, "hover:text-danger")}
+                          className={cx(SLIDE_ACTION_CLASS, "hover:text-danger", !isLive && HOVER_REVEAL_CLASS)}
                         >
                           <TrashIcon className="w-3.5 h-3.5" />
                         </button>
                       )}
                       <span className="font-mono text-faint font-normal flex-none">{index + 1}</span>
                     </div>
-                    {state.showChords && !bible && hasChords(slide.lineChords) && (
-                      <div
-                        title="Chords (operator only)"
-                        className="px-2 py-1 border-b border-border font-mono text-[11px] text-accent truncate"
-                      >
-                        {chordSummary(slide.lineChords, state.transposeSemitones).join("  ")}
-                      </div>
-                    )}
-                    {isEditingNote ? (
-                      <input
-                        autoFocus
-                        value={noteDraft.text}
-                        maxLength={MAX_NOTE_LENGTH}
-                        placeholder="Note for the team, e.g. Drums build here"
-                        aria-label="Slide note"
-                        onClick={(clickEvent) => clickEvent.stopPropagation()}
-                        onChange={(changeEvent) => setNoteDraft({ ...noteDraft, text: changeEvent.target.value })}
-                        onBlur={commitNote}
-                        onKeyDown={(keyEvent) => {
-                          keyEvent.stopPropagation();
-                          if (keyEvent.key === "Enter") commitNote();
-                          if (keyEvent.key === "Escape") setNoteDraft(null);
-                        }}
-                        className="block w-full h-7 px-2 border border-accent bg-panel2 text-[11.5px] text-text outline-none"
-                      />
-                    ) : slide.note && !bible && (
-                      <div title={slide.note} className="px-2 py-1 border-b border-border text-[11.5px] text-muted truncate">
-                        {slide.note}
-                      </div>
-                    )}
                     {/* Scales the thumbnail to match the output's aspect ratio. */}
                     <div
                       className="relative rounded-b-[9px] overflow-hidden"
@@ -258,6 +277,40 @@ export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
                         scale={state.scale}
                         captionMinFontSize={THUMBNAIL_CAPTION_MIN_SIZE}
                       />
+                      {/* Chords and the team note sit over the picture so every card is the same height. */}
+                      {state.showChords && !bible && hasChords(slide.lineChords) && (
+                        <div
+                          title="Chords (operator only)"
+                          className="absolute inset-x-0 top-0 z-10 px-2 py-0.5 bg-black/70 font-mono text-[11px] text-accent truncate"
+                        >
+                          {chordSummary(slide.lineChords, state.transposeSemitones).join("  ")}
+                        </div>
+                      )}
+                      {isEditingNote ? (
+                        <input
+                          autoFocus
+                          value={noteDraft.text}
+                          maxLength={MAX_NOTE_LENGTH}
+                          placeholder="Note for the team, e.g. Drums build here"
+                          aria-label="Slide note"
+                          onClick={(clickEvent) => clickEvent.stopPropagation()}
+                          onChange={(changeEvent) => setNoteDraft({ ...noteDraft, text: changeEvent.target.value })}
+                          onBlur={commitNote}
+                          onKeyDown={(keyEvent) => {
+                            keyEvent.stopPropagation();
+                            if (keyEvent.key === "Enter") commitNote();
+                            if (keyEvent.key === "Escape") setNoteDraft(null);
+                          }}
+                          className="absolute inset-x-0 bottom-0 z-10 block w-full h-7 px-2 border border-accent bg-panel2 text-[11.5px] text-text outline-none"
+                        />
+                      ) : slide.note && !bible && (
+                        <div
+                          title={"Note for the team: " + slide.note}
+                          className="absolute inset-x-0 bottom-0 z-10 px-2 py-0.5 bg-black/70 text-[11px] text-white/90 truncate"
+                        >
+                          ✎ {slide.note}
+                        </div>
+                      )}
                     </div>
                   </div>
                 );
@@ -280,7 +333,9 @@ export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
               )}
             </div>
           </div>
-        ))}
+          );
+        })}
+        </div>
       </div>
     </div>
   );

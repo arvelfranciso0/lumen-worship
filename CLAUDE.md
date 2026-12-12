@@ -84,9 +84,7 @@ silently override every Tailwind utility (`color`, `font-size`, `font-weight`, e
 those elements via `className`. This already caused one real bug (button text colors/sizes being
 overridden) after inline `style` props were converted to Tailwind classes.
 
-`components/lumen/cx.ts` is a 3-line hand-rolled class-joiner (no `clsx`/`tailwind-merge` dependency
-— this codebase avoids small dependencies in favor of hand-rolled utilities, same as the custom XML
-parser in `scripts/convert-bible.mjs` and the raw `indexedDB` wrapper). `Interactive.tsx`
+`components/lumen/cx.ts` is a 3-line hand-rolled class-joiner. `Interactive.tsx`
 (`InteractiveButton`/`InteractiveInput`) are now plain passthrough components — hover/active/focus
 styling is native Tailwind `hover:`/`active:`/`focus:` variants, not JS-tracked state.
 
@@ -140,6 +138,10 @@ show/hideable from Settings (`state.layoutVisibility`, toggled via `toggleLayout
 in `state.layoutSizes` and persist through the same `prefs` mechanism described above.
 
 ## Conventions
+
+- Libraries are allowed. Add a well-maintained npm package when it saves real work or handles a
+  file format properly (e.g. PDF, `.docx`, `.pptx`, zip), instead of hand-rolling it. Existing
+  hand-rolled pieces (`cx.ts`, the Bible XML parser, the raw `indexedDB` wrapper) can stay as they are.
 
 - No single-letter variable/parameter names (`i`, `s`, `v`, etc.) — use descriptive names
   (`songIndex`, `previousState`, `lumen`). This was an explicit, deliberate change from the

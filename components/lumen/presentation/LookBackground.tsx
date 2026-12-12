@@ -17,10 +17,17 @@ type LookBackgroundProps = {
 // Renders a Look: a builtin CSS gradient, an uploaded image, or an uploaded video.
 export function LookBackground({ look, black, preview, className }: LookBackgroundProps) {
   if (black) return <div className={cx("absolute inset-0", className, "bg-black")} />;
-  if (isDefaultFraming(look.framing)) {
-    return <LookMedia look={look} preview={preview} className={cx("absolute inset-0 w-full h-full object-cover", className)} />;
-  }
-  return <FramedLook look={look} preview={preview} className={className} />;
+  const media = isDefaultFraming(look.framing)
+    ? <LookMedia look={look} preview={preview} className={cx("absolute inset-0 w-full h-full object-cover", className)} />
+    : <FramedLook look={look} preview={preview} className={className} />;
+  if (!look.dim) return media;
+  return (
+    <>
+      {media}
+      {/* Darkens a busy background so the words on top stay readable. */}
+      <div className="absolute inset-0 bg-black pointer-events-none" style={{ opacity: look.dim }} />
+    </>
+  );
 }
 
 // A background with a saved size and position, clipped to the screen.

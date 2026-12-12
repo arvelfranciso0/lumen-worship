@@ -41,6 +41,7 @@ export type PersistedPrefs = Partial<{
   tourSeen: TourSeenFlags;
   deletedLookIds: string[];
   backgroundFraming: Record<string, BackgroundFraming>;
+  backgroundDim: Record<string, number>;
   // Per-lineup slide background overrides, keyed by lineup id then entry id.
   lineupSongLooks: Record<string, Record<string, (string | null)[]>>;
 }>;

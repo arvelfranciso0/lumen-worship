@@ -86,7 +86,7 @@ export function usePersistedData(state: LumenState, patch: PatchFn<LumenState>, 
         performanceMode: state.performanceMode, showChords: state.showChords, stageScreens: state.stageScreens, uiScale: state.uiScale, transitionType: state.transitionType,
         transitionDurationMs: state.transitionDurationMs,
         operatorNotes: state.operatorNotes, tourSeen: state.tourSeen,
-        deletedLookIds: state.deletedLookIds, backgroundFraming: state.backgroundFraming,
+        deletedLookIds: state.deletedLookIds, backgroundFraming: state.backgroundFraming, backgroundDim: state.backgroundDim,
         lineupSongLooks: state.lineupSongLooks,
       });
     }, 400);
@@ -97,7 +97,7 @@ export function usePersistedData(state: LumenState, patch: PatchFn<LumenState>, 
     state.layoutSizes, state.layoutVisibility, state.lyricStyle, state.bibleHighlights,
     state.outputDisplayIds, state.audienceLayers, state.audienceName, state.autoUpdateEnabled, state.betaUpdatesEnabled, state.hasSeenOnboarding, state.remotePermissions,
     state.performanceMode, state.showChords, state.stageScreens, state.uiScale, state.transitionType, state.transitionDurationMs,
-    state.operatorNotes, state.tourSeen, state.deletedLookIds, state.backgroundFraming, state.lineupSongLooks,
+    state.operatorNotes, state.tourSeen, state.deletedLookIds, state.backgroundFraming, state.backgroundDim, state.lineupSongLooks,
   ]);
 
   return { prefsLoaded };

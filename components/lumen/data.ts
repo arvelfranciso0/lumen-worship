@@ -189,7 +189,11 @@ export type Look = {
   note?: "image" | "video";
   // Saved size and position on the screen; merged in from state.backgroundFraming.
   framing?: BackgroundFraming;
+  // How much it is darkened for readable text, 0 to MAX_BACKGROUND_DIM; merged in from state.backgroundDim.
+  dim?: number;
 };
+
+export const MAX_BACKGROUND_DIM = 1;
 
 // An uploaded image/video background, layered alongside the builtin gradient Looks.
 export type CustomBackground = {
@@ -201,6 +205,8 @@ export type CustomBackground = {
   posterUrl?: string;
   // Saved size and position on the screen; merged in from state.backgroundFraming.
   framing?: BackgroundFraming;
+  // How much it is darkened for readable text, 0 to MAX_BACKGROUND_DIM; merged in from state.backgroundDim.
+  dim?: number;
 };
 
 // Which translation a Bible-compare request can actually be honoured against, or null.

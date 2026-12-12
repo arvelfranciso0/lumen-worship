@@ -98,9 +98,10 @@ export function useLumen(props: LumenProps = {}) {
       .map((lookEntry) => {
         const draft = state.backgroundFramingDraft;
         const framing = draft?.lookId === lookEntry.id ? draft.framing : state.backgroundFraming[lookEntry.id];
-        return framing ? { ...lookEntry, framing } : lookEntry;
+        const dim = state.backgroundDim[lookEntry.id];
+        return framing || dim ? { ...lookEntry, ...(framing ? { framing } : {}), ...(dim ? { dim } : {}) } : lookEntry;
       }),
-    [state.customBackgrounds, state.deletedLookIds, state.backgroundFraming, state.backgroundFramingDraft]
+    [state.customBackgrounds, state.deletedLookIds, state.backgroundFraming, state.backgroundFramingDraft, state.backgroundDim]
   );
 
   // The lineup entry the live song came from; only set when it was picked from a lineup, never by browsing tabs.
@@ -162,7 +163,7 @@ export function useLumen(props: LumenProps = {}) {
 
   const { adjustLayoutSize, toggleLayoutPanel, resetLayout } = useLayoutPanels(patch);
 
-  const { addBackground, deleteBackground, setBackgroundFraming, previewBackgroundFraming } = useBackgroundLibrary(patch);
+  const { addBackground, deleteBackground, setBackgroundFraming, previewBackgroundFraming, setBackgroundDim } = useBackgroundLibrary(patch);
 
   const { addSong, toggleFavorite, deleteSong, setSongMetaOverride, duplicateSongAsReprise } = useSongActions(patch, allSongs, state.songOverrides);
 
@@ -462,7 +463,7 @@ export function useLumen(props: LumenProps = {}) {
     addSongToLineup, addLineupItem, updateLineupItem, removeSongFromLineup, renameLineup, findSong,
     addStandbySlide, removeStandbySlide, renameStandbySlide,
     lineupLibrary, collectForExport, exportLineups, openLineupImport, importLineups,
-    adjustLayoutSize, toggleLayoutPanel, resetLayout, addBackground, deleteBackground, setBackgroundFraming, previewBackgroundFraming,
+    adjustLayoutSize, toggleLayoutPanel, resetLayout, addBackground, deleteBackground, setBackgroundFraming, previewBackgroundFraming, setBackgroundDim,
     bibleBooks, currentBook, currentTransMeta, shortTransLabel, outputStatus, outputAspectRatio, secondaryDisplayAvailable,
     importBibleTranslation, removeBibleTranslation, openBibleDownloadsPage, bibleImportError,
     updateStatus, installUpdate, downloadUpdate, startPresenting, stopPresenting, isPresenting, presentCountdown: state.presentCountdown, prefsLoaded,

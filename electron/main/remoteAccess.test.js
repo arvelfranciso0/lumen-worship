@@ -21,6 +21,8 @@ test("commands need their permission", () => {
   assert.equal(checkQuery("songs", ["songs"]), "ok");
   assert.equal(checkCommand("setTranslation", ["bible"]), "forbidden");
   assert.equal(checkCommand("setTranslation", ["bibleVersion"]), "ok");
+  assert.equal(checkCommand("playVerse", ["bible"], { book: "Juan", chapter: 3, verseIndex: 15, translation: "RVR" }), "forbidden");
+  assert.equal(checkCommand("playVerse", ["bible", "bibleVersion"], { book: "Juan", chapter: 3, verseIndex: 15, translation: "RVR" }), "ok");
   assert.equal(checkQuery("bibleTranslations", ["bibleVersion"]), "ok");
 });
 
@@ -33,7 +35,13 @@ test("command arguments are validated", () => {
   assert.equal(cleanCommandArgs("playSong", { songId: "<script>" }), null);
   assert.equal(cleanCommandArgs("playLineupEntry", { lineupId: "a" }), null);
   assert.deepEqual(cleanCommandArgs("playVerse", { book: "1 John", chapter: 3, verseIndex: 0 }), { book: "1 John", chapter: 3, verseIndex: 0 });
+  assert.deepEqual(cleanCommandArgs("playVerse", { book: "Juan", chapter: 3, verseIndex: 0, translation: "RVR" }), { book: "Juan", chapter: 3, verseIndex: 0, translation: "RVR" });
+  assert.equal(cleanCommandArgs("playVerse", { book: "Juan", chapter: 3, verseIndex: 0, translation: "" }), null);
   assert.equal(cleanQueryParams("bibleChapter", { book: "John" }), null);
+  assert.deepEqual(cleanQueryParams("bibleChapter", { book: "Juan", chapter: 3, translation: "RVR" }), { book: "Juan", chapter: 3, translation: "RVR" });
+  assert.deepEqual(cleanQueryParams("bibleBooks", { translation: "RVR" }), { translation: "RVR" });
+  assert.deepEqual(cleanQueryParams("bibleBooks", {}), {});
+  assert.equal(cleanQueryParams("bibleBooks", { translation: 5 }), null);
   assert.deepEqual(cleanCommandArgs("setTranslation", { code: "EnglishKJV" }), { code: "EnglishKJV" });
   assert.equal(cleanCommandArgs("setTranslation", { code: "" }), null);
 });
