@@ -14,7 +14,7 @@ import type { PatchFn } from "./useUndoRedoHistory";
 
 const DOWNLOAD_URL_LIFETIME_MS = 10 * 60_000;
 
-function downloadBlob(blob: Blob, fileName: string) {
+export function downloadBlob(blob: Blob, fileName: string) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
@@ -25,7 +25,7 @@ function downloadBlob(blob: Blob, fileName: string) {
 }
 
 // Reads a saved background's bytes; desktop files are named after their type ("bg-x.mp4").
-async function readBackground(
+export async function readBackground(
   background: CustomBackground, framing: LineupFileBackground["framing"], dim: number | undefined,
 ): Promise<LineupFileBackground> {
   const response = await fetch(background.url).catch(() => null);
@@ -38,23 +38,58 @@ async function readBackground(
     : background.mediaType + "/" + decodeURIComponent(background.url).split(".").slice(1).join(".");
   return {
     id: background.id, name: background.name, mediaType: background.mediaType, mimeType, framing, data,
+    ...(background.forSlide ? { forSlide: true } : {}),
     ...(dim ? { dim } : {}),
   };
+}
+
+// Saves a file's backgrounds on this computer, returning them with their size, position and darkening.
+export async function storeFileBackgrounds(fileBackgrounds: LineupFileBackground[]) {
+  const repository = getRepository();
+  const addedBackgrounds: CustomBackground[] = [];
+  const addedFraming: LumenState["backgroundFraming"] = {};
+  const addedDim: LumenState["backgroundDim"] = {};
+  for (const { id, name, mediaType, mimeType, framing, dim, forSlide, data } of fileBackgrounds) {
+    // Copied into memory so the background keeps working once a USB drive is removed.
+    const bytes = await data.arrayBuffer();
+    await repository.addBackground({ id, name, mediaType, mimeType, data: bytes, forSlide });
+    addedBackgrounds.unshift({
+      id, name, mediaType, url: URL.createObjectURL(new Blob([bytes], { type: mimeType })), ...(forSlide ? { forSlide: true } : {}),
+    });
+    if (framing) addedFraming[id] = clampFraming(framing);
+    if (dim) addedDim[id] = dim;
+  }
+  return { addedBackgrounds, addedFraming, addedDim };
+}
+
+// Makes the still shown for each added video once it has loaded.
+export function addVideoPosters(backgrounds: CustomBackground[], patch: PatchFn<LumenState>) {
+  for (const background of backgrounds) {
+    if (background.mediaType !== "video") continue;
+    generateVideoPoster(background.url).then((posterUrl) => {
+      patch((previousState) => ({
+        customBackgrounds: previousState.customBackgrounds.map((entry) => (entry.id === background.id ? { ...entry, posterUrl } : entry)),
+      }));
+    }).catch((error) => {
+      console.error("Failed to generate poster for background " + background.id + ":", error);
+    });
+  }
 }
 
 // Exports lineups to a .lumen file and imports them on another computer.
 export function useLineupTransfer(
   state: LumenState, patch: PatchFn<LumenState>, allSongs: Song[], allLooks: LookOption[], look: LookOption
 ) {
-  const { lineups, lineupSongLooks, customBackgrounds, songOverrides, songMetaOverrides, backgroundFraming, backgroundDim } = state;
+  const { lineups, sermons, lineupSongLooks, customBackgrounds, songOverrides, songMetaOverrides, backgroundFraming, backgroundDim } = state;
 
   const lineupLibrary = useMemo<LineupLibrary>(() => ({
     songs: allSongs.map((song) => (songOverrides[song.id] ? { ...song, sections: songOverrides[song.id] } : song)),
+    sermons,
     lineups,
     looks: lineupSongLooks,
     backgroundIds: customBackgrounds.map((background) => background.id),
     editedSongIds: [...Object.keys(songOverrides), ...Object.keys(songMetaOverrides)],
-  }), [allSongs, songOverrides, songMetaOverrides, lineups, lineupSongLooks, customBackgrounds]);
+  }), [allSongs, songOverrides, songMetaOverrides, sermons, lineups, lineupSongLooks, customBackgrounds]);
 
   // The lineups' contents, plus the uploaded images and videos they show.
   const collectForExport = useCallback((lineupIds: string[]) => {
@@ -88,18 +123,9 @@ export function useLineupTransfer(
     const plan = planLineupImport(contents, lineupLibrary, choices);
     const repository = getRepository();
 
-    const addedBackgrounds: CustomBackground[] = [];
-    const addedFraming: LumenState["backgroundFraming"] = {};
-    const addedDim: LumenState["backgroundDim"] = {};
-    for (const { id, name, mediaType, mimeType, framing, dim, data } of plan.addedBackgrounds) {
-      // Copied into memory so the background keeps working once a USB drive is removed.
-      const bytes = await data.arrayBuffer();
-      await repository.addBackground({ id, name, mediaType, mimeType, data: bytes });
-      addedBackgrounds.unshift({ id, name, mediaType, url: URL.createObjectURL(new Blob([bytes], { type: mimeType })) });
-      if (framing) addedFraming[id] = clampFraming(framing);
-      if (dim) addedDim[id] = dim;
-    }
+    const { addedBackgrounds, addedFraming, addedDim } = await storeFileBackgrounds(plan.addedBackgrounds);
     for (const song of plan.addedSongs) await repository.upsertSong(song);
+    for (const sermon of plan.savedSermons) await repository.upsertSermon(sermon);
     for (const { songId, sections, meta } of plan.songEdits) {
       await repository.setSongOverride(songId, sections);
       await repository.setSongMetaOverride(songId, meta);
@@ -107,6 +133,7 @@ export function useLineupTransfer(
     for (const lineup of plan.lineups) await repository.upsertLineup(lineup);
 
     const importedById = new Map(plan.lineups.map((lineup) => [lineup.id, lineup]));
+    const savedSermonsById = new Map(plan.savedSermons.map((sermon) => [sermon.id, sermon]));
     const usedLooks = usedLookIds(plan.looks);
     patch((previousState) => {
       const existingIds = new Set(previousState.lineups.map((lineup) => lineup.id));
@@ -118,6 +145,10 @@ export function useLineupTransfer(
         // Brings back built-in backgrounds removed on this computer that the lineups use.
         deletedLookIds: previousState.deletedLookIds.filter((lookId) => !usedLooks.has(lookId)),
         customSongs: [...plan.addedSongs.slice().reverse(), ...previousState.customSongs],
+        sermons: [
+          ...plan.savedSermons.filter((sermon) => !previousState.sermons.some((candidate) => candidate.id === sermon.id)),
+          ...previousState.sermons.map((sermon) => savedSermonsById.get(sermon.id) ?? sermon),
+        ],
         songOverrides: {
           ...previousState.songOverrides,
           ...Object.fromEntries(plan.songEdits.map(({ songId, sections }) => [songId, sections])),
@@ -137,16 +168,7 @@ export function useLineupTransfer(
       };
     });
 
-    for (const background of addedBackgrounds) {
-      if (background.mediaType !== "video") continue;
-      generateVideoPoster(background.url).then((posterUrl) => {
-        patch((previousState) => ({
-          customBackgrounds: previousState.customBackgrounds.map((entry) => (entry.id === background.id ? { ...entry, posterUrl } : entry)),
-        }));
-      }).catch((error) => {
-        console.error("Failed to generate poster for background " + background.id + ":", error);
-      });
-    }
+    addVideoPosters(addedBackgrounds, patch);
   }, [lineupLibrary, patch]);
 
   return { lineupLibrary, collectForExport, exportLineups, openLineupImport, importLineups };

@@ -136,10 +136,14 @@ export function SettingsModal({ lumen }: { lumen: UseLumen }) {
                   description="Replays the walkthrough for whichever section (Songs/Bible/Lineups) you're currently in."
                 >
                   <InteractiveButton
-                    onClick={() => patch((previousState) => ({
-                      tourSeen: { ...previousState.tourSeen, [previousState.sidebarTab]: false },
-                      tourMode: previousState.sidebarTab, tourStep: 0, settingsOpen: false,
-                    }))}
+                    onClick={() => patch((previousState) => {
+                      // The Sermons tab has no tour of its own, so it replays the Songs one.
+                      const tourMode = previousState.sidebarTab === "sermons" ? "songs" : previousState.sidebarTab;
+                      return {
+                        tourSeen: { ...previousState.tourSeen, [tourMode]: false },
+                        tourMode, sidebarTab: tourMode, tourStep: 0, settingsOpen: false,
+                      };
+                    })}
                     className={ROW_BUTTON_CLASS}
                   >
                     Replay

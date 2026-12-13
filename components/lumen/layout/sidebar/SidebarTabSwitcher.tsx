@@ -1,7 +1,7 @@
 "use client";
 
 import { cx } from "../../cx";
-import { BibleTabIcon, LineupsTabIcon, MediaTabIcon, PhoneRemoteIcon, SongsTabIcon, StageScreenIcon } from "../../ui/icons";
+import { BibleTabIcon, LineupsTabIcon, MediaTabIcon, PhoneRemoteIcon, SermonsTabIcon, SongsTabIcon, StageScreenIcon } from "../../ui/icons";
 import type { UseLumen } from "../../useLumen";
 
 type SidebarTabSwitcherProps = {
@@ -21,6 +21,7 @@ type SidebarTabSwitcherProps = {
 const BROWSE_TABS = [
   { tab: "songs", label: "Songs", Icon: SongsTabIcon },
   { tab: "bible", label: "Bible", Icon: BibleTabIcon },
+  { tab: "sermons", label: "Sermons", Icon: SermonsTabIcon },
   { tab: "lineups", label: "Lineups", Icon: LineupsTabIcon },
 ] as const;
 
@@ -34,7 +35,7 @@ const tabClassName = (isActive: boolean, wide: boolean) => cx(
   isActive ? "bg-accent text-white font-semibold" : "bg-transparent text-muted font-medium hover:text-text hover:bg-raise"
 );
 
-// Songs / Bible / Lineups / Media / Screens / Phones tabs; switching tabs never changes what's live.
+// Songs / Bible / Sermons / Lineups / Media / Screens / Phones tabs; switching tabs never changes what's live.
 export function SidebarTabSwitcher({
   sidebarTab, mediaTabOpen, screensTabOpen, showScreensTab, phonesTabOpen, showPhonesTab, patch, wide = false,
 }: SidebarTabSwitcherProps) {

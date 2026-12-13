@@ -116,10 +116,52 @@ that phones on the same Wi-Fi reach by scanning a QR code made in the sidebar's 
   (`electron/main/presentationKeys.js` → `presentation:key` → `useKeyboardShortcuts`), so arrows move slides and Esc ends the show;
   windows on a second monitor open without taking focus.
   The chord word-splitting in `stage/chordPieces.ts` is mirrored in `electron/stage/stage.js`.
+  The stage Countdown piece reads `state.stageTimer` (`stage/stageTimer.ts`, mirrored in `stage.js`); state events carry
+  `serverNow` so pages on other devices count down correctly even when their clock is off.
 - Chords live in `Section.lineChords` (parallel to `lines`), never in the line text, and are never
   sent to the audience output or the phone.
 - Commands are carried out by `hooks/useRemoteControl.ts` with the same `go()`/`patch()` calls the
   UI uses. Pairings live only in memory, so restarting Lumen disconnects every phone.
+
+### Sermons
+
+Sermons (`state.sermons`, own `sermons` table/store) are shown as read-only songs through
+`sermonAsSong()` in `sermons/sermons.ts`, so slides, lineups, stage screens and the phone remote
+reuse the song paths; `isSermonSongId()` tells them apart. Slide edits on a loaded sermon save into
+the sermon, never `songOverrides`.
+The Sermons tab (desktop and tablet) is a PowerPoint-style editor in `sermonWorkspace/`, shown by `LumenApp` in place of the
+sidebar and slides: a ribbon (`SermonRibbon.tsx`, tabs in `ribbon/`), slide thumbnails with the Sermon ▾ menu, the canvas
+(`SlideCanvas.tsx`, type in place, 8 resize handles) and speaker notes; with no sermon open (`state.openSermonId`) it shows
+the library (`SermonLibrary.tsx`). Phones keep the plain list (`layout/sidebar/SermonList.tsx`). `useSermonEditor` keeps a
+draft and saves it through `saveSermon` 400 ms after each edit; when the saved sermon changes elsewhere (undo, redo) the draft
+is replaced. Opening a sermon here never changes what's live; Slide Show puts it live. On the Songs and Bible tabs a loaded
+sermon shows `layout/SermonLiveNotice.tsx` instead of its slides.
+A sermon slide with no `lookId` shows `sermonDefaultLook` (black, or `WHITE_LOOK` in the light theme), not the service
+background, and new text boxes take `sermonTextColor`.
+PowerPoint keys and right-click menus live in `slideCommands.ts`, `useSermonShortcuts.ts` and `ContextMenu.tsx`; cut/copied
+boxes and slides sit in `sermons/sermonClipboard.ts`, whose imported pages aren't deleted until something else is copied.
+Dragged boxes snap to the slide's middle and other boxes (`sermons/slideGuides.ts`, Alt turns it off). Several boxes can be
+selected (`selectedBoxIds`: Ctrl+A, Shift/Ctrl+click, dragging a rectangle); the last picked is the one the ribbon shows.
+The slide list selects several slides the same way (`selectedSlideIndexes`, always including the current slide).
+Imported Canva/PowerPoint pages (`sermons/slideImport.ts`, zips via
+`fflate`) are stored as custom backgrounds with `forSlide: true` and set as the slide's `lookId`; they're
+hidden from the Media library (`pickableLooks`), kept last in `allLooks` so they're never a default, and
+deleted as soon as a sermon save or delete leaves them unused, with a startup sweep as backup (`sermons/slideMedia.ts`). `Sermon.slideFit` (Fit by default, Fill, Stretch) sets
+how its pages fill a screen of another shape; `allLooks` copies it onto each page as `slideFit` for `LookBackground`. `Section.videoPlayback` makes a
+slide's video play once or loop and with sound; only the audience output plays sound, and only its
+first window when several monitors are used. `Section.transition` overrides the global transition for that slide
+(`liveTransition` in `useLumen`).
+`Section.textBoxes` (drawn by `presentation/SlideTextBoxes.tsx`) replaces `lines` on screen; `lines` still mirror the box
+text (`linesFromTextBoxes`) for stage screens, search and phones. New slides come from `SLIDE_LAYOUTS` (empty boxes show
+their `placeholder` in the editor only); a plain slide becomes boxes when its text is first edited (`designFromPlain`).
+`Section.animations` is a PowerPoint-style ordered list (entrance/emphasis/exit/blank, On Next/With/After previous,
+by line/word/letter) built in the ribbon's Animations tab and the Animation Pane; `[[word]]` in a
+box is a fill-in blank with its own entry. Slides without the list read the older per-box `animation`/`appearOnNext`
+(`animationsOf`). `buildTimeline`/`boxStatesAt` in `sermons/slideAnimation.ts` turn it into Next steps; Next/Previous step
+through them first (`state.reveal` in `go()`), and the audience output gets `revealStep` and `animations`.
+One sermon exports to a `.lumensermon` file (the lineup file format with no lineups, `decodeLineupFile(file, "sermon")`)
+with the pictures and videos it shows; importing asks to replace or keep both when a different copy is here
+(`sermons/sermonTransfer.ts`, `hooks/useSermonTransfer.ts`).
 
 ### Bible data
 

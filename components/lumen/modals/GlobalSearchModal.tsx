@@ -11,13 +11,13 @@ const KIND_LABEL: Record<SearchResult["kind"], string> = {
 };
 
 export function GlobalSearchModal({ lumen }: { lumen: UseLumen }) {
-  const { state, patch, lineupLibrary, bibleBooks, allLooks } = lumen;
+  const { state, patch, lineupLibrary, bibleBooks, pickableLooks } = lumen;
   const close = () => patch({ globalSearchOpen: false });
   const backdropProps = useBackdropClose(close);
 
   const results = useMemo(
-    () => searchAll(state.globalSearchQuery, { songs: lineupLibrary.songs, bibleBooks, lineups: state.lineups, looks: allLooks }),
-    [state.globalSearchQuery, lineupLibrary.songs, bibleBooks, state.lineups, allLooks]
+    () => searchAll(state.globalSearchQuery, { songs: lineupLibrary.songs, bibleBooks, lineups: state.lineups, looks: pickableLooks }),
+    [state.globalSearchQuery, lineupLibrary.songs, bibleBooks, state.lineups, pickableLooks]
   );
 
   if (!state.globalSearchOpen) return null;

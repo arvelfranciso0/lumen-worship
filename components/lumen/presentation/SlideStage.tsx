@@ -2,9 +2,10 @@
 
 import type { CSSProperties, Ref } from "react";
 import { cx } from "../cx";
-import type { HighlightRange, LyricStyle } from "../data";
+import type { HighlightRange, LyricStyle, SlideAnimation, SlideTextBox } from "../data";
 import { HighlightedLine } from "./HighlightedLine";
 import { SlideCaption } from "./SlideCaption";
+import { SlideTextBoxes } from "./SlideTextBoxes";
 import {
   fitForLines, stageFontSize, stageLineStyle,
   STAGE_CANVAS_BOX, STAGE_CAPTION_BOTTOM_BOX, STAGE_CAPTION_RATIO, STAGE_LINE_GAP_BOX,
@@ -28,13 +29,26 @@ type SlideStageProps = {
   selectable?: boolean;
   // Floor for the caption size on small surfaces.
   captionMinFontSize?: string;
+  // A designed slide's placed text, shown instead of the centered lines.
+  textBoxes?: SlideTextBox[];
+  animations?: SlideAnimation[];
+  // How far Next has revealed the text boxes; unset shows them all.
+  revealStep?: number;
+  animate?: boolean;
 };
 
 // The lyric/verse lines and reference caption, sized in container-query units.
 export function SlideStage({
   lines, lineHighlights, compareVerseNumber, caption, lyricStyle, fontClassName, scale,
-  hidden = false, transitionStyle, transitionKey, stageRef, selectable = false, captionMinFontSize,
+  hidden = false, transitionStyle, transitionKey, stageRef, selectable = false, captionMinFontSize, textBoxes, animations, revealStep, animate,
 }: SlideStageProps) {
+  if (textBoxes && textBoxes.length > 0) {
+    return (
+      <div className={cx("absolute inset-0 transition-opacity duration-180 ease-in-out", hidden ? "opacity-0" : "opacity-100")}>
+        <SlideTextBoxes key={transitionKey} boxes={textBoxes} animations={animations} revealStep={revealStep} animate={animate} style={transitionStyle} />
+      </div>
+    );
+  }
   const fit = fitForLines(lines);
   const lineStyle = stageLineStyle(lyricStyle, scale, fit);
   const hasText = lines.some((line) => line.trim().length > 0);

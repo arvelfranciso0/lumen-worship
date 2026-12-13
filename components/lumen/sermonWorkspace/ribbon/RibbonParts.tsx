@@ -1,0 +1,226 @@
+"use client";
+
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { cx } from "../../cx";
+
+// A labelled group of ribbon commands, divided from the next by a line.
+export function RibbonGroup({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
+  return (
+    <div role="group" aria-label={label} className="flex-none flex flex-col px-2 border-r border-border last:border-r-0">
+      <div className={cx("flex-1 min-h-0 flex items-center gap-1", className)}>{children}</div>
+      <div className="h-4 flex items-end justify-center text-[10.5px] text-faint whitespace-nowrap select-none">{label}</div>
+    </div>
+  );
+}
+
+// A column of small commands inside a group.
+export function RibbonStack({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cx("flex flex-col justify-center gap-0.5", className)}>{children}</div>;
+}
+
+type RibbonButtonProps = {
+  icon?: ReactNode;
+  label: string;
+  onClick?: () => void;
+  disabled?: boolean;
+  active?: boolean;
+  large?: boolean;
+  // Shows the label only as a tooltip, for icon-only commands like Bold.
+  iconOnly?: boolean;
+  title?: string;
+  className?: string;
+  // Keeps the text selection in a box being edited when the button is pressed.
+  keepFocus?: boolean;
+};
+
+export const ribbonButtonClass = (large: boolean, active: boolean, iconOnly = false) => cx(
+  "flex-none border-none cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-default",
+  large
+    ? "h-full min-w-13 max-w-20 px-1.5 flex flex-col items-center justify-center gap-1 rounded-1.5 text-[11px] leading-tight text-center"
+    : iconOnly
+      ? "h-6.5 w-6.5 flex items-center justify-center rounded-1.25 text-[12.5px]"
+      : "h-6.5 px-1.5 flex items-center gap-1.5 rounded-1.25 text-[11.5px] whitespace-nowrap",
+  active ? "bg-accent-soft text-accent" : "bg-transparent text-text not-disabled:hover:bg-raise"
+);
+
+export function RibbonButton({ icon, label, onClick, disabled, active = false, large = false, iconOnly = false, title, className, keepFocus }: RibbonButtonProps) {
+  return (
+    <button
+      onClick={onClick}
+      onMouseDown={keepFocus ? (mouseEvent) => mouseEvent.preventDefault() : undefined}
+      disabled={disabled}
+      aria-pressed={active || undefined}
+      aria-label={iconOnly ? label : undefined}
+      title={title ?? (iconOnly ? label : undefined)}
+      className={cx(ribbonButtonClass(large, active, iconOnly), className)}
+    >
+      {icon && <span className={cx("flex-none flex items-center justify-center", large ? "w-7 h-7" : "w-4 h-4")}>{icon}</span>}
+      {!iconOnly && <span className={large ? "line-clamp-2" : undefined}>{label}</span>}
+    </button>
+  );
+}
+
+// A ribbon command that opens a menu; the menu is placed on the page so the scrolling ribbon never clips it.
+export function RibbonMenu({ icon, label, large = false, disabled, title, panelClassName, children, onMainClick }: {
+  icon?: ReactNode;
+  label: string;
+  large?: boolean;
+  disabled?: boolean;
+  title?: string;
+  panelClassName?: string;
+  children: (close: () => void) => ReactNode;
+  // A split button: the top half runs this and the arrow opens the menu.
+  onMainClick?: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState<CSSProperties>({});
+  const anchorRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const close = () => setOpen(false);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const anchor = anchorRef.current?.getBoundingClientRect();
+    const panelWidth = panelRef.current?.offsetWidth ?? 240;
+    if (!anchor) return;
+    setPosition({ top: anchor.bottom + 4, left: Math.max(8, Math.min(anchor.left, window.innerWidth - panelWidth - 8)) });
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (keyEvent: KeyboardEvent) => {
+      if (keyEvent.key !== "Escape") return;
+      keyEvent.stopPropagation();
+      setOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [open]);
+
+  const arrow = <span className={cx("text-[8px] transition-transform", open && "rotate-180")}>▼</span>;
+  return (
+    <div ref={anchorRef} className={cx("flex-none", large && "h-full")}>
+      {onMainClick && large ? (
+        <div className={cx("h-full min-w-13 flex flex-col rounded-1.5 overflow-hidden", open && "bg-raise")}>
+          <button
+            onClick={onMainClick}
+            disabled={disabled}
+            title={title}
+            aria-label={label}
+            className="flex-1 min-h-0 flex items-center justify-center px-1.5 border-none bg-transparent text-text cursor-pointer hover:bg-raise disabled:opacity-40"
+          >
+            {icon && <span className="w-7 h-7 flex items-center justify-center">{icon}</span>}
+          </button>
+          <button
+            onClick={() => setOpen(!open)}
+            disabled={disabled}
+            aria-expanded={open}
+            aria-haspopup="menu"
+            aria-label={label + " options"}
+            className="flex-none flex items-center justify-center gap-1 px-1.5 pb-0.5 border-none bg-transparent text-[11px] text-text whitespace-nowrap cursor-pointer hover:bg-raise disabled:opacity-40"
+          >
+            {label} {arrow}
+          </button>
+        </div>
+      ) : (
+        <button
+          onClick={() => setOpen(!open)}
+          disabled={disabled}
+          title={title}
+          aria-expanded={open}
+          aria-haspopup="menu"
+          className={cx(ribbonButtonClass(large, open))}
+        >
+          {icon && <span className={cx("flex-none flex items-center justify-center", large ? "w-7 h-7" : "w-4 h-4")}>{icon}</span>}
+          <span className="flex items-center gap-1">{label} {arrow}</span>
+        </button>
+      )}
+      {open && (
+        <>
+          <div onClick={close} className="fixed inset-0 z-140" />
+          <div
+            ref={panelRef}
+            role="menu"
+            style={position}
+            className={cx("fixed z-150 rounded-xl border border-border2 bg-panel shadow-app p-1.5 flex flex-col gap-0.5", panelClassName)}
+          >
+            {children(close)}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+export const MENU_ITEM_CLASS =
+  "w-full flex items-center gap-2.5 px-2.5 py-1.75 rounded-1.5 border-none bg-transparent text-left text-[12.5px] text-text cursor-pointer hover:bg-raise disabled:opacity-40 disabled:cursor-default";
+
+// One row of gallery tiles plus the gap below it, in pixels; tiles are 24px high.
+const GALLERY_ROW_STEP = 27;
+
+// Two rows of choices that page up and down with arrow buttons, like PowerPoint's ribbon galleries.
+export function RibbonGallery({ label, columns, activeIndex, children }: {
+  label: string;
+  columns: number;
+  activeIndex: number;
+  children: ReactNode;
+}) {
+  const listRef = useRef<HTMLDivElement>(null);
+
+  // Keeps the chosen tile's row in view.
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list || activeIndex < 0) return;
+    const rowTop = Math.floor(activeIndex / columns) * GALLERY_ROW_STEP;
+    if (rowTop < list.scrollTop || rowTop + GALLERY_ROW_STEP > list.scrollTop + list.clientHeight) list.scrollTop = rowTop;
+  }, [activeIndex, columns]);
+
+  const scrollRows = (rows: number) => listRef.current?.scrollBy({ top: rows * GALLERY_ROW_STEP, behavior: "smooth" });
+  const arrowClass = "flex-1 w-4 flex items-center justify-center border-none bg-transparent text-[8px] text-muted cursor-pointer hover:bg-raise hover:text-text";
+
+  return (
+    <div className="h-[57px] flex rounded-1.5 border border-border bg-panel overflow-hidden">
+      <div ref={listRef} className="h-full overflow-y-auto overflow-x-hidden p-0.5 snap-y snap-mandatory scroll-p-0.5 [scrollbar-width:none]">
+        <div className="grid gap-0.75" style={{ gridTemplateColumns: "repeat(" + columns + ", auto)" }}>{children}</div>
+      </div>
+      <div className="flex flex-col border-l border-border">
+        <button onClick={() => scrollRows(-2)} aria-label={"Previous " + label.toLowerCase()} title={"Previous " + label.toLowerCase()} className={arrowClass}>▲</button>
+        <button onClick={() => scrollRows(2)} aria-label={"Next " + label.toLowerCase()} title={"Next " + label.toLowerCase()} className={cx(arrowClass, "border-t border-border")}>▼</button>
+      </div>
+    </div>
+  );
+}
+
+// A number box with a label, for sizes, times and percentages.
+export function RibbonNumber({ label, value, onChange, min, max, step, suffix, disabled, width = "w-[72px]", title }: {
+  label: string;
+  value: number;
+  onChange: (value: number) => void;
+  min: number;
+  max: number;
+  step: number;
+  suffix?: string;
+  disabled?: boolean;
+  width?: string;
+  title?: string;
+}) {
+  return (
+    <label className={cx("flex items-center gap-1.5 text-[11.5px] text-muted whitespace-nowrap", disabled && "opacity-40")} title={title}>
+      {label}
+      <input
+        type="number"
+        min={min}
+        max={max}
+        step={step}
+        value={Math.round(value * 100) / 100}
+        disabled={disabled}
+        onChange={(changeEvent) => {
+          const next = changeEvent.target.valueAsNumber;
+          if (Number.isFinite(next)) onChange(Math.min(max, Math.max(min, next)));
+        }}
+        className={cx("h-6.5 px-1.5 rounded-1.25 border border-border bg-panel text-[12px] text-text text-right outline-none focus:border-accent", width)}
+      />
+      {suffix}
+    </label>
+  );
+}

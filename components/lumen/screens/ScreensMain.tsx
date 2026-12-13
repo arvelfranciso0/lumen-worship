@@ -515,8 +515,8 @@ function AudiencePanel({ lumen }: { lumen: UseLumen }) {
               <StatusChip status={status} />
             </span>
             <Toggle
-              on={state.outputEnabled && choices.length > 0}
-              disabled={choices.length === 0}
+              on={state.outputEnabled && audienceDisplayIdsOf(state.outputDisplayIds, outputStatus).length > 0}
+              disabled={audienceDisplayIdsOf(state.outputDisplayIds, outputStatus).length === 0}
               onToggle={() => patch((previousState) => ({ outputEnabled: !previousState.outputEnabled }))}
               label={audienceDisplayName(state.audienceName) + " on or off"}
             />
@@ -628,7 +628,7 @@ function Overview({ lumen, actions }: { lumen: UseLumen; actions: ReturnType<typ
         status={audienceStatus(outputStatus, state.outputEnabled, state.outputDisplayIds)}
         onOpen={() => patch({ screensView: "audience" })}
         preview={<AudiencePreview lumen={lumen} />}
-        actions={audienceChoicesOf(state.outputDisplayIds, outputStatus.displays).length === 0 ? (
+        actions={audienceDisplayIdsOf(state.outputDisplayIds, outputStatus).length === 0 ? (
           <button onClick={() => patch({ screensView: "audience" })} className={BUTTON_CLASS}>Choose a monitor</button>
         ) : state.outputEnabled ? (
           <button onClick={() => patch({ outputEnabled: false })} className={STOP_BUTTON_CLASS}>Stop</button>

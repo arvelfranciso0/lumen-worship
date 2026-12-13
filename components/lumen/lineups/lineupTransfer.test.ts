@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { Song } from "../data";
+import type { Sermon, Song } from "../data";
 import { decodeLineupFile, encodeLineupFile, type LineupFileContents } from "./lineupFile.ts";
 import { collectLineups, planLineupImport, summarizeLineupImport, usedLookIds, type LineupLibrary } from "./lineupTransfer.ts";
 
@@ -11,8 +11,16 @@ function makeSong(id: string, title: string, labels = ["Verse 1", "Chorus"]): So
   };
 }
 
+function makeSermon(id: string, title: string, labels = ["Title", "Point 1"]): Sermon {
+  return {
+    id, title, preacher: "Pastor Sam", date: "2026-12-13", series: "Advent", updatedAt: 1,
+    sections: labels.map((label) => ({ label, lines: [title + " " + label] })),
+  };
+}
+
 const HOME: LineupLibrary = {
   songs: [makeSong("custom-a", "Song A"), makeSong("custom-b", "Song B")],
+  sermons: [],
   lineups: [{
     id: "lineup-1", name: "Sunday",
     entries: [
@@ -26,7 +34,7 @@ const HOME: LineupLibrary = {
   backgroundIds: ["bg-newest", "bg-photo"],
   editedSongIds: [],
 };
-const CHURCH: LineupLibrary = { songs: [], lineups: [], looks: {}, backgroundIds: [], editedSongIds: [] };
+const CHURCH: LineupLibrary = { songs: [], sermons: [], lineups: [], looks: {}, backgroundIds: [], editedSongIds: [] };
 const LOOK_IDS = { available: ["bg-newest", "bg-photo", "aurora"], fallback: "aurora" };
 const USE_IMPORTED = { updateSongs: true, replaceLineups: true };
 
@@ -135,4 +143,111 @@ test("keeping both lineups gives the copy its own ids", () => {
   assert.notEqual(copy.entries[1].id, "entry-2");
   assert.equal(copy.entries[1].songId, "item:" + copy.entries[1].id);
   assert.deepEqual(plan.looks[copy.id][copy.entries[0].id], ["bg-photo", "bg-newest"]);
+});
+
+test("sermons in a lineup travel with the file and are added on import", async () => {
+  const sermon = makeSermon("sermon-1", "Hope");
+  const library: LineupLibrary = {
+    ...HOME, sermons: [sermon],
+    lineups: [{ id: "lineup-2", name: "Sermon Sunday", entries: [{ id: "entry-9", songId: "sermon-1" }] }],
+  };
+  const contents = { ...collectLineups(["lineup-2"], library, LOOK_IDS), backgrounds: [] };
+  assert.deepEqual(contents.sermons.map((saved) => saved.id), ["sermon-1"]);
+  assert.equal(contents.lineups[0].entries.length, 1);
+
+  const decoded = await decodeLineupFile(encodeLineupFile(contents));
+  assert.deepEqual(decoded.sermons[0].sections, sermon.sections);
+  const plan = planLineupImport(decoded, CHURCH, USE_IMPORTED);
+  assert.deepEqual(plan.savedSermons.map((saved) => saved.title), ["Hope"]);
+});
+
+test("a changed sermon is only replaced when the imported version is chosen", () => {
+  const contents: LineupFileContents = {
+    lineups: [{ id: "lineup-2", name: "Sermon Sunday", entries: [{ id: "entry-9", songId: "sermon-1" }] }],
+    songs: [], sermons: [makeSermon("sermon-1", "Hope", ["Title", "Point 1", "Point 2"])], looks: {}, backgrounds: [],
+  };
+  const library = { ...CHURCH, sermons: [makeSermon("sermon-1", "Hope")] };
+  assert.equal(summarizeLineupImport(contents, library).changedSermons.length, 1);
+  assert.equal(planLineupImport(contents, library, USE_IMPORTED).savedSermons.length, 1);
+  assert.equal(planLineupImport(contents, library, { updateSongs: false, replaceLineups: true }).savedSermons.length, 0);
+});
+
+test("sermon ids from a file must look like sermon ids", async () => {
+  const contents: LineupFileContents = {
+    lineups: [{ id: "lineup-2", name: "Sermon Sunday", entries: [] }],
+    songs: [], sermons: [makeSermon("custom-a", "Not a sermon id")], looks: {}, backgrounds: [],
+  };
+  const decoded = await decodeLineupFile(encodeLineupFile(contents));
+  assert.deepEqual(decoded.sermons, []);
+});
+
+test("slide designs and video settings survive a lineup file", async () => {
+  const sermon = makeSermon("sermon-2", "Video Sunday", ["Intro"]);
+  sermon.sections[0] = { ...sermon.sections[0], lookId: "bg-design", videoPlayback: { loop: false, sound: true } };
+  const contents: LineupFileContents = {
+    lineups: [{ id: "lineup-3", name: "Video Sunday", entries: [{ id: "entry-1", songId: "sermon-2" }] }],
+    songs: [], sermons: [sermon], looks: {},
+    backgrounds: [{ id: "bg-design", name: "1.mp4", mediaType: "video", mimeType: "video/mp4", forSlide: true, data: new Blob(["v"]) }],
+  };
+  const decoded = await decodeLineupFile(encodeLineupFile(contents));
+  assert.equal(decoded.backgrounds[0].forSlide, true);
+  assert.deepEqual(decoded.sermons[0].sections[0].videoPlayback, { loop: false, sound: true });
+});
+
+test("a sermon's slide size survives a lineup file and counts as a change", async () => {
+  const stretched: Sermon = { ...makeSermon("sermon-4", "Wide"), slideFit: "stretch" };
+  const odd = { ...makeSermon("sermon-5", "Odd"), slideFit: "squash" } as unknown as Sermon;
+  const contents: LineupFileContents = {
+    lineups: [{ id: "lineup-4", name: "Wide", entries: [] }], songs: [], sermons: [stretched, odd], looks: {}, backgrounds: [],
+  };
+  const decoded = await decodeLineupFile(encodeLineupFile(contents));
+  assert.equal(decoded.sermons[0].slideFit, "stretch");
+  assert.equal(decoded.sermons[1].slideFit, undefined);
+  const library = { ...CHURCH, sermons: [makeSermon("sermon-4", "Wide")] };
+  assert.equal(summarizeLineupImport(decoded, library).changedSermons.length, 1);
+});
+
+test("designed slides keep their text boxes through a lineup file, cleaned", async () => {
+  const sermon = makeSermon("sermon-3", "Designed", ["Title"]);
+  sermon.sections[0] = {
+    ...sermon.sections[0],
+    textBoxes: [
+      {
+        id: "box-1", text: "Hope [[holds]]", x: 10, y: 20, w: 80, h: 30, fontSize: 9, align: "left", color: "#ffcc00", bold: true, font: "serif",
+        animation: "rise", appearOnNext: true,
+      },
+      {
+        id: "box-2", text: "Bad", x: 500, y: -4, w: 80, h: 30, fontSize: 9, align: "center", color: "red; background:url(x)",
+        animation: "spin" as "fade",
+      },
+    ],
+  };
+  const contents: LineupFileContents = {
+    lineups: [{ id: "lineup-4", name: "Designed", entries: [{ id: "entry-1", songId: "sermon-3" }] }],
+    songs: [], sermons: [sermon], looks: {}, backgrounds: [],
+  };
+  const [first, second] = (await decodeLineupFile(encodeLineupFile(contents))).sermons[0].sections[0].textBoxes ?? [];
+  assert.deepEqual(first, sermon.sections[0].textBoxes?.[0]);
+  assert.equal(second.x, 100);
+  assert.equal(second.y, 0);
+  assert.equal(second.color, "#ffffff");
+  assert.equal(second.animation, undefined);
+});
+
+test("slide animations survive a lineup file, cleaned", async () => {
+  const sermon = makeSermon("sermon-6", "Animated", ["Title"]);
+  sermon.sections[0] = {
+    ...sermon.sections[0],
+    textBoxes: [{ id: "box-1", text: "Faith\nHope", x: 10, y: 10, w: 80, h: 30, fontSize: 8, align: "center", color: "#ffffff" }],
+    animations: [
+      { id: "anim-1", boxId: "box-1", kind: "entrance", effect: "fly", direction: "left", start: "click", durationMs: 600, delayMs: 0, sequence: "lineClick" },
+      { id: "anim-2", boxId: "box-9", kind: "exit", effect: "fade", start: "click", durationMs: 500, delayMs: 0 },
+    ],
+  };
+  const contents: LineupFileContents = {
+    lineups: [{ id: "lineup-6", name: "Animated", entries: [{ id: "entry-1", songId: "sermon-6" }] }],
+    songs: [], sermons: [sermon], looks: {}, backgrounds: [],
+  };
+  const decoded = await decodeLineupFile(encodeLineupFile(contents));
+  assert.deepEqual(decoded.sermons[0].sections[0].animations?.map((item) => [item.id, item.effect, item.sequence]), [["anim-1", "fly", "lineClick"]]);
 });

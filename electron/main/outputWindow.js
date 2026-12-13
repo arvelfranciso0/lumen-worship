@@ -48,6 +48,11 @@ function createOutputWindowManager({ getOperatorWindow, resolveAppUrl }) {
     };
   }
 
+  // Only the first audience window plays video sound, so several monitors don't echo.
+  function updateOutputAudio() {
+    liveEntries().forEach(([, win], windowIndex) => win.webContents.setAudioMuted(windowIndex > 0));
+  }
+
   function broadcastOutputStatus() {
     const operatorWindow = getOperatorWindow();
     if (operatorWindow && !operatorWindow.isDestroyed()) {
@@ -81,6 +86,7 @@ function createOutputWindowManager({ getOperatorWindow, resolveAppUrl }) {
       },
     });
     outputWindows.set(display.id, win);
+    updateOutputAudio();
     win.webContents.on("did-fail-load", (_event, errorCode, errorDescription) => {
       console.error("[output] window failed to load:", errorCode, errorDescription);
     });
@@ -97,6 +103,7 @@ function createOutputWindowManager({ getOperatorWindow, resolveAppUrl }) {
     win.on("page-title-updated", (titleEvent) => titleEvent.preventDefault());
     win.on("closed", () => {
       if (outputWindows.get(display.id) === win) outputWindows.delete(display.id);
+      updateOutputAudio();
       broadcastOutputStatus();
     });
     broadcastOutputStatus();
@@ -127,6 +134,7 @@ function createOutputWindowManager({ getOperatorWindow, resolveAppUrl }) {
       }));
     }
     await Promise.all(opening);
+    updateOutputAudio();
     broadcastOutputStatus();
     return { ok: liveEntries().length > 0 || wanted.length === 0 };
   }

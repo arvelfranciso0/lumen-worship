@@ -6,7 +6,7 @@ const DEFAULT_IDLE_RELEASE_MS = 5 * 60 * 1000;
 const MAX_UP_NEXT = 20;
 
 // Commands a phone may queue in Up next instead of sending them live.
-const QUEUEABLE_COMMANDS = new Set(["playSong", "playLineupEntry", "playVerse"]);
+const QUEUEABLE_COMMANDS = new Set(["playSong", "playSermon", "playLineupEntry", "playVerse"]);
 
 function createScreenControl({ idleReleaseMs = DEFAULT_IDLE_RELEASE_MS, now = Date.now } = {}) {
   // null, or { kind: "phone", pairingId }.

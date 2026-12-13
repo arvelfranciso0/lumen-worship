@@ -1,7 +1,7 @@
 // Stage screen layouts: which pieces show and where, as percentages of a 16:9 canvas.
 
 export type StageElementKind =
-  | "currentLyrics" | "nextLyrics" | "section" | "nextSection" | "songInfo" | "nextSong" | "clock" | "message" | "notes";
+  | "currentLyrics" | "nextLyrics" | "section" | "nextSection" | "songInfo" | "nextSong" | "clock" | "timer" | "message" | "notes";
 
 export type StageAlign = "left" | "center" | "right";
 
@@ -52,6 +52,7 @@ export const STAGE_ELEMENT_CATALOG: { kind: StageElementKind; label: string; sam
   { kind: "songInfo", label: "Song title & key", sample: "Amazing Grace · G", defaults: { x: 3, y: 90, w: 46, h: 7, fontSize: 4, align: "left", color: "#cfcfd6" } },
   { kind: "nextSong", label: "Next song", sample: "Up next: Goodness of God", defaults: { x: 51, y: 90, w: 46, h: 7, fontSize: 4, align: "right", color: "#8b8b95" } },
   { kind: "clock", label: "Clock", sample: "10:42", defaults: { x: 75, y: 3, w: 22, h: 8, fontSize: 6, align: "right", color: "#ffffff" } },
+  { kind: "timer", label: "Countdown", sample: "5:00", defaults: { x: 75, y: 12, w: 22, h: 10, fontSize: 8, align: "right", color: "#ffffff" } },
   { kind: "message", label: "Message to the team", sample: "Repeat the chorus", defaults: { x: 51, y: 79, w: 46, h: 10, fontSize: 5, align: "center", color: "#f87171" } },
   { kind: "notes", label: "Slide notes", sample: "Drums build here", defaults: { x: 3, y: 80, w: 46, h: 8, fontSize: 3.5, align: "left", color: "#60a5fa" } },
 ];
@@ -102,8 +103,11 @@ export function createStageScreen(name: string, presetId = "band"): StageScreen 
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 const round1 = (value: number) => Math.round(value * 10) / 10;
 
+// Any box placed as percentages of a canvas: stage screen pieces and slide text boxes.
+type PlacedBox = { x: number; y: number; w: number; h: number };
+
 // Moves a box by a delta, keeping it fully on the canvas.
-export function moveElement(element: StageElement, deltaX: number, deltaY: number): StageElement {
+export function moveElement<TBox extends PlacedBox>(element: TBox, deltaX: number, deltaY: number): TBox {
   return {
     ...element,
     x: round1(clamp(element.x + deltaX, 0, 100 - element.w)),
@@ -112,7 +116,7 @@ export function moveElement(element: StageElement, deltaX: number, deltaY: numbe
 }
 
 // Resizes a box from its bottom-right corner, keeping a minimum size and staying on the canvas.
-export function resizeElement(element: StageElement, deltaW: number, deltaH: number): StageElement {
+export function resizeElement<TBox extends PlacedBox>(element: TBox, deltaW: number, deltaH: number): TBox {
   return {
     ...element,
     w: round1(clamp(element.w + deltaW, MIN_ELEMENT_SIZE, 100 - element.x)),

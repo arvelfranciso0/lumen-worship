@@ -3,6 +3,7 @@ import type { Slide } from "../lumenState";
 import { transposeChord, type ChordMark } from "../song/chords.ts";
 import { transposeKey } from "../song/transpose.ts";
 import { lineupItemTitle } from "../song/lineupItems.ts";
+import type { StageTimer } from "./stageTimer.ts";
 
 export type StageLine = { text: string; chords: ChordMark[] };
 export type StageSlide = { label: string; lines: StageLine[] };
@@ -16,6 +17,8 @@ export type StageState = {
   nextSong: string;
   notes: string;
   message: string;
+  // endsAt is on the operator's clock; stage pages correct for their own clock with the server's time.
+  timer: Pick<StageTimer, "endsAt" | "remainingMs">;
 };
 
 export function toStageSlide(slide: Slide | undefined, semitones: number): StageSlide | null {
@@ -48,6 +51,7 @@ export function buildStageState(input: {
   songKey: string;
   nextSong: string;
   message: string;
+  timer?: StageTimer;
 }): StageState {
   const { current, next, semitones } = input;
   return {
@@ -58,5 +62,6 @@ export function buildStageState(input: {
     nextSong: input.nextSong,
     notes: current?.note?.trim() ?? "",
     message: input.message.trim(),
+    timer: { endsAt: input.timer?.endsAt ?? null, remainingMs: input.timer?.remainingMs ?? 0 },
   };
 }

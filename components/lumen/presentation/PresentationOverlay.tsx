@@ -3,6 +3,7 @@
 import { cx } from "../cx";
 import { HighlightedLine } from "./HighlightedLine";
 import { LookBackground } from "./LookBackground";
+import { SlideTextBoxes } from "./SlideTextBoxes";
 import { SlideCaption } from "./SlideCaption";
 import {
   fitForLines, stageFontSize, stageLineStyle,
@@ -12,19 +13,37 @@ import type { UseLumen } from "../useLumen";
 import { useSlideTransition } from "../hooks/useSlideTransition";
 
 export function PresentationOverlay({ lumen }: { lumen: UseLumen }) {
-  const { state, cur, hidden, look, allLooks, idx } = lumen;
-  const slideTransitionStyle = useSlideTransition(state.transitionType, state.transitionDurationMs, state.performanceMode);
+  const { state, cur, hidden, look, allLooks, idx, liveTransition } = lumen;
+  const slideTransitionStyle = useSlideTransition(liveTransition.type, liveTransition.durationMs, state.performanceMode);
   if (!state.presenting) return null;
 
   const effectiveLook = (cur.lookId && allLooks.find((l) => l.id === cur.lookId)) || look;
-  const stageLines = hidden ? [] : cur.lines;
+  const hasTextBoxes = !!cur.textBoxes && cur.textBoxes.length > 0;
+  const stageLines = hidden || hasTextBoxes ? [] : cur.lines;
   const fit = fitForLines(cur.lines);
   const lineStyle = stageLineStyle(state.lyricStyle, state.scale, fit, "vw");
   // The slide's caption, suppressed when the slide has no visible text.
   const stageCaption = hidden || !cur.lines.some((line) => line.trim().length > 0) ? "" : cur.caption;
   return (
     <div className="fixed inset-0 z-[200] bg-black overflow-hidden">
-      <LookBackground look={effectiveLook} black={state.black} />
+      <LookBackground
+        look={effectiveLook}
+        black={state.black}
+        playback={cur.videoPlayback}
+        audible
+        restartKey={lumen.song.id + "|" + idx}
+      />
+      {hasTextBoxes && !hidden && (
+        <SlideTextBoxes
+          key={lumen.song.id + "|" + idx}
+          boxes={cur.textBoxes!}
+          animations={cur.animations}
+          revealStep={lumen.revealStep}
+          animate
+          style={slideTransitionStyle}
+          className={lumen.lyricFamily}
+        />
+      )}
       <div className={cx(STAGE_CANVAS_SCREEN, lumen.lyricFamily)}>
         <div key={idx} style={slideTransitionStyle} className={cx("flex flex-col items-center", STAGE_LINE_GAP_SCREEN)}>
           {stageLines.map((line, lineIndex) => (

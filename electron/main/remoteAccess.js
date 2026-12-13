@@ -2,7 +2,7 @@
 
 const crypto = require("node:crypto");
 
-const REMOTE_PERMISSIONS = ["slides", "screen", "songs", "lineups", "bible", "bibleVersion", "addSongs"];
+const REMOTE_PERMISSIONS = ["slides", "screen", "songs", "sermons", "lineups", "bible", "bibleVersion", "addSongs"];
 
 // The permission each phone command needs.
 const COMMAND_PERMISSIONS = {
@@ -14,6 +14,7 @@ const COMMAND_PERMISSIONS = {
   toggleBlank: "screen",
   toggleBlack: "screen",
   playSong: "songs",
+  playSermon: "sermons",
   playLineupEntry: "lineups",
   playVerse: "bible",
   setTranslation: "bibleVersion",
@@ -22,6 +23,7 @@ const COMMAND_PERMISSIONS = {
 // The permission each read-only browse query needs.
 const QUERY_PERMISSIONS = {
   songs: "songs",
+  sermons: "sermons",
   lineups: "lineups",
   bibleBooks: "bible",
   bibleChapter: "bible",
@@ -63,6 +65,9 @@ function cleanCommandArgs(command, args) {
       return isNonNegativeInteger(input.index) ? { index: input.index } : null;
     case "playSong":
       return typeof input.songId === "string" && ID_PATTERN.test(input.songId) ? { songId: input.songId } : null;
+    case "playSermon":
+      return typeof input.sermonId === "string" && ID_PATTERN.test(input.sermonId) && input.sermonId.startsWith("sermon-")
+        ? { sermonId: input.sermonId } : null;
     case "playLineupEntry":
       return typeof input.lineupId === "string" && ID_PATTERN.test(input.lineupId)
         && typeof input.entryId === "string" && ID_PATTERN.test(input.entryId)
@@ -82,7 +87,7 @@ function cleanCommandArgs(command, args) {
 function cleanQueryParams(kind, params) {
   const input = params && typeof params === "object" ? params : {};
   switch (kind) {
-    case "songs": case "lineups": case "bibleTranslations":
+    case "songs": case "sermons": case "lineups": case "bibleTranslations":
       return {};
     case "bibleBooks":
       return withOptionalTranslation({}, input);

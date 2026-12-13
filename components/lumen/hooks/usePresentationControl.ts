@@ -9,7 +9,11 @@ import type { PatchFn } from "./useUndoRedoHistory";
 // (a separate window on this screen when there is no second one), the browser a full-screen overlay.
 export function usePresentationControl(
   state: LumenState, patch: PatchFn<LumenState>, secondaryDisplayAvailable: boolean,
-  { onLive, onStop }: { onLive?: () => void; onStop?: () => void } = {},
+  { onLive, onStop, audienceReady = true, onNoAudience }: {
+    onLive?: () => void; onStop?: () => void;
+    // False in the desktop app when no chosen audience monitor is plugged in; Present then calls onNoAudience instead.
+    audienceReady?: boolean; onNoAudience?: () => void;
+  } = {},
 ) {
   // Timer id for the 3-2-1 countdown; a ref so it survives re-renders.
   const presentCountdownTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -28,6 +32,7 @@ export function usePresentationControl(
   const startPresenting = useCallback(() => {
     // No-op if already presenting or a countdown is already running.
     if (isPresenting || presentCountdownTimerRef.current !== null || state.presentCountdown !== null) return;
+    if (getElectronDisplay() && !audienceReady) { onNoAudience?.(); return; }
 
     const tick = (remainingSeconds: number) => {
       if (remainingSeconds <= 0) {
@@ -47,7 +52,7 @@ export function usePresentationControl(
     };
 
     tick(3);
-  }, [isPresenting, patch, secondaryDisplayAvailable, state.presentCountdown, onLive]);
+  }, [isPresenting, patch, secondaryDisplayAvailable, state.presentCountdown, onLive, audienceReady, onNoAudience]);
 
   const stopPresenting = useCallback(() => {
     clearPresentCountdownTimer();

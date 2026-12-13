@@ -1,4 +1,4 @@
-import type { BibleTranslation, Lineup, Section, Song } from "@/components/lumen/data";
+import type { BibleTranslation, Lineup, Section, Sermon, Song } from "@/components/lumen/data";
 import type { AppRepository, NewBackgroundInput, NewBibleTranslationInput, PersistedData, PersistedPrefs } from "./types";
 // Plain CJS module shared verbatim with electron/preload.js.
 import { parseBibleXml } from "../../electron/bibleXml.js";
@@ -11,6 +11,7 @@ type StoredBackground = {
   mediaType: "image" | "video";
   mimeType: string;
   data: ArrayBuffer;
+  forSlide?: boolean;
 };
 
 type LegacyLineup = { id: string; name: string; songIds: string[] };
@@ -49,7 +50,7 @@ export function createIndexedDbRepository(): AppRepository {
   return {
     async loadAll(): Promise<PersistedData> {
       const db = await dbPromise;
-      const [customSongs, rawLineups, overrideRows, prefRows, backgroundRows, bibleTranslationRows, songMetaOverrideRows] = await Promise.all([
+      const [customSongs, rawLineups, overrideRows, prefRows, backgroundRows, bibleTranslationRows, songMetaOverrideRows, sermons] = await Promise.all([
         getAll<Song>(db, "songs"),
         // Lineups saved before entries existed still carry songIds.
         getAll<Lineup | LegacyLineup>(db, "lineups"),
@@ -58,6 +59,7 @@ export function createIndexedDbRepository(): AppRepository {
         getAll<StoredBackground>(db, "backgrounds"),
         getAll<StoredBibleTranslation>(db, "bibleTranslations"),
         getAll<{ songId: string; patch: Partial<Song> }>(db, "songMetaOverrides"),
+        getAll<Sermon>(db, "sermons"),
       ]);
       const songOverrides = Object.fromEntries(overrideRows.map((r) => [r.songId, r.sections]));
       const songMetaOverrides = Object.fromEntries(songMetaOverrideRows.map((r) => [r.songId, r.patch]));
@@ -72,6 +74,7 @@ export function createIndexedDbRepository(): AppRepository {
         name: row.name,
         mediaType: row.mediaType,
         url: URL.createObjectURL(new Blob([row.data], { type: row.mimeType })),
+        ...(row.forSlide ? { forSlide: true } : {}),
       }));
       const downloadedBibleTranslations = bibleTranslationRows.map((row) => ({
         code: row.code,
@@ -82,7 +85,7 @@ export function createIndexedDbRepository(): AppRepository {
         downloadedAt: row.downloadedAt,
         sizeBytes: row.sizeBytes,
       }));
-      return { customSongs, lineups, customBackgrounds, downloadedBibleTranslations, songOverrides, songMetaOverrides, prefs };
+      return { customSongs, lineups, sermons, customBackgrounds, downloadedBibleTranslations, songOverrides, songMetaOverrides, prefs };
     },
 
     async upsertSong(song: Song) {
@@ -105,6 +108,14 @@ export function createIndexedDbRepository(): AppRepository {
       await del(db, "lineups", id);
     },
 
+    async upsertSermon(sermon: Sermon) {
+      await put(await dbPromise, "sermons", sermon);
+    },
+
+    async deleteSermon(id: string) {
+      await del(await dbPromise, "sermons", id);
+    },
+
     async setSongOverride(songId: string, sections: Section[]) {
       const db = await dbPromise;
       await put(db, "songOverrides", { songId, sections });
@@ -122,6 +133,7 @@ export function createIndexedDbRepository(): AppRepository {
       const db = await dbPromise;
       const record: StoredBackground = {
         id: input.id, name: input.name, mediaType: input.mediaType, mimeType: input.mimeType, data: input.data,
+        ...(input.forSlide ? { forSlide: true } : {}),
       };
       await put(db, "backgrounds", record);
     },

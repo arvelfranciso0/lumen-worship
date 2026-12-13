@@ -8,8 +8,8 @@ import {
 } from "../electron-bridges/electronRemote";
 import type { LumenState, Slide } from "../lumenState";
 import {
-  buildRemoteBibleBooks, buildRemoteBibleChapter, buildRemoteLineupList, buildRemoteLiveState, buildRemoteSongList,
-  buildRemoteTranslationList,
+  buildRemoteBibleBooks, buildRemoteBibleChapter, buildRemoteLineupList, buildRemoteLiveState, buildRemoteSermonList,
+  buildRemoteSongList, buildRemoteTranslationList,
 } from "../remote/remoteSnapshot";
 import type { PatchFn } from "./useUndoRedoHistory";
 
@@ -126,6 +126,12 @@ function runRemoteCommand(remoteCommand: RemoteCommand, current: RemoteControlIn
       patch({ mode: "songs", songId, liveEntryId: null, liveLineupId: null, idx: 0 });
       return;
     }
+    case "playSermon": {
+      const { sermonId } = remoteCommand.args;
+      if (!current.state.sermons.some((candidate) => candidate.id === sermonId)) return;
+      patch({ mode: "songs", songId: sermonId, liveEntryId: null, liveLineupId: null, idx: 0 });
+      return;
+    }
     case "playLineupEntry": {
       const lineup: Lineup | undefined = current.state.lineups.find((candidate) => candidate.id === remoteCommand.args.lineupId);
       const entry = lineup?.entries.find((candidate) => candidate.id === remoteCommand.args.entryId);
@@ -189,6 +195,8 @@ function answerRemoteQuery(query: RemoteQuery, current: RemoteControlInput): unk
   switch (query.kind) {
     case "songs":
       return buildRemoteSongList(current.allSongs);
+    case "sermons":
+      return buildRemoteSermonList(current.state.sermons);
     case "lineups":
       return buildRemoteLineupList(current.state.lineups, current.findSong);
     case "bibleBooks": {

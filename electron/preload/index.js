@@ -9,6 +9,8 @@ contextBridge.exposeInMainWorld("electronAPI", {
   deleteSong: (id) => ipcRenderer.invoke("repo:deleteSong", id),
   upsertLineup: (lineup) => ipcRenderer.invoke("repo:upsertLineup", lineup),
   deleteLineup: (id) => ipcRenderer.invoke("repo:deleteLineup", id),
+  upsertSermon: (sermon) => ipcRenderer.invoke("repo:upsertSermon", sermon),
+  deleteSermon: (id) => ipcRenderer.invoke("repo:deleteSermon", id),
   setSongOverride: (songId, sections) => ipcRenderer.invoke("repo:setSongOverride", songId, sections),
   deleteSongOverride: (songId) => ipcRenderer.invoke("repo:deleteSongOverride", songId),
   setPrefs: (patch) => ipcRenderer.invoke("repo:setPrefs", patch),

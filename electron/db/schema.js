@@ -24,6 +24,9 @@ const SCHEMA = `
   CREATE TABLE IF NOT EXISTS song_meta_overrides (
     song_id TEXT PRIMARY KEY, patch TEXT
   );
+  CREATE TABLE IF NOT EXISTS sermons (
+    id TEXT PRIMARY KEY, title TEXT, preacher TEXT, sermon_date TEXT, series TEXT, sections TEXT, updated_at INTEGER
+  );
 `;
 
 // Adds columns to existing tables that predate them.
@@ -37,6 +40,8 @@ function migrateSchema(db) {
     "ALTER TABLE songs ADD COLUMN ccli TEXT DEFAULT ''",
     // Null until loadAll() migrates the row's song_ids into entries.
     "ALTER TABLE lineups ADD COLUMN entries TEXT",
+    "ALTER TABLE backgrounds ADD COLUMN for_slide INTEGER DEFAULT 0",
+    "ALTER TABLE sermons ADD COLUMN slide_fit TEXT",
   ]) {
     try { db.exec(statement); } catch { /* column already exists */ }
   }

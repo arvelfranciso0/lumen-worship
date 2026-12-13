@@ -186,6 +186,81 @@ a:hover {
   to { transform: translateX(0); }
 }
 
+/* Text animations on designed sermon slides (see sermons/slideAnimation.ts); exits play these backwards. */
+@property --lumen-anim-p {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+@keyframes lumenAnimAppear {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes lumenAnimFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes lumenAnimFly {
+  from { transform: translate(var(--lumen-anim-x), var(--lumen-anim-y)); }
+  to { transform: none; }
+}
+@keyframes lumenAnimFloat {
+  from { opacity: 0; transform: translate(var(--lumen-anim-x), var(--lumen-anim-y)); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes lumenAnimReveal {
+  from { --lumen-anim-p: 0; }
+  to { --lumen-anim-p: 1; }
+}
+@keyframes lumenAnimGrowTurn {
+  from { opacity: 0; transform: scale(0) rotate(-90deg); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes lumenAnimZoom {
+  from { opacity: 0; transform: scale(.3); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes lumenAnimSwivel {
+  from { opacity: 0; transform: perspective(1200px) rotateY(-1080deg); }
+  to { opacity: 1; transform: perspective(1200px) rotateY(0); }
+}
+@keyframes lumenAnimBounce {
+  0% { opacity: 0; transform: translateY(-40cqh); animation-timing-function: ease-in; }
+  45% { opacity: 1; transform: translateY(0); animation-timing-function: ease-out; }
+  62% { transform: translateY(-7cqh); animation-timing-function: ease-in; }
+  78% { transform: translateY(0); animation-timing-function: ease-out; }
+  89% { transform: translateY(-2cqh); animation-timing-function: ease-in; }
+  100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes lumenAnimPulse {
+  50% { transform: scale(1.08); }
+}
+@keyframes lumenAnimColorPulse {
+  50% { color: var(--lumen-anim-color); }
+}
+@keyframes lumenAnimTeeter {
+  20% { transform: rotate(4deg); }
+  40% { transform: rotate(-4deg); }
+  60% { transform: rotate(3deg); }
+  80% { transform: rotate(-2deg); }
+}
+@keyframes lumenAnimSpin {
+  to { transform: rotate(var(--lumen-anim-turn)); }
+}
+@keyframes lumenAnimGrowShrink {
+  50% { transform: scale(var(--lumen-anim-scale)); }
+}
+@keyframes lumenAnimBoldFlash {
+  50% { text-shadow: 0 0 .2em currentColor, 0 0 .45em currentColor; }
+}
+@keyframes lumenAnimWave {
+  50% { transform: translateY(-.3em); }
+}
+@keyframes lumenBlankFill {
+  from { opacity: 0; transform: translateY(.25em); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 /* Looping demo animations for the transition picker's preview cards (see
    TransitionRow.tsx) — these show what each transition *does*, so unlike the
    lumenTrans* set above they run continuously and animate out-then-in. */

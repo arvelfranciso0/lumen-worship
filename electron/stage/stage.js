@@ -12,6 +12,8 @@
   let source = null;
   let reconnectTimer = null;
   let stopped = false;
+  // Lumen's clock minus this device's, so the countdown is right even if this device's clock is off.
+  let clockOffset = 0;
 
   function showStatus(text) {
     statusBox.textContent = text;
@@ -89,6 +91,34 @@
     return new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   }
 
+  // Countdown text and colour; keep in step with components/lumen/stage/stageTimer.ts.
+  function timerRemaining() {
+    const timer = state && state.timer;
+    if (!timer) return null;
+    return timer.endsAt === null ? timer.remainingMs : timer.endsAt - (Date.now() + clockOffset);
+  }
+
+  function formatTimer(remainingMs) {
+    const over = remainingMs < 0;
+    const totalSeconds = over ? Math.floor(-remainingMs / 1000) : Math.ceil(remainingMs / 1000);
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = String(totalSeconds % 60).padStart(2, "0");
+    const text = hours > 0 ? hours + ":" + String(minutes).padStart(2, "0") + ":" + seconds : minutes + ":" + seconds;
+    return over && totalSeconds > 0 ? "-" + text : text;
+  }
+
+  function timerColor(remainingMs, element) {
+    if (remainingMs <= 0) return "#f87171";
+    return remainingMs <= 60000 ? "#facc15" : element.color;
+  }
+
+  function fillTimer(node, element) {
+    const remaining = timerRemaining();
+    node.textContent = remaining === null ? "" : formatTimer(remaining);
+    node.style.color = remaining === null ? element.color : timerColor(remaining, element);
+  }
+
   function fillElement(node, element) {
     const current = state && state.current;
     const next = state && state.next;
@@ -100,6 +130,7 @@
       case "songInfo": node.textContent = state ? [state.songTitle, state.songKey].filter(Boolean).join(" · ") : ""; break;
       case "nextSong": node.textContent = state && state.nextSong ? "Up next: " + state.nextSong : ""; break;
       case "clock": node.textContent = clockText(); break;
+      case "timer": fillTimer(node, element); break;
       case "message": node.textContent = state ? state.message : ""; break;
       case "notes": node.textContent = state ? state.notes : ""; break;
     }
@@ -160,6 +191,17 @@
     fitText(node, clockElement);
   }
 
+  // Redraws the countdown several times a second while it runs; refits only when its length changes.
+  function updateTimer() {
+    if (!layout || !state || !state.timer || state.timer.endsAt === null) return;
+    const timerElement = layout.elements.find((element) => element.kind === "timer");
+    const node = canvas.querySelector('[data-kind="timer"]');
+    if (!timerElement || !node) return;
+    const previousLength = node.textContent.length;
+    fillTimer(node, timerElement);
+    if (node.textContent.length !== previousLength) fitText(node, timerElement);
+  }
+
   function scheduleReconnect() {
     if (stopped || reconnectTimer) return;
     reconnectTimer = setTimeout(() => {
@@ -180,6 +222,7 @@
     });
     source.addEventListener("state", (event) => {
       state = JSON.parse(event.data);
+      if (typeof state.serverNow === "number") clockOffset = state.serverNow - Date.now();
       scheduleRender();
     });
     source.addEventListener("ended", (event) => {
@@ -208,6 +251,7 @@
   }
 
   setInterval(updateClock, 10000);
+  setInterval(updateTimer, 250);
   window.addEventListener("resize", scheduleRender);
   document.addEventListener("dblclick", () => {
     if (document.fullscreenElement) document.exitFullscreen();

@@ -46,6 +46,8 @@ body.idle { cursor: none; }
 
 .element.message:empty { display: none; }
 
+.element.timer { font-variant-numeric: tabular-nums; }
+
 .line { min-height: 1.18em; }
 
 .line.with-chords { line-height: 1; margin-bottom: 0.12em; }

@@ -10,7 +10,7 @@ import {
 
 // Each item animates a miniature of what its transition does; see the
 // lumenPreview* keyframes in app/globals.css.
-const TRANSITIONS: { id: TransitionType; label: string; animation: string }[] = [
+export const TRANSITIONS: { id: TransitionType; label: string; animation: string }[] = [
   { id: "cut", label: "Cut", animation: "lumenPreviewCut" },
   { id: "fade", label: "Fade", animation: "lumenPreviewFade" },
   { id: "slide", label: "Slide", animation: "lumenPreviewSlide" },

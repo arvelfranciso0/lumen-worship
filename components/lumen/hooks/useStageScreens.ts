@@ -45,7 +45,8 @@ export function useStageScreens({ state, current, next, song, bible, reference, 
     songKey: bible ? "" : song.key,
     nextSong,
     message: state.stageMessage,
-  }), [current, next, bible, state.transposeSemitones, reference, song.title, song.key, nextSong, state.stageMessage]);
+    timer: state.stageTimer,
+  }), [current, next, bible, state.transposeSemitones, reference, song.title, song.key, nextSong, state.stageMessage, state.stageTimer]);
 
   useEffect(() => {
     const electronStage = getElectronStage();

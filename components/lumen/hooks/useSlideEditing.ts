@@ -6,19 +6,23 @@ import type { Section, Song } from "../data";
 import type { LineupScope, LumenState } from "../lumenState";
 import { carrySectionExtras, matchSectionsByLabel } from "../song/sectionMatching";
 import { isLineupItemSongId } from "../song/lineupItems";
+import { isSermonSongId } from "../sermons/sermons";
 import type { PatchFn } from "./useUndoRedoHistory";
 
 // Slide filmstrip editing for the active song: duplicate/merge/split/reorder slides and their backgrounds.
 // Edits are built from songBaseSections, never the lineup-aware song view, so lineup backgrounds stay in the lineup.
 export function useSlideEditing(
-  song: Song, songBaseSections: Section[], patch: PatchFn<LumenState>, lineupScope: LineupScope | null
+  song: Song, songBaseSections: Section[], patch: PatchFn<LumenState>, lineupScope: LineupScope | null,
+  saveSermonSections: (sermonId: string, sections: Section[]) => void
 ) {
   const saveLyrics = useCallback((sections: Section[]) => {
     // Lineup items are edited through their own dialog, never as song overrides.
     if (isLineupItemSongId(song.id)) return;
+    // Sermons save into the sermon itself.
+    if (isSermonSongId(song.id)) { saveSermonSections(song.id, sections); return; }
     getRepository().setSongOverride(song.id, sections);
     patch((previousState) => ({ songOverrides: { ...previousState.songOverrides, [song.id]: sections } }));
-  }, [patch, song.id]);
+  }, [patch, song.id, saveSermonSections]);
 
   // Keeps the per-slide background arrays of every lineup entry of this song in sync after slide edits.
   const reindexLineupSongLooks = useCallback((songId: string, transform: (lookIds: (string | null)[]) => (string | null)[]) => {

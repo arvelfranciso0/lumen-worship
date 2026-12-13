@@ -1,6 +1,7 @@
 // Builds the plain data sent to phone remotes: live state and browse lists.
 
-import type { BibleBook, DownloadedBibleTranslation, Lineup, Song } from "../data";
+import type { BibleBook, DownloadedBibleTranslation, Lineup, Sermon, Song } from "../data";
+import { sermonSubtitle, sortSermons } from "../sermons/sermons.ts";
 import { formatVerseLabel } from "../song/navigation.ts";
 
 const PREVIEW_LENGTH = 70;
@@ -74,6 +75,11 @@ export function buildRemoteSongList(songs: Song[]) {
   return songs
     .map((song) => ({ id: song.id, title: song.title, artist: song.artist }))
     .sort((first, second) => first.title.localeCompare(second.title));
+}
+
+// Sermons for a phone, newest first, with the preacher, date and series underneath.
+export function buildRemoteSermonList(sermons: Sermon[]) {
+  return sortSermons(sermons).map((sermon) => ({ id: sermon.id, title: sermon.title || "Untitled sermon", subtitle: sermonSubtitle(sermon) }));
 }
 
 export function buildRemoteLineupList(lineups: Lineup[], findSong: (songId: string) => Song | undefined) {

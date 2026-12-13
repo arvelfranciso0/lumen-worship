@@ -30,9 +30,12 @@ function LineupImportForm({ lumen, fileName, contents }: { lumen: UseLumen; file
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  const { newSongs, changedSongs, existingLineups, newBackgrounds } = summarizeLineupImport(contents, lineupLibrary);
+  const { newSongs, changedSongs, newSermons, changedSermons, existingLineups, newBackgrounds } = summarizeLineupImport(contents, lineupLibrary);
+  const changedItems = [...changedSongs, ...changedSermons];
+  const changedNoun = changedSermons.length === 0 ? "songs" : changedSongs.length === 0 ? "sermons" : "songs and sermons";
   const additions = [
     ...(newSongs.length > 0 ? [countLabel(newSongs.length, "new song")] : []),
+    ...(newSermons.length > 0 ? [countLabel(newSermons.length, "new sermon")] : []),
     ...(newBackgrounds.length > 0 ? [countLabel(newBackgrounds.length, "new background")] : []),
   ];
 
@@ -63,7 +66,9 @@ function LineupImportForm({ lumen, fileName, contents }: { lumen: UseLumen; file
           <div key={lineup.id} className="text-[13.5px] font-semibold text-text wrap-anywhere">{lineup.name}</div>
         ))}
         <div className="text-[12.5px] text-muted mt-1">
-          {additions.length > 0 ? "Adds " + additions.join(" and ") + "." : "No new songs or backgrounds to add."}
+          {additions.length > 0
+            ? "Adds " + [additions.slice(0, -1).join(", "), additions[additions.length - 1]].filter(Boolean).join(" and ") + "."
+            : "Nothing new to add."}
         </div>
       </div>
 
@@ -80,18 +85,18 @@ function LineupImportForm({ lumen, fileName, contents }: { lumen: UseLumen; file
         </fieldset>
       )}
 
-      {changedSongs.length > 0 && (
+      {changedItems.length > 0 && (
         <fieldset disabled={busy} className="flex flex-col gap-2.5 pt-4 border-t border-border">
           <div className="text-[12.5px] text-muted wrap-anywhere">
-            Different on this computer: {changedSongs.map((song) => song.title).join(", ")}
+            Different on this computer: {changedItems.map((changedItem) => changedItem.title).join(", ")}
           </div>
           <TransferOption
-            type="radio" name="changed-songs" checked={updateSongs} label="Use the imported songs"
+            type="radio" name="changed-songs" checked={updateSongs} label={"Use the imported " + changedNoun}
             description="Also changes them in this computer's other lineups." onChange={() => setUpdateSongs(true)}
           />
           <TransferOption
             type="radio" name="changed-songs" checked={!updateSongs}
-            label="Keep this computer's songs" onChange={() => setUpdateSongs(false)}
+            label={"Keep this computer's " + changedNoun} onChange={() => setUpdateSongs(false)}
           />
         </fieldset>
       )}

@@ -12,13 +12,14 @@ import { LineupList } from "./sidebar/LineupList";
 import { SidebarFilterBar } from "./sidebar/SidebarFilterBar";
 import { SidebarTabSwitcher } from "./sidebar/SidebarTabSwitcher";
 import { SongList } from "./sidebar/SongList";
+import { SermonList } from "./sidebar/SermonList";
 import { BackgroundsPanel } from "../modals/BackgroundsPanel";
 import { ScreensSidebar } from "../screens/ScreensSidebar";
 import { getElectronDisplay } from "../electron-bridges/electronDisplay";
 import { getElectronRemote } from "../electron-bridges/electronRemote";
 import { PhonesSidebar } from "../phones/PhonesSidebar";
 
-// Songs / Bible / Lineups / Media / Screens / Phones; wide above the sidebar and slides on desktop.
+// Songs / Bible / Sermons / Lineups / Media / Screens / Phones; wide above the sidebar and slides on desktop.
 export function SidebarTabs({ lumen, wide = false }: { lumen: UseLumen; wide?: boolean }) {
   const { state, patch } = lumen;
   return (
@@ -41,6 +42,7 @@ export function Sidebar({ lumen, breakpoint }: { lumen: UseLumen; breakpoint: Br
   // The sidebar follows the browsed tab, not what's live.
   const bible = state.sidebarTab === "bible";
   const lineupsMode = state.sidebarTab === "lineups";
+  const sermonsTab = state.sidebarTab === "sermons";
   const screensTab = state.screensTabOpen && !!getElectronDisplay();
   const phonesTab = state.phonesTabOpen && !!getElectronRemote();
 
@@ -66,7 +68,7 @@ export function Sidebar({ lumen, breakpoint }: { lumen: UseLumen; breakpoint: Br
   };
 
   const tabsAbove = breakpoint === "desktop";
-  const showFilterBar = !lineupsMode && !state.mediaTabOpen && !screensTab && !phonesTab;
+  const showFilterBar = !lineupsMode && !sermonsTab && !state.mediaTabOpen && !screensTab && !phonesTab;
 
   const resultCount = bible
     ? (bibleQuery.bookQuery && visibleBibleBooks.length !== bibleBooks.length
@@ -120,6 +122,8 @@ export function Sidebar({ lumen, breakpoint }: { lumen: UseLumen; breakpoint: Br
           )}
 
           {state.sidebarTab === "songs" && <SongList lumen={lumen} />}
+
+          {sermonsTab && <SermonList lumen={lumen} canEdit={breakpoint !== "mobile"} />}
 
           {lineupsMode && !viewingLineup && <LineupList lumen={lumen} />}
 

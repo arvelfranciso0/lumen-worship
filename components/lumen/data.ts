@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import type { ChordMark } from "./song/chords";
 import type { BackgroundFraming } from "./presentation/backgroundFraming";
+import type { TransitionType } from "./hooks/useSlideTransition";
 
 // Global lyric style applied to every line on screen, set once in Settings.
 export type LyricStyle = {
@@ -89,7 +90,77 @@ export type Section = {
   // Operator-only note and optional per-slide background override for this slide.
   note?: string;
   lookId?: string;
+  // Small reference line shown under the text on the audience screen (sermon verse slides).
+  caption?: string;
+  // How this slide's video background plays; unset plays it looped and silent like any background.
+  videoPlayback?: VideoPlayback;
+  // A designed slide's text, placed freely; when set it is shown instead of `lines`, which mirror its text.
+  textBoxes?: SlideTextBox[];
+  // The text boxes' animations in play order; unset reads the older per-box animation and appearOnNext.
+  animations?: SlideAnimation[];
+  // How this slide comes onto the screen; unset uses the transition chosen for every slide.
+  transition?: SlideTransition;
 };
+
+export type SlideTransition = { type: TransitionType; durationMs: number };
+
+// A text box on a designed slide; position and size are percentages of the slide, fontSize of its height.
+export type SlideTextBox = {
+  id: string;
+  text: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  fontSize: number;
+  align: "left" | "center" | "right";
+  color: string;
+  bold?: boolean;
+  italic?: boolean;
+  // Unset uses the lyric font chosen in Settings.
+  font?: LyricFontId;
+  // Hint shown in the editor while the box is empty, like "Click to add title"; never shown to the audience.
+  placeholder?: string;
+  // Older single entrance, read only when the slide has no `animations`.
+  animation?: TextAnimation;
+  // Older "wait for Next", read only when the slide has no `animations`.
+  appearOnNext?: boolean;
+};
+
+export type TextAnimation = "fade" | "rise" | "drop" | "zoom" | "wipe";
+
+export type AnimationKind = "entrance" | "emphasis" | "exit" | "blank";
+// On Next, together with the animation before it, or once that one finishes.
+export type AnimationStart = "click" | "with" | "after";
+// The whole box, every line together, each line on its own Next, or lines, words or letters one after another.
+export type AnimationSequence = "object" | "allAtOnce" | "lineClick" | "lineAuto" | "word" | "letter";
+// What happens once it has played: hide straight away, hide on the next Next, or dim to dimColor on the next Next.
+export type AnimationAfter = "hide" | "hideNext" | "dim";
+
+// One animation on a designed slide's text box; a "blank" one fills in that box's blankIndex-th [[word]].
+export type SlideAnimation = {
+  id: string;
+  boxId: string;
+  kind: AnimationKind;
+  effect: string;
+  direction?: string;
+  start: AnimationStart;
+  durationMs: number;
+  delayMs: number;
+  sequence?: AnimationSequence;
+  // Time between lines, words or letters when they come in one after another.
+  gapMs?: number;
+  // How many times it plays; "untilNext" keeps going until the next Next.
+  repeat?: number | "untilNext";
+  after?: AnimationAfter;
+  dimColor?: string;
+  // Highlight color for Color Pulse.
+  color?: string;
+  blankIndex?: number;
+};
+
+// Play once (holding the last frame) or loop, and whether the audience screen plays its sound.
+export type VideoPlayback = { loop: boolean; sound: boolean };
 
 export type Song = {
   id: string;
@@ -121,6 +192,28 @@ export type Lineup = {
   name: string;
   entries: LineupEntry[];
 };
+
+// A saved sermon in the sermon library; each section is one slide, its note the preacher's speaker notes.
+export type Sermon = {
+  id: string;
+  title: string;
+  preacher: string;
+  // ISO date (YYYY-MM-DD), or "" when not set.
+  date: string;
+  series: string;
+  sections: Section[];
+  updatedAt: number;
+  // How its imported pages fill the screen when their shape differs; "fit" when not set.
+  slideFit?: SlideFit;
+};
+
+// How an imported slide page fills a screen of another shape: whole with black bars, cropped, or stretched.
+export type SlideFit = "fit" | "fill" | "stretch";
+export const SLIDE_FITS: SlideFit[] = ["fit", "fill", "stretch"];
+
+export function isSlideFit(value: unknown): value is SlideFit {
+  return SLIDE_FITS.includes(value as SlideFit);
+}
 
 // Which sidebar tab a product tour belongs to; shown once, then remembered.
 export type TourMode = "songs" | "bible" | "lineups";
@@ -207,6 +300,10 @@ export type CustomBackground = {
   framing?: BackgroundFraming;
   // How much it is darkened for readable text, 0 to MAX_BACKGROUND_DIM; merged in from state.backgroundDim.
   dim?: number;
+  // An imported slide design (e.g. a Canva page), kept out of the Media library.
+  forSlide?: boolean;
+  // How an imported slide design fills the screen; merged in from the sermon that shows it.
+  slideFit?: SlideFit;
 };
 
 // Which translation a Bible-compare request can actually be honoured against, or null.

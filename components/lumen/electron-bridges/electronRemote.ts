@@ -1,11 +1,12 @@
 // Bridge for the phone remote server running in the Electron main process.
 
-export type RemotePermission = "slides" | "screen" | "songs" | "lineups" | "bible" | "bibleVersion" | "addSongs";
+export type RemotePermission = "slides" | "screen" | "songs" | "sermons" | "lineups" | "bible" | "bibleVersion" | "addSongs";
 
 export const REMOTE_PERMISSION_OPTIONS: { id: RemotePermission; label: string; hint: string }[] = [
   { id: "slides", label: "Slides", hint: "Next / Previous" },
   { id: "screen", label: "Blank / Black", hint: "Hide the screen" },
   { id: "songs", label: "Songs", hint: "Play any song" },
+  { id: "sermons", label: "Sermons", hint: "Play any sermon" },
   { id: "lineups", label: "Lineups", hint: "Play lineup songs" },
   { id: "bible", label: "Bible", hint: "Show verses" },
   { id: "bibleVersion", label: "Bible version", hint: "Change translation" },
@@ -80,13 +81,14 @@ export type RemoteCommand =
   | { command: "next" | "previous" | "toggleBlank" | "toggleBlack" | "clearScreen" | "showScreen"; args: Record<string, never> }
   | { command: "goToSlide"; args: { index: number } }
   | { command: "playSong"; args: { songId: string } }
+  | { command: "playSermon"; args: { sermonId: string } }
   | { command: "playLineupEntry"; args: { lineupId: string; entryId: string } }
   // translation: the Bible version the book name belongs to; switching to it shows the verse in that version.
   | { command: "playVerse"; args: { book: string; chapter: number; verseIndex: number; translation?: string } }
   | { command: "setTranslation"; args: { code: string } };
 
 export type RemoteQuery =
-  | { requestId: number; kind: "songs" | "lineups" | "bibleTranslations"; params: Record<string, never> }
+  | { requestId: number; kind: "songs" | "sermons" | "lineups" | "bibleTranslations"; params: Record<string, never> }
   // translation: browse another installed Bible version without changing the screen.
   | { requestId: number; kind: "bibleBooks"; params: { translation?: string } }
   | { requestId: number; kind: "bibleChapter"; params: { book: string; chapter: number; translation?: string } };

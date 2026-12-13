@@ -5,6 +5,7 @@
   const TAB_DEFINITIONS = [
     { id: "live", label: "Live", permissions: ["slides", "screen"] },
     { id: "songs", label: "Songs", permissions: ["songs"] },
+    { id: "sermons", label: "Sermons", permissions: ["sermons"] },
     { id: "lineups", label: "Lineups", permissions: ["lineups"] },
     { id: "bible", label: "Bible", permissions: ["bible", "bibleVersion"] },
     { id: "add", label: "Add song", permissions: ["addSongs"] },
@@ -23,6 +24,8 @@
     activeTab: readStoredTab(),
     songs: null,
     songQuery: "",
+    sermons: null,
+    sermonQuery: "",
     lineups: null,
     openLineupId: null,
     bibleBooks: null,
@@ -299,7 +302,7 @@
     }
   }
 
-  const canPresent = () => ["slides", "screen", "songs", "lineups", "bible", "bibleVersion"].some(can);
+  const canPresent = () => ["slides", "screen", "songs", "sermons", "lineups", "bible", "bibleVersion"].some(can);
 
   function renderControl() {
     const control = session.control;
@@ -509,6 +512,7 @@
     }
     elements.livePanel.hidden = tabId !== "live";
     elements.songsPanel.hidden = tabId !== "songs";
+    elements.sermonsPanel.hidden = tabId !== "sermons";
     elements.lineupsPanel.hidden = tabId !== "lineups";
     elements.biblePanel.hidden = tabId !== "bible";
     elements.addPanel.hidden = tabId !== "add";
@@ -518,6 +522,7 @@
     elements.controls.hidden = (!can("slides") && !can("screen")) || tabId === "add";
     if (tabId === "live") renderLive();
     if (tabId === "songs") loadSongs();
+    if (tabId === "sermons") loadSermons();
     if (tabId === "lineups") loadLineups();
     if (tabId === "bible") loadBible();
     renderBackButton();
@@ -562,6 +567,7 @@
 
   function renderListsLiveMarkers() {
     if (session.activeTab === "songs") renderSongs();
+    if (session.activeTab === "sermons") renderSermons();
     if (session.activeTab === "lineups") renderLineups();
     if (session.activeTab === "bible" && session.bibleVerses) renderBible();
   }
@@ -589,6 +595,30 @@
       markLive: true,
       onSelect: () => present("playSong", { songId: song.id }, song.title, song.artist),
     })) : [createElement("div", "row-sub", "No songs found")]));
+  }
+
+  // ---- Sermons ----
+
+  // Reloads each time the tab opens, since sermons are often written during the week.
+  async function loadSermons() {
+    if (!session.sermons) elements.sermonList.replaceChildren(createElement("div", "row-sub", "Loading…"));
+    session.sermons = await runQuery("sermons");
+    renderSermons();
+  }
+
+  function renderSermons() {
+    if (!session.sermons) return;
+    const query = session.sermonQuery.trim().toLowerCase();
+    const matches = session.sermons.filter((sermon) => !query || (sermon.title + " " + sermon.subtitle).toLowerCase().includes(query));
+    const liveSongId = session.liveState && session.liveState.mode === "songs" ? session.liveState.liveSongId : null;
+    elements.sermonList.replaceChildren(...(matches.length ? matches.map((sermon) => createRow({
+      title: sermon.title,
+      subtitle: sermon.subtitle,
+      live: sermon.id === liveSongId,
+      ready: isReady("playSermon", { sermonId: sermon.id }),
+      markLive: true,
+      onSelect: () => present("playSermon", { sermonId: sermon.id }, sermon.title, sermon.subtitle),
+    })) : [createElement("div", "row-sub", session.sermons.length ? "No sermons found" : "No sermons yet")]));
   }
 
   // ---- Lineups ----
@@ -1021,6 +1051,7 @@
   }
   restoreDraft();
   elements.songSearch.addEventListener("input", () => { session.songQuery = elements.songSearch.value; renderSongs(); });
+  elements.sermonSearch.addEventListener("input", () => { session.sermonQuery = elements.sermonSearch.value; renderSermons(); });
 
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState !== "visible") return;

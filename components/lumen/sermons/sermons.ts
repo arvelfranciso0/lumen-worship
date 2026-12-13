@@ -1,0 +1,91 @@
+import type { LineupItem, Section, Sermon, SlideFit, Song } from "../data";
+import { normalizeSearchText } from "../search/songSearch.ts";
+
+const SERMON_ID_PREFIX = "sermon-";
+
+export const SERMON_CATEGORY = "Sermon";
+
+export function createSermonId(): string {
+  return SERMON_ID_PREFIX + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+}
+
+export function isSermonSongId(songId: string): boolean {
+  return songId.startsWith(SERMON_ID_PREFIX);
+}
+
+// Presents a sermon as a song so the slide, preview, lineup, and navigation paths stay shared.
+export function sermonAsSong(sermon: Sermon): Song {
+  return {
+    id: sermon.id, title: sermon.title, artist: sermon.preacher, key: "", bpm: "", cat: SERMON_CATEGORY,
+    tags: sermon.series ? [sermon.series] : [], fav: false, when: sermon.date, sections: sermon.sections,
+  };
+}
+
+// Each imported page's slide size, taken from the sermon that shows it.
+export function slideFitsByLookId(sermons: Sermon[]): Map<string, SlideFit> {
+  const fits = new Map<string, SlideFit>();
+  for (const sermon of sermons) {
+    for (const section of sermon.sections) {
+      if (section.lookId && !fits.has(section.lookId)) fits.set(section.lookId, sermon.slideFit ?? "fit");
+    }
+  }
+  return fits;
+}
+
+// "Dec 14, 2026" from "2026-12-14"; "" for a missing or malformed date.
+export function formatSermonDate(isoDate: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
+  if (!match) return "";
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  return date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+}
+
+export function sermonSubtitle(sermon: Pick<Sermon, "preacher" | "date" | "series">): string {
+  return [sermon.preacher, formatSermonDate(sermon.date), sermon.series].filter(Boolean).join(" · ");
+}
+
+// Newest dated sermons first, then undated ones by last edit.
+export function sortSermons(sermons: Sermon[]): Sermon[] {
+  return sermons.slice().sort((sermonA, sermonB) => {
+    if (sermonA.date !== sermonB.date) {
+      if (!sermonA.date) return 1;
+      if (!sermonB.date) return -1;
+      return sermonB.date.localeCompare(sermonA.date);
+    }
+    return sermonB.updatedAt - sermonA.updatedAt;
+  });
+}
+
+// Matches title, preacher, series, and every slide's text.
+export function filterSermons(sermons: Sermon[], query: string): Sermon[] {
+  const normalizedQuery = normalizeSearchText(query);
+  if (!normalizedQuery) return sermons;
+  return sermons.filter((sermon) => normalizeSearchText([
+    sermon.title, sermon.preacher, sermon.series, ...sermon.sections.flatMap((section) => [section.label, ...section.lines]),
+  ].join(" ")).includes(normalizedQuery));
+}
+
+// One slide per verse, labelled and captioned with its own reference.
+export function scriptureSlides(item: Extract<LineupItem, { type: "scripture" }>): Section[] {
+  const chapterReference = item.reference.replace(/:.*$/, "");
+  return item.verses.map((verse) => {
+    const reference = chapterReference + ":" + verse.label;
+    return {
+      label: reference, lines: [verse.text],
+      caption: reference + (item.translation ? " " + item.translation : ""),
+    };
+  });
+}
+
+// A slide with no text, notes, caption, or design; dropped when the sermon is saved.
+export function isEmptySermonSlide(section: Section): boolean {
+  return !section.lines.some((line) => line.trim()) && !section.note?.trim() && !section.caption?.trim() && !section.lookId;
+}
+
+// Splits typed slide text into lines, trimming trailing spaces and blank lines at either end.
+export function slideTextToLines(text: string): string[] {
+  const lines = text.split("\n").map((line) => line.trimEnd());
+  while (lines.length > 1 && !lines[0].trim()) lines.shift();
+  while (lines.length > 1 && !lines[lines.length - 1].trim()) lines.pop();
+  return lines;
+}

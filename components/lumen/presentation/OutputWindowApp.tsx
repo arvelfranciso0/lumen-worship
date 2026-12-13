@@ -7,6 +7,7 @@ import { getElectronDisplay, type OutputState } from "../electron-bridges/electr
 import { HighlightedLine } from "./HighlightedLine";
 import { LookBackground } from "./LookBackground";
 import { SlideCaption } from "./SlideCaption";
+import { SlideTextBoxes } from "./SlideTextBoxes";
 import {
   stageFontSize, stageLineStyle,
   STAGE_CANVAS_SCREEN, STAGE_CAPTION_BOTTOM_SCREEN, STAGE_CAPTION_RATIO, STAGE_LINE_GAP_SCREEN,
@@ -38,10 +39,11 @@ export function OutputWindowApp() {
 
   const {
     lines, lineHighlights, look, black, hidden, lyricStyle, fontClassName, scale, fit, caption,
-    slideKey, transitionType, transitionDurationMs, performanceMode, compare, layers,
+    slideKey, transitionType, transitionDurationMs, performanceMode, compare, layers, videoPlayback, textBoxes, animations, revealStep,
   } = outputState;
+  const showTextBoxes = !hidden && layers?.text !== false && !!textBoxes && textBoxes.length > 0;
   const showText = layers?.text !== false;
-  const stageLines = hidden || !showText ? [] : lines;
+  const stageLines = hidden || !showText || (textBoxes && textBoxes.length > 0) ? [] : lines;
   const slideTransitionStyle = useSlideTransition(transitionType, transitionDurationMs, performanceMode);
   // Caption text, suppressed when the slide has no visible text.
   const captionLines = compare ? compare.lines : lines;
@@ -52,7 +54,8 @@ export function OutputWindowApp() {
 
   return (
     <div className="fixed inset-0 bg-black overflow-hidden">
-      {layers?.background === false ? <div className="absolute inset-0 bg-black" /> : <LookBackground look={look} black={black} />}
+      {layers?.background === false ? <div className="absolute inset-0 bg-black" /> : <LookBackground look={look} black={black} playback={videoPlayback} audible restartKey={slideKey} />}
+      {showTextBoxes && <SlideTextBoxes key={slideKey} boxes={textBoxes} animations={animations} revealStep={revealStep ?? 0} animate style={slideTransitionStyle} className={fontClassName} />}
       <div className={cx(STAGE_CANVAS_SCREEN, fontClassName)}>
         <div key={slideKey} style={slideTransitionStyle} className={cx("flex flex-col items-center", STAGE_LINE_GAP_SCREEN)}>
           {compare && !hidden && showText ? (

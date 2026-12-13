@@ -7,6 +7,7 @@ import { ToolbarDropdown } from "../ui/ToolbarDropdown";
 import { transposeKey } from "../song/transpose";
 import { hasChords } from "../song/chords";
 import { isLineupItemSongId } from "../song/lineupItems";
+import { formatSermonDate, isSermonSongId } from "../sermons/sermons";
 import type { UseLumen } from "../useLumen";
 
 const SONG_MENU_ITEM_CLASS =
@@ -38,13 +39,22 @@ export function SongDetailsDropdown({ lumen }: { lumen: UseLumen }) {
   const onDeck = !atStartOverflow && !atEndOverflow;
   const slideCounter = slideCount && onDeck ? idx + 1 + " / " + slideCount : "—";
   const isLineupItem = isLineupItemSongId(song.id);
+  const isSermon = isSermonSongId(song.id);
 
   return (
     <ToolbarDropdown
-      label={bible ? "Passage details" : isLineupItem ? "Item details" : "Song details"}
+      label={bible ? "Passage details" : isLineupItem ? "Item details" : isSermon ? "Sermon details" : "Song details"}
       panelClassName="w-72 p-3.5 gap-2"
     >
-      {() => isLineupItem && !bible ? (
+      {() => isSermon && !bible ? (
+        <>
+          <div className="text-[15px] font-semibold tracking-[-0.01em] truncate">{song.title}</div>
+          <DetailRow label="Preacher"><span className="block truncate">{song.artist || "—"}</span></DetailRow>
+          <DetailRow label="Date">{formatSermonDate(song.when) || "—"}</DetailRow>
+          {song.tags[0] && <DetailRow label="Series"><span className="block truncate">{song.tags[0]}</span></DetailRow>}
+          <DetailRow label="Slide"><span className="font-mono">{slideCounter}</span></DetailRow>
+        </>
+      ) : isLineupItem && !bible ? (
         <>
           <div className="text-[15px] font-semibold tracking-[-0.01em] truncate">{song.title}</div>
           <DetailRow label="Type">Lineup item</DetailRow>
@@ -108,10 +118,48 @@ export function SongDetailsDropdown({ lumen }: { lumen: UseLumen }) {
   );
 }
 
+// Toolbar "Sermon ▾" dropdown: edit or delete the loaded sermon.
+function SermonToolbarActions({ lumen }: { lumen: UseLumen }) {
+  const { patch, song, deleteSermon, askConfirm } = lumen;
+  return (
+    <ToolbarDropdown label="Sermon" title={"Actions for " + song.title} panelClassName="w-52">
+      {(close) => (
+        <>
+          <button
+            onClick={() => {
+              patch((previousState) => ({
+                sidebarTab: "sermons", mediaTabOpen: false, screensTabOpen: false, phonesTabOpen: false,
+                openSermonId: song.id, sermonSlideIndex: Math.max(0, previousState.idx),
+              }));
+              close();
+            }}
+            className={SONG_MENU_ITEM_CLASS}
+          >
+            <EditIcon className="w-4 h-4 flex-none text-muted" />Edit sermon
+          </button>
+          <button
+            onClick={() => {
+              close();
+              askConfirm({
+                title: "Delete sermon?", body: song.title + " and any slides imported into it will be deleted.",
+                danger: true, onConfirm: () => deleteSermon(song.id),
+              });
+            }}
+            className={cx(SONG_MENU_ITEM_CLASS, "text-danger")}
+          >
+            <span className="w-4 flex-none text-center text-[13px] leading-none">✕</span>Delete sermon
+          </button>
+        </>
+      )}
+    </ToolbarDropdown>
+  );
+}
+
 // Toolbar "Song ▾" dropdown: edit lyrics, favorite, reprise, and delete for the loaded song.
 export function SongToolbarActions({ lumen }: { lumen: UseLumen }) {
   const { state, patch, song, duplicateSongAsReprise, toggleFavorite, deleteSong, askConfirm } = lumen;
   const isFavorite = !!state.favs[song.id];
+  if (isSermonSongId(song.id)) return <SermonToolbarActions lumen={lumen} />;
 
   return (
     <ToolbarDropdown label="Song" title={"Actions for " + song.title} panelClassName="w-52">

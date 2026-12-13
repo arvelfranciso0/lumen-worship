@@ -7,6 +7,7 @@ import { createStageScreen, MAX_STAGE_SCREENS, STAGE_PRESETS } from "../stage/st
 import type { UseLumen } from "../useLumen";
 import { displayName, displaySize } from "./displayNames";
 import { audienceDisplayName, audienceStatus, displayUses, stageStatus, type ScreenStatus } from "./screenStatus";
+import { StageCountdown } from "./StageCountdown";
 import { TeamMessage } from "./TeamMessage";
 
 const SECTION_TITLE_CLASS = "text-[11px] font-semibold tracking-[.08em] uppercase text-faint";
@@ -106,6 +107,14 @@ export function ScreensSidebar({ lumen }: { lumen: UseLumen }) {
         <div className="flex flex-col gap-2 pt-3">
           <div className="text-[12px] font-medium text-muted px-1">Message to the team</div>
           <TeamMessage message={state.stageMessage} onShow={(message) => patch({ stageMessage: message.trim() })} />
+        </div>
+        <div className="flex flex-col gap-2 pt-3">
+          <div className="text-[12px] font-medium text-muted px-1">Countdown</div>
+          <StageCountdown
+            timer={state.stageTimer}
+            patch={patch}
+            hasCountdownPiece={state.stageScreens.some((screen) => screen.elements.some((element) => element.kind === "timer"))}
+          />
         </div>
       </section>
 

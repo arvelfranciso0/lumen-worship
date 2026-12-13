@@ -4,6 +4,7 @@ import { memo, useLayoutEffect, useRef } from "react";
 import { chordPieces } from "./chordPieces";
 import { STAGE_ELEMENT_CATALOG, type StageElement } from "./stageLayout";
 import type { StageLine, StageSlide, StageState } from "./stageSnapshot";
+import { TIMER_TONE_COLORS, type TimerTone } from "./stageTimer";
 
 function LyricLine({ line, withChords }: { line: StageLine; withChords: boolean }) {
   if (!withChords || line.chords.length === 0) return <div className="min-h-[1.18em]">{line.text || " "}</div>;
@@ -48,13 +49,14 @@ const SAMPLE_SLIDE: StageSlide = {
 };
 
 // Text for a simple piece, or null for the lyric pieces.
-function textFor(element: StageElement, state: StageState, clock: string): string | null {
+function textFor(element: StageElement, state: StageState, clock: string, timerText: string): string | null {
   switch (element.kind) {
     case "section": return state.current?.label ?? "";
     case "nextSection": return state.next ? "Next: " + state.next.label : "";
     case "songInfo": return [state.songTitle, state.songKey].filter(Boolean).join(" · ");
     case "nextSong": return state.nextSong ? "Up next: " + state.nextSong : "";
     case "clock": return clock;
+    case "timer": return timerText;
     case "message": return state.message;
     case "notes": return state.notes;
     default: return null;
@@ -62,9 +64,13 @@ function textFor(element: StageElement, state: StageState, clock: string): strin
 }
 
 // One piece of a stage layout, drawn like the stage page; shows sample text when there is nothing live.
-export const StageElementView = memo(function StageElementView({ element, state, clock }: { element: StageElement; state: StageState; clock: string }) {
+// timerText and timerTone matter only to the Countdown piece; pass them to it alone so other pieces don't redraw each second.
+export const StageElementView = memo(function StageElementView({ element, state, clock, timerText = "", timerTone = "normal" }: {
+  element: StageElement; state: StageState; clock: string; timerText?: string; timerTone?: TimerTone;
+}) {
   const boxRef = useRef<HTMLDivElement>(null);
-  const liveText = textFor(element, state, clock);
+  const liveText = textFor(element, state, clock, timerText);
+  const color = element.kind === "timer" && timerTone !== "normal" ? TIMER_TONE_COLORS[timerTone] : element.color;
   const lyricSlide = element.kind === "currentLyrics" ? state.current : element.kind === "nextLyrics" ? state.next : null;
   const isLyrics = element.kind === "currentLyrics" || element.kind === "nextLyrics";
   const isEmpty = isLyrics ? !lyricSlide || lyricSlide.lines.every((line) => !line.text && line.chords.length === 0) : !liveText;
@@ -87,7 +93,8 @@ export const StageElementView = memo(function StageElementView({ element, state,
       ref={boxRef}
       className="absolute inset-0 overflow-hidden font-semibold leading-[1.18] text-left"
       style={{
-        color: element.color, textAlign: element.align, opacity: isEmpty ? 0.45 : 1,
+        color, textAlign: element.align, opacity: isEmpty ? 0.45 : 1,
+        ...(element.kind === "timer" ? { fontVariantNumeric: "tabular-nums" } : {}),
         ...(element.kind === "message" ? {
           display: "flex", alignItems: "center", padding: "0.3em 0.5em", border: "0.08em solid currentColor", borderRadius: "0.3em",
           justifyContent: { left: "flex-start", center: "center", right: "flex-end" }[element.align],

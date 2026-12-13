@@ -1,8 +1,9 @@
 "use client";
 
-import type { CSSProperties, RefObject } from "react";
+import type { CSSProperties, ReactNode, RefObject } from "react";
 import type { LookOption, LyricStyle } from "../data";
 import type { AudienceLayers } from "../electron-bridges/electronDisplay";
+import { cx } from "../cx";
 import { LookBackground } from "./LookBackground";
 import { SlideStage } from "./SlideStage";
 import type { UseLumen } from "../useLumen";
@@ -13,7 +14,7 @@ const LIVE_CAPTION_MIN_SIZE = "7px";
 // The audience-facing Live output box: current slide, plus a LIVE badge while presenting.
 export function LiveOutputBox({
   liveOutputRef, cur, curLook, black, presentingPreview, hidden, lyricStyle, fontClassName, scale,
-  transitionStyle, transitionKey, outputAspectRatio, isPresenting, audienceLayers,
+  transitionStyle, transitionKey, outputAspectRatio, isPresenting, audienceLayers, revealStep, revealTotal, headerExtra,
 }: {
   liveOutputRef: RefObject<HTMLDivElement | null>;
   cur: UseLumen["cur"];
@@ -29,12 +30,29 @@ export function LiveOutputBox({
   outputAspectRatio: number;
   isPresenting: boolean;
   audienceLayers: AudienceLayers;
+  revealStep: number;
+  revealTotal: number;
+  // Shown at the end of the header row, such as the stage countdown.
+  headerExtra?: ReactNode;
 }) {
   return (
     <div className="flex flex-col gap-2.5 flex-none">
       <div className="flex items-center gap-2.5 flex-none">
         <span className="text-[11px] font-semibold tracking-[.06em] uppercase text-faint">Live output</span>
         <span className="text-[12.5px] text-muted truncate">{cur.label}</span>
+        <span className="ml-auto" />
+        {revealTotal > 0 && (
+          <span
+            className={cx(
+              "flex-none text-[11px] font-medium px-2 py-0.5 rounded-full border",
+              revealStep < revealTotal ? "border-accent/50 text-accent" : "border-border2 text-faint"
+            )}
+            title="Next plays the slide's animations one step at a time before moving on"
+          >
+            {revealStep < revealTotal ? "Step " + revealStep + " / " + revealTotal : "All steps played"}
+          </span>
+        )}
+        {headerExtra}
       </div>
       {/* containerType "size" scales SlideStage's contents to this box's dimensions. */}
       <div
@@ -43,12 +61,24 @@ export function LiveOutputBox({
       >
         {/* Preview mode only while the single-monitor fullscreen overlay is active. */}
         {audienceLayers.background
-          ? <LookBackground look={curLook} black={black} preview={presentingPreview} />
+          ? (
+            <LookBackground
+              look={curLook}
+              black={black}
+              preview={presentingPreview}
+              playback={cur.videoPlayback}
+              restartKey={transitionKey + "|" + curLook.id}
+            />
+          )
           : <div className="absolute inset-0 bg-black" />}
         <SlideStage
           stageRef={liveOutputRef}
           selectable
           lines={audienceLayers.text ? cur.lines : []}
+          textBoxes={audienceLayers.text ? cur.textBoxes : undefined}
+          animations={cur.animations}
+          revealStep={revealStep}
+          animate
           lineHighlights={cur.lineHighlights}
           compareVerseNumber={cur.compare?.verseNumber}
           caption={audienceLayers.caption ? cur.caption : ""}

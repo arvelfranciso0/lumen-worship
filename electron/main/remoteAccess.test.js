@@ -89,3 +89,14 @@ test("secrets compare exactly", () => {
   assert.equal(secretsMatch(secret.slice(1), secret), false);
   assert.equal(secretsMatch(undefined, secret), false);
 });
+
+test("sermons need their own permission and a sermon id", () => {
+  assert.equal(checkCommand("playSermon", ["songs"]), "forbidden");
+  assert.equal(checkCommand("playSermon", ["sermons"]), "ok");
+  assert.equal(checkQuery("sermons", ["songs"]), "forbidden");
+  assert.equal(checkQuery("sermons", ["sermons"]), "ok");
+  assert.deepEqual(cleanQueryParams("sermons", {}), {});
+  assert.deepEqual(cleanCommandArgs("playSermon", { sermonId: "sermon-abc1" }), { sermonId: "sermon-abc1" });
+  assert.equal(cleanCommandArgs("playSermon", { sermonId: "custom-abc" }), null);
+  assert.deepEqual(sanitizePermissions(["sermons"]), ["slides", "screen", "sermons"]);
+});

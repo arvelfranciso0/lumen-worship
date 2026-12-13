@@ -15,6 +15,7 @@ import { useInterfaceZoom } from "./hooks/useInterfaceZoom";
 // Lazily loads each modal/overlay so its code splits into its own chunk.
 const SettingsModal = dynamic(() => import("./modals/SettingsModal").then((mod) => mod.SettingsModal), { ssr: false });
 const SongEditorModal = dynamic(() => import("./modals/SongEditorModal").then((mod) => mod.SongEditorModal), { ssr: false });
+const SermonWorkspace = dynamic(() => import("./sermonWorkspace/SermonWorkspace").then((mod) => mod.SermonWorkspace), { ssr: false });
 const LineupModal = dynamic(() => import("./modals/LineupModal").then((mod) => mod.LineupModal), { ssr: false });
 const PresentationOverlay = dynamic(() => import("./presentation/PresentationOverlay").then((mod) => mod.PresentationOverlay), { ssr: false });
 const TourOverlay = dynamic(() => import("./tour/TourOverlay").then((mod) => mod.TourOverlay), { ssr: false });
@@ -43,8 +44,12 @@ export function LumenApp(props: LumenProps) {
   const sidebarShown = lumen.state.layoutVisibility.sidebar;
   const previewShown = lumen.state.layoutVisibility.preview;
 
+  // The Sermons tab replaces the sidebar and slides with its own slide editor, except on phones.
+  const { sidebarTab, mediaTabOpen, screensTabOpen, phonesTabOpen } = lumen.state;
+  const showSermonWorkspace = !isMobile && sidebarTab === "sermons" && !mediaTabOpen && !screensTabOpen && !phonesTabOpen;
+
   // Sidebar display mode by breakpoint: inline sibling, overlay drawer, or full body.
-  const showInlineSidebar = isDesktop && sidebarShown;
+  const showInlineSidebar = isDesktop && sidebarShown && !showSermonWorkspace;
   const showDrawerSidebar = isTablet && lumen.state.sidebarDrawerOpen;
   const showMobileSidebar = isMobile && lumen.state.mobileView === "library";
   const showMain = !isMobile || lumen.state.mobileView === "slides";
@@ -70,7 +75,7 @@ export function LumenApp(props: LumenProps) {
 
       {showMobileSidebar && <Sidebar lumen={lumen} breakpoint={breakpoint} />}
 
-      {isDesktop && (sidebarShown ? (
+      {isDesktop && !showSermonWorkspace && (sidebarShown ? (
         <ResizeHandle
           axis="horizontal"
           onResizeDelta={(deltaPixels, handle) => lumen.adjustLayoutSize("sidebarWidth", deltaPixels, handle?.previousElementSibling?.getBoundingClientRect().width)}
@@ -87,7 +92,7 @@ export function LumenApp(props: LumenProps) {
 
       {showMain && (
         <main className="flex-1 flex flex-col min-w-0 min-h-0 bg-panel">
-          <MainPanel lumen={lumen} />
+          {showSermonWorkspace ? <SermonWorkspace lumen={lumen} /> : <MainPanel lumen={lumen} />}
         </main>
       )}
     </>

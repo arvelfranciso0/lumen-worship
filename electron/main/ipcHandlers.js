@@ -11,6 +11,8 @@ function registerIpcHandlers({
   ipcMain.handle("repo:deleteSong", (_event, id) => db.deleteSong(id));
   ipcMain.handle("repo:upsertLineup", (_event, lineup) => db.upsertLineup(lineup));
   ipcMain.handle("repo:deleteLineup", (_event, id) => db.deleteLineup(id));
+  ipcMain.handle("repo:upsertSermon", (_event, sermon) => db.upsertSermon(sermon));
+  ipcMain.handle("repo:deleteSermon", (_event, id) => db.deleteSermon(id));
   ipcMain.handle("repo:setSongOverride", (_event, songId, sections) => db.setSongOverride(songId, sections));
   ipcMain.handle("repo:deleteSongOverride", (_event, songId) => db.deleteSongOverride(songId));
   ipcMain.handle("repo:setPrefs", (_event, patch) => db.setPrefs(patch));

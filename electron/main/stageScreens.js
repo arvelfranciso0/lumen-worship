@@ -14,7 +14,7 @@ const STAGE_FILES = {
 const MAX_SCREENS = 8;
 const MAX_CLIENTS_PER_SCREEN = 6;
 const ELEMENT_KINDS = new Set([
-  "currentLyrics", "nextLyrics", "section", "nextSection", "songInfo", "nextSong", "clock", "message", "notes",
+  "currentLyrics", "nextLyrics", "section", "nextSection", "songInfo", "nextSong", "clock", "timer", "message", "notes",
 ]);
 const ALIGNS = new Set(["left", "center", "right"]);
 const COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
@@ -66,6 +66,11 @@ function sanitizeScreens(input) {
   return screens;
 }
 
+// Adds this computer's time so pages on other devices can count down correctly with their own clocks.
+function statePayload(state) {
+  return { ...state, serverNow: Date.now() };
+}
+
 function layoutPayload(screen) {
   return { name: screen.name, background: screen.background, blanked: screen.blanked, elements: screen.elements };
 }
@@ -114,7 +119,7 @@ function createStageHub({ pageHeaders, sendJson, writeEvent, onClientsChanged })
   function pushState(state) {
     lastState = state;
     for (const entry of entries.values()) {
-      for (const client of entry.clients) writeEvent(client, "state", state);
+      for (const client of entry.clients) writeEvent(client, "state", statePayload(state));
     }
   }
 
@@ -146,7 +151,7 @@ function createStageHub({ pageHeaders, sendJson, writeEvent, onClientsChanged })
     response.stageLocal = local;
     entry.clients.add(response);
     writeEvent(response, "layout", layoutPayload(entry.screen));
-    if (lastState) writeEvent(response, "state", lastState);
+    if (lastState) writeEvent(response, "state", statePayload(lastState));
     response.on("close", () => {
       entry.clients.delete(response);
       onClientsChanged();

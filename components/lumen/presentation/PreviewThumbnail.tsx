@@ -79,6 +79,8 @@ export function PreviewThumbnail({
         )}
         <SlideStage
           lines={slide ? slide.lines : ["—"]}
+          textBoxes={slide?.textBoxes}
+          animations={slide?.animations}
           lineHighlights={slide?.lineHighlights}
           compareVerseNumber={slide?.compare?.verseNumber}
           caption={slide?.caption ?? ""}

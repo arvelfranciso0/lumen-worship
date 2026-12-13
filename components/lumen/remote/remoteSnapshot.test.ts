@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  buildRemoteBibleBooks, buildRemoteBibleChapter, buildRemoteLineupList, buildRemoteLiveState, buildRemoteSongList,
+  buildRemoteBibleBooks, buildRemoteBibleChapter, buildRemoteLineupList, buildRemoteLiveState, buildRemoteSermonList, buildRemoteSongList,
 } from "./remoteSnapshot.ts";
 
 const BOOKS = [
@@ -65,4 +65,13 @@ test("Bible books list chapter numbers and chapters list verse labels", () => {
   assert.deepEqual(buildRemoteBibleBooks(BOOKS), [{ name: "John", testament: "New", chapters: [3] }]);
   assert.deepEqual(buildRemoteBibleChapter(BOOKS, "John", 3)?.map((verse) => verse.label), ["16", "17-18"]);
   assert.equal(buildRemoteBibleChapter(BOOKS, "John", 4), null);
+});
+
+test("sermon list is newest first with preacher and date underneath", () => {
+  const sermon = (id: string, title: string, date: string) => ({
+    id, title, preacher: "Pastor Sam", date, series: "", updatedAt: 0, sections: [{ label: "1", lines: ["Hope"] }],
+  });
+  const list = buildRemoteSermonList([sermon("sermon-old", "Older", "2026-11-01"), sermon("sermon-new", "", "2026-12-13")]);
+  assert.deepEqual(list.map((entry) => entry.title), ["Untitled sermon", "Older"]);
+  assert.equal(list[1].subtitle.includes("Pastor Sam"), true);
 });

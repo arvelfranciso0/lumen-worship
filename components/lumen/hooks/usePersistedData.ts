@@ -7,6 +7,7 @@ import { DEFAULT_LAYOUT_SIZES } from "../data";
 import { generateVideoPoster } from "../media/backgroundMedia";
 import { resolveTourSeenOnHydrate, type LumenState } from "../lumenState";
 import { migrateOutputDisplayId } from "../screens/presentPlan";
+import { unusedSlideDesignIds } from "../sermons/slideMedia";
 import { speedPctToDurationMs } from "./useSlideTransition";
 import type { PatchFn } from "./useUndoRedoHistory";
 
@@ -24,12 +25,22 @@ export function usePersistedData(state: LumenState, patch: PatchFn<LumenState>, 
         ...entry,
         language: normalizeBibleLanguage(entry.language, entry.name),
       }));
+      // Deletes slide designs left behind by removed slides; undo history doesn't survive a restart, so nothing can bring them back.
+      const unusedDesignIds = new Set(unusedSlideDesignIds({
+        customBackgrounds: data.customBackgrounds, sermons: data.sermons ?? [], customSongs: data.customSongs,
+        songOverrides: data.songOverrides, lineupSongLooks: data.prefs.lineupSongLooks ?? {}, look: data.prefs.look,
+      }));
+      for (const backgroundId of unusedDesignIds) {
+        Promise.resolve(getRepository().deleteBackground(backgroundId)).catch((error) => console.error("Failed to delete unused slide design:", error));
+      }
+      const customBackgrounds = data.customBackgrounds.filter((background) => !unusedDesignIds.has(background.id));
       // Marks this as hydration, not a user edit, so it isn't captured for undo.
       markAsHydration();
       patch({
         customSongs: [...data.customSongs].reverse(),
         lineups: [...data.lineups].reverse(),
-        customBackgrounds: [...data.customBackgrounds].reverse(),
+        sermons: data.sermons ?? [],
+        customBackgrounds: [...customBackgrounds].reverse(),
         downloadedTranslations,
         songOverrides: data.songOverrides,
         songMetaOverrides: data.songMetaOverrides,
@@ -52,7 +63,7 @@ export function usePersistedData(state: LumenState, patch: PatchFn<LumenState>, 
           : {}),
       });
       setPrefsLoaded(true);
-      data.customBackgrounds
+      customBackgrounds
         .filter((background) => background.mediaType === "video")
         .forEach((background) => {
           generateVideoPoster(background.url).then((posterUrl) => {

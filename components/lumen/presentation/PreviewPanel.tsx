@@ -17,6 +17,7 @@ import { PresentButton } from "./PresentButton";
 import { PhoneRemotesList } from "./PhoneRemotesList";
 import { OperatorNotes } from "./OperatorNotes";
 import { StageScreensStrip } from "./StageScreensStrip";
+import { CountdownChip } from "../screens/StageCountdown";
 
 // Operator screen's right-hand column: live output and navigation.
 export function PreviewPanel({ lumen, breakpoint }: { lumen: UseLumen; breakpoint: Breakpoint }) {
@@ -39,7 +40,7 @@ export function PreviewPanel({ lumen, breakpoint }: { lumen: UseLumen; breakpoin
   const curLook = useMemo(() => (cur.lookId && allLooks.find((l) => l.id === cur.lookId)) || look, [cur, allLooks, look]);
   const nxtLook = useMemo(() => (nxt?.lookId && allLooks.find((l) => l.id === nxt.lookId)) || look, [nxt, allLooks, look]);
   const prvLook = useMemo(() => (prv?.lookId && allLooks.find((l) => l.id === prv.lookId)) || look, [prv, allLooks, look]);
-  const slideTransitionStyle = useSlideTransition(state.transitionType, state.transitionDurationMs, state.performanceMode);
+  const slideTransitionStyle = useSlideTransition(lumen.liveTransition.type, lumen.liveTransition.durationMs, state.performanceMode);
 
   const liveOutputRef = useLiveSelectionTracking(lumen);
 
@@ -76,6 +77,9 @@ export function PreviewPanel({ lumen, breakpoint }: { lumen: UseLumen; breakpoin
           outputAspectRatio={outputAspectRatio}
           isPresenting={isPresenting}
           audienceLayers={state.audienceLayers}
+          revealStep={lumen.revealStep}
+          revealTotal={lumen.revealTotal}
+          headerExtra={<CountdownChip timer={state.stageTimer} patch={patch} />}
         />
 
         {/* PREVIOUS / NEXT UP */}

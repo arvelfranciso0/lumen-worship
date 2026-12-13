@@ -3,6 +3,9 @@ import type { Look } from "./data";
 // Plain black; always available, used for new standby slides.
 export const BLANK_LOOK: Look = { id: "blank", name: "Blank", kind: "Solid", swatch: "#000000", css: "#000000" };
 
+// Plain white; always available, the default sermon background in light mode.
+export const WHITE_LOOK: Look = { id: "white", name: "White", kind: "Solid", swatch: "#ffffff", css: "#ffffff" };
+
 export const LOOKS: Look[] = [
   {
     id: "midnight", name: "Midnight", kind: "Solid", swatch: "#0b0b10",

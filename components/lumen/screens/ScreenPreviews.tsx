@@ -1,22 +1,14 @@
 "use client";
 
-import { memo, useEffect, useState } from "react";
+import { memo } from "react";
 import { LookBackground } from "../presentation/LookBackground";
 import { SlideStage } from "../presentation/SlideStage";
 import { StageElementView } from "../stage/StageElementView";
+import { useStageTicker } from "../stage/useStageTicker";
 import type { StageScreen } from "../stage/stageLayout";
 import type { StageState } from "../stage/stageSnapshot";
 import type { UseLumen } from "../useLumen";
 
-function useClock() {
-  const format = () => new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  const [clock, setClock] = useState(format);
-  useEffect(() => {
-    const timer = setInterval(() => setClock(format()), 10000);
-    return () => clearInterval(timer);
-  }, []);
-  return clock;
-}
 
 // The background showing on the audience output right now.
 export function liveLookOf(lumen: UseLumen) {
@@ -37,6 +29,9 @@ export function AudiencePreview({ lumen, children }: { lumen: UseLumen; children
       {layers.background ? <LookBackground look={curLook} black={state.black} preview /> : <div className="absolute inset-0 bg-black" />}
       <SlideStage
         lines={layers.text ? cur.lines : []}
+        textBoxes={layers.text ? cur.textBoxes : undefined}
+        animations={cur.animations}
+        revealStep={lumen.revealStep}
         lineHighlights={cur.lineHighlights}
         compareVerseNumber={cur.compare?.verseNumber}
         caption={layers.caption ? cur.caption : ""}
@@ -53,7 +48,7 @@ export function AudiencePreview({ lumen, children }: { lumen: UseLumen; children
 
 // A stage screen's layout filled with what is live now.
 export const StagePreview = memo(function StagePreview({ screen, stageState }: { screen: StageScreen; stageState: StageState }) {
-  const clock = useClock();
+  const { clock, timerText, timerTone } = useStageTicker(stageState.timer);
   return (
     <div
       data-stage-canvas
@@ -71,7 +66,12 @@ export const StagePreview = memo(function StagePreview({ screen, stageState }: {
           className="absolute"
           style={{ left: element.x + "%", top: element.y + "%", width: element.w + "%", height: element.h + "%" }}
         >
-          <StageElementView element={element} state={stageState} clock={clock} />
+          <StageElementView
+            element={element}
+            state={stageState}
+            clock={clock}
+            {...(element.kind === "timer" ? { timerText, timerTone } : {})}
+          />
         </div>
       ))}
     </div>

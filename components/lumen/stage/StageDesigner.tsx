@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { cx } from "../cx";
 import { StageElementView } from "./StageElementView";
+import { useStageTicker } from "./useStageTicker";
 import {
   defaultElement, elementLabel, moveElement, resizeElement, STAGE_ELEMENT_CATALOG,
   type StageAlign, type StageElement, type StageElementKind, type StageScreen,
@@ -17,15 +18,6 @@ const ALIGN_OPTIONS: { value: StageAlign; label: string }[] = [
 
 const PANEL_LABEL_CLASS = "text-[11px] font-semibold tracking-[.08em] uppercase text-muted";
 
-function useClock() {
-  const format = () => new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  const [clock, setClock] = useState(format);
-  useEffect(() => {
-    const timer = setInterval(() => setClock(format()), 10000);
-    return () => clearInterval(timer);
-  }, []);
-  return clock;
-}
 
 // Drag-and-drop editor for one stage screen: move and resize pieces, choose what shows and how it looks.
 export function StageDesigner({
@@ -39,7 +31,7 @@ export function StageDesigner({
   const canvasRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<Drag | null>(null);
   const [selectedKind, setSelectedKind] = useState<StageElementKind | null>(null);
-  const clock = useClock();
+  const { clock, timerText, timerTone } = useStageTicker(stageState.timer);
   const selected = screen.elements.find((element) => element.kind === selectedKind) ?? null;
 
   // Clicking anywhere outside the canvas and its settings lets go of the selected piece.
@@ -164,7 +156,12 @@ export function StageDesigner({
                 )}
                 style={{ left: element.x + "%", top: element.y + "%", width: element.w + "%", height: element.h + "%" }}
               >
-                <StageElementView element={element} state={stageState} clock={clock} />
+                <StageElementView
+                  element={element}
+                  state={stageState}
+                  clock={clock}
+                  {...(element.kind === "timer" ? { timerText, timerTone } : {})}
+                />
                 {isSelected && (
                   <>
                     <span className="absolute left-0 -top-5 px-1.5 rounded-t-1 bg-accent text-white text-[10.5px] leading-5 whitespace-nowrap pointer-events-none">

@@ -3,7 +3,7 @@
 import { useMemo, useRef } from "react";
 import { cx } from "../cx";
 import { isCustomBackground, LOOK_CATEGORIES } from "../data";
-import { BLANK_LOOK } from "../sampleLooks";
+import { BLANK_LOOK, WHITE_LOOK } from "../sampleLooks";
 import { isLineupItemSongId } from "../song/lineupItems";
 import { InteractiveButton } from "../ui/Interactive";
 import { ApplyToAllIcon, ApplyToRemainingIcon, UploadIcon } from "../ui/icons";
@@ -16,7 +16,7 @@ const BACKGROUND_ACTION_CLASS =
 // Backgrounds library shown in the sidebar's Media tab.
 export function BackgroundsPanel({ lumen }: { lumen: UseLumen }) {
   const {
-    state, patch, bible, idx, cur, slideCount, allLooks, addBackground, deleteBackground, askConfirm,
+    state, patch, bible, idx, cur, slideCount, pickableLooks, addBackground, deleteBackground, askConfirm,
     setSlideLook, applySlideLookToLabel, applyLookToAllSlides, outputAspectRatio, song,
   } = lumen;
   const backgroundFileInputRef = useRef<HTMLInputElement>(null);
@@ -54,10 +54,10 @@ export function BackgroundsPanel({ lumen }: { lumen: UseLumen }) {
     patch((previousState) => ({ deletedLookIds: [...previousState.deletedLookIds, id] }));
   };
 
-  const filteredLooks = useMemo(() => category === "All" ? allLooks : allLooks.filter((lookOption) => {
+  const filteredLooks = useMemo(() => category === "All" ? pickableLooks : pickableLooks.filter((lookOption) => {
     const custom = isCustomBackground(lookOption);
     return custom ? category === (lookOption.mediaType === "video" ? "Video" : "Image") : lookOption.kind === category;
-  }), [category, allLooks]);
+  }), [category, pickableLooks]);
 
   return (
     <div
@@ -164,7 +164,7 @@ export function BackgroundsPanel({ lumen }: { lumen: UseLumen }) {
                 )}
                 <span title={lookOption.name} className="text-[11px] truncate w-full text-left">{lookOption.name}</span>
               </button>
-              {lookOption.id !== BLANK_LOOK.id && <button
+              {lookOption.id !== BLANK_LOOK.id && lookOption.id !== WHITE_LOOK.id && <button
                 onClick={(clickEvent) => {
                   clickEvent.stopPropagation();
                   if (custom) {

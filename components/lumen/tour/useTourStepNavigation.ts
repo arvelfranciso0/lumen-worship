@@ -26,9 +26,9 @@ export function useTourStepNavigation(lumen: UseLumen) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.tourMode]);
 
-  // Auto-starts the tour the first time a mode is entered.
+  // Auto-starts the tour the first time a mode is entered; the Sermons tab has no tour.
   useEffect(() => {
-    if (!prefsLoaded || state.tourMode) return;
+    if (!prefsLoaded || state.tourMode || state.sidebarTab === "sermons") return;
     if (state.tourSeen[state.sidebarTab] || startedModesRef.current.has(state.sidebarTab)) return;
     startedModesRef.current.add(state.sidebarTab);
     patch({ tourMode: state.sidebarTab, tourStep: 0 });

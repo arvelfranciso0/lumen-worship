@@ -70,7 +70,9 @@ test("a stage page needs the right key and gets the layout and last state", () =
   assert.equal(hub.connectedCounts().abc123, 1);
 
   hub.pushState({ message: "again" });
-  assert.deepEqual(client.events.at(-1), { eventName: "state", data: { message: "again" } });
+  assert.equal(client.events.at(-1).eventName, "state");
+  assert.equal(client.events.at(-1).data.message, "again");
+  assert.ok(Math.abs(client.events.at(-1).data.serverNow - Date.now()) < 1000);
 });
 
 test("layout edits reach open pages; deleting or re-keying a screen closes them", () => {
@@ -101,7 +103,8 @@ test("stopping Wi-Fi closes only network pages; windows on this computer are not
   assert.equal(networkClient.ended, true);
   assert.equal(localClient.ended, false);
   hub.pushState({ message: "still here" });
-  assert.deepEqual(localClient.events.at(-1), { eventName: "state", data: { message: "still here" } });
+  assert.equal(localClient.events.at(-1).eventName, "state");
+  assert.equal(localClient.events.at(-1).data.message, "still here");
 
   hub.closeAll("stopped");
   assert.equal(localClient.ended, true);

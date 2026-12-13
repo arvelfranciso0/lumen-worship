@@ -10,6 +10,7 @@ import { chordSummary, hasChords } from "../song/chords";
 import { isLineupItemSongId, lineupItemTitle } from "../song/lineupItems";
 import { EditIcon, TrashIcon } from "../ui/icons";
 import { BLANK_LOOK } from "../sampleLooks";
+import { formatSermonDate, isSermonSongId } from "../sermons/sermons";
 import type { UseLumen } from "../useLumen";
 
 // Minimum caption font size for the thumbnail-sized slide preview.
@@ -62,7 +63,9 @@ export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
   const lineupName = lineupScope ? state.lineups.find((lineup) => lineup.id === lineupScope.lineupId)?.name : undefined;
   const heading = bible
     ? { title: state.book + " " + state.chapter, details: [shortTransLabel(state.trans)] }
-    : { title: song.title, details: [song.artist, song.key ? "Key " + song.key : ""] };
+    : isSermonSongId(song.id)
+      ? { title: song.title, details: ["Sermon", song.artist, formatSermonDate(song.when)] }
+      : { title: song.title, details: [song.artist, song.key ? "Key " + song.key : ""] };
   // Bible verses and lineup items are shown as-is; only real songs can be rearranged.
   const songIsEditable = !bible && !isLineupItemSongId(song.id);
 
@@ -269,6 +272,8 @@ export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
                       <LookBackground look={effectiveLook || look} preview />
                       <SlideStage
                         lines={slide.lines}
+                        textBoxes={slide.textBoxes}
+                        animations={slide.animations}
                         lineHighlights={slide.lineHighlights}
                         compareVerseNumber={slide.compare?.verseNumber}
                         caption={slide.caption}

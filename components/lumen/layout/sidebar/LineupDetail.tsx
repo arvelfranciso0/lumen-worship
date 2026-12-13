@@ -6,8 +6,9 @@ import { InteractiveButton, InteractiveInput } from "../../ui/Interactive";
 import { ResizeHandle } from "../ResizeHandle";
 import { LineupStatusButtons } from "./LineupStatusButtons";
 import { ToolbarDropdown } from "../../ui/ToolbarDropdown";
-import { BibleTabIcon, EditIcon, ScreenBlankIcon } from "../../ui/icons";
+import { BibleTabIcon, EditIcon, ScreenBlankIcon, SermonsTabIcon } from "../../ui/icons";
 import { LINEUP_ITEM_TYPES } from "../../song/lineupItems";
+import { isSermonSongId } from "../../sermons/sermons";
 import type { Lineup, LineupItemType } from "../../data";
 import type { UseLumen } from "../../useLumen";
 
@@ -25,7 +26,7 @@ export function LineupDetail({
   onBack: () => void;
 }) {
   const {
-    state, patch, allSongs, findSong, lineupScope, reorderLineupSongs, addSongToLineup, addLineupItem, updateLineupItem, removeSongFromLineup,
+    state, patch, allSongs, sermonSongs, findSong, lineupScope, reorderLineupSongs, addSongToLineup, addLineupItem, updateLineupItem, removeSongFromLineup,
     renameLineup, deleteLineup, askConfirm, adjustLayoutSize,
   } = lumen;
   const [renaming, setRenaming] = useState(false);
@@ -53,10 +54,13 @@ export function LineupDetail({
     return entrySong ? [{ entry, entryIndex, song: entrySong }] : [];
   });
   const itemCount = lineup.entries.filter((entry) => entry.item).length;
-  const songCount = lineup.entries.length - itemCount;
+  const sermonCount = lineup.entries.filter((entry) => isSermonSongId(entry.songId)).length;
+  const songCount = lineup.entries.length - itemCount - sermonCount;
   const entryCount = lineup.entries.length;
   const countLabel = [
-    songCount === 1 ? "1 song" : songCount + " songs",
+    // "0 songs" only shows when the lineup is empty.
+    ...(songCount > 0 || entryCount === 0 ? [songCount === 1 ? "1 song" : songCount + " songs"] : []),
+    ...(sermonCount > 0 ? [sermonCount === 1 ? "1 sermon" : sermonCount + " sermons"] : []),
     ...(itemCount > 0 ? [itemCount === 1 ? "1 item" : itemCount + " items"] : []),
   ].join(" · ");
 
@@ -65,9 +69,10 @@ export function LineupDetail({
     else patch({ lineupItemDialog: { lineupId: lineup.id, entryId: null } });
   };
 
+  const library = [...allSongs, ...sermonSongs];
   const filteredLibrary = libraryQuery.trim()
-    ? allSongs.filter((songEntry) => (songEntry.title + " " + songEntry.artist).toLowerCase().includes(libraryQuery.trim().toLowerCase()))
-    : allSongs;
+    ? library.filter((songEntry) => (songEntry.title + " " + songEntry.artist).toLowerCase().includes(libraryQuery.trim().toLowerCase()))
+    : library;
 
   const commitRename = () => {
     const trimmed = nameDraft.trim();
@@ -151,14 +156,16 @@ export function LineupDetail({
           )}
         >
           <div className="text-[13px] font-semibold text-text">Nothing in this lineup yet</div>
-          <div className="text-[12px] leading-normal">Drag songs in from &ldquo;All songs&rdquo; below, or use + Add item.</div>
+          <div className="text-[12px] leading-normal">Drag songs or sermons in from the list below, or use + Add item.</div>
         </div>
       ) : (
         <div className="flex flex-col gap-1.5">
           {lineupSongs.map(({ entry, entryIndex, song: lineupSong }) => {
             const on = lineupScope?.lineupId === lineup.id && lineupScope.entryId === entry.id;
             const isDragging = draggedSongIndex === entryIndex;
-            const ItemIcon = entry.item ? LINEUP_ITEM_ICONS[entry.item.type] ?? ScreenBlankIcon : null;
+            const ItemIcon = entry.item
+              ? LINEUP_ITEM_ICONS[entry.item.type] ?? ScreenBlankIcon
+              : isSermonSongId(entry.songId) ? SermonsTabIcon : null;
             const itemTypeLabel = entry.item ? LINEUP_ITEM_TYPES.find((option) => option.type === entry.item?.type)?.label ?? "Standby" : "";
             const isEditableItem = entry.item?.type === "scripture";
             const isStandby = entry.item?.type === "standby";
@@ -285,7 +292,7 @@ export function LineupDetail({
             className="flex items-center gap-1.5 flex-1 min-w-0 border-none bg-transparent cursor-pointer p-[6px_2px] text-[11px] font-semibold tracking-[.06em] uppercase text-faint"
           >
             <span className={cx("transition-transform", libraryOpen && "rotate-90")}>▸</span>
-            All songs — drag to add
+            Songs &amp; sermons — drag to add
           </button>
           {/* Creates a new song directly from the lineup library. */}
           <InteractiveButton
@@ -301,7 +308,7 @@ export function LineupDetail({
             <InteractiveInput
               value={libraryQuery}
               onChange={(changeEvent) => setLibraryQuery(changeEvent.target.value)}
-              placeholder="Search songs"
+              placeholder="Search songs and sermons"
               className="h-7.5 px-2 rounded-2 border border-border bg-panel2 text-[12px] outline-none"
             />
             <div className="flex flex-col gap-1 overflow-y-auto" style={{ height: state.layoutSizes.lineupLibraryHeight }}>
@@ -313,6 +320,7 @@ export function LineupDetail({
                   onDragEnd={() => setDraggedLibrarySongId(null)}
                   className="flex items-center gap-2 p-[7px_8px] rounded-2 border border-border bg-panel2 cursor-grab active:cursor-grabbing"
                 >
+                  {isSermonSongId(songEntry.id) && <SermonsTabIcon className="w-3.5 h-3.5 flex-none text-accent" />}
                   <span className="flex-1 min-w-0 truncate text-[12.5px]">{songEntry.title}</span>
                   <span className="text-[11px] text-muted truncate">{songEntry.artist}</span>
                   <button
@@ -325,7 +333,7 @@ export function LineupDetail({
                 </div>
               ))}
               {filteredLibrary.length === 0 && (
-                <div className="text-[11.5px] text-faint p-[8px_2px]">No songs match “{libraryQuery.trim()}”.</div>
+                <div className="text-[11.5px] text-faint p-[8px_2px]">Nothing matches “{libraryQuery.trim()}”.</div>
               )}
             </div>
           </div>

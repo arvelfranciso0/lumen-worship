@@ -5,6 +5,7 @@ import { getRepository } from "@/lib/repository";
 import { LOOKS, MAX_BACKGROUND_DIM } from "../data";
 import { downscaleImage, generateVideoPoster, MAX_BACKGROUND_IMAGE_DIMENSION } from "../media/backgroundMedia";
 import type { LumenState } from "../lumenState";
+import type { ImportedPage } from "../sermons/slideImport";
 import { clampFraming, hasManualPosition, type BackgroundFraming } from "../presentation/backgroundFraming";
 import type { PatchFn } from "./useUndoRedoHistory";
 
@@ -53,6 +54,32 @@ export function useBackgroundLibrary(patch: PatchFn<LumenState>) {
     });
   }, [patch]);
 
+  // Stores one imported design page as a slide background, kept out of the Media library; returns its id.
+  const addSlideDesign = useCallback(async (page: ImportedPage): Promise<string> => {
+    const backgroundId = "bg-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const { blob, mimeType } = page.mediaType === "image"
+      ? await downscaleImage(page.data, MAX_BACKGROUND_IMAGE_DIMENSION, { keepIfSmall: true, quality: 0.92 })
+      : { blob: page.data, mimeType: page.mimeType };
+    await getRepository().addBackground({
+      id: backgroundId, name: page.name, mediaType: page.mediaType, mimeType, data: await blob.arrayBuffer(), forSlide: true,
+    });
+    const objectUrl = URL.createObjectURL(blob);
+    patch((previousState) => ({
+      customBackgrounds: [
+        ...previousState.customBackgrounds,
+        { id: backgroundId, name: page.name, mediaType: page.mediaType, url: objectUrl, forSlide: true },
+      ],
+    }));
+    if (page.mediaType === "video") {
+      generateVideoPoster(objectUrl).then((posterUrl) => {
+        patch((previousState) => ({
+          customBackgrounds: previousState.customBackgrounds.map((entry) => (entry.id === backgroundId ? { ...entry, posterUrl } : entry)),
+        }));
+      }).catch((error) => console.error("Failed to generate poster for slide design " + backgroundId + ":", error));
+    }
+    return backgroundId;
+  }, [patch]);
+
   const deleteBackground = useCallback((backgroundId: string) => {
     getRepository().deleteBackground(backgroundId);
     patch((previousState) => ({
@@ -87,5 +114,5 @@ export function useBackgroundLibrary(patch: PatchFn<LumenState>) {
     }));
   }, [patch]);
 
-  return { addBackground, deleteBackground, setBackgroundFraming, previewBackgroundFraming, setBackgroundDim };
+  return { addBackground, addSlideDesign, deleteBackground, setBackgroundFraming, previewBackgroundFraming, setBackgroundDim };
 }
