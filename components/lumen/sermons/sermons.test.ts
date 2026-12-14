@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Sermon } from "../data";
 import {
-  createSermonId, filterSermons, isEmptySermonSlide, isSermonSongId, modifiedLabel, recentSermons, scriptureSlides, sermonAsSong, slideFitsByLookId, slideTextToLines, sortSermons,
+  createSermonId, filterSermons, isEmptySermonSlide, isSermonSongId, modifiedLabel, nextSermonName, recentSermons, scriptureSlides, sermonAsSong, slideFitsByLookId, slideTextToLines, sortSermons, isUntouched, slidesKey,
 } from "./sermons.ts";
 
 function makeSermon(id: string, title: string, date: string, updatedAt = 0): Sermon {
@@ -76,4 +76,19 @@ test("date modified reads today, yesterday, or the date", () => {
   assert.match(modifiedLabel(new Date(2026, 11, 14, 9, 5).getTime(), now), /^Today, 9:05\sAM$/);
   assert.match(modifiedLabel(new Date(2026, 11, 13, 23, 30).getTime(), now), /^Yesterday, 11:30\sPM$/);
   assert.equal(modifiedLabel(new Date(2026, 11, 9, 12, 0).getTime(), now), "Dec 9, 2026");
+});
+
+test("a new sermon is named one past the highest Sermon N", () => {
+  assert.equal(nextSermonName([]), "Sermon 1");
+  assert.equal(nextSermonName([{ title: "Sermon 1" }, { title: "Grace" }, { title: "Sermon 4" }, { title: "Sermon 2b" }]), "Sermon 5");
+});
+
+test("slidesKey tells untouched slides from changed ones", () => {
+  const slides = [{ label: "Title", lines: ["Sermon"] }, { label: "Point", lines: ["One"], note: "Pause" }];
+  const key = slidesKey(slides);
+  assert.equal(slidesKey(JSON.parse(JSON.stringify(slides))), key);
+  assert.ok(isUntouched(key, slides));
+  assert.ok(!isUntouched(key, [slides[0], { ...slides[1], lines: ["Two"] }]));
+  assert.ok(!isUntouched(key, slides.slice(0, 1)));
+  assert.ok(!isUntouched(undefined, slides));
 });

@@ -19,7 +19,7 @@ export type Mode = "songs" | "bible" | "lineups";
 // Sidebar tabs: every mode, plus the sermon library (whose sermons go live in "songs" mode).
 export type SidebarTab = Mode | "sermons";
 
-export type SermonRibbonTab = "file" | "home" | "insert" | "design" | "transitions" | "animations" | "slideShow" | "playback" | "tableDesign" | "tableLayout";
+export type SermonRibbonTab = "file" | "templates" | "home" | "insert" | "design" | "transitions" | "animations" | "slideShow" | "playback" | "tableDesign" | "tableLayout";
 
 export type ConfirmDialogState = {
   title: string;
@@ -35,7 +35,7 @@ export type LineupScope = { lineupId: string; entryId: string };
 const TOUR_SEEN_DEFAULT: TourSeenFlags = { songs: false, bible: false, lineups: false };
 
 // The song editor's tabs: Lyrics and Chords, plus the slide editor's own tabs.
-export type SongEditorTab = "lyrics" | "home" | "insert" | "design" | "transitions" | "animations" | "playback" | "chords";
+export type SongEditorTab = "templates" | "lyrics" | "home" | "insert" | "design" | "transitions" | "animations" | "playback" | "chords";
 
 // The key LumenState.reveal uses for one slide of one song.
 export const revealKeyOf = (songId: string, slideIndex: number) => songId + "|" + slideIndex;

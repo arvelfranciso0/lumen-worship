@@ -103,13 +103,15 @@ function createDb(dbPath) {
 
     upsertSermon(sermon) {
       db.prepare(
-        `INSERT INTO sermons (id, title, preacher, sermon_date, series, sections, updated_at, slide_fit) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO sermons (id, title, preacher, sermon_date, series, sections, updated_at, slide_fit, template_id, untouched_key)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
            title=excluded.title, preacher=excluded.preacher, sermon_date=excluded.sermon_date, series=excluded.series,
-           sections=excluded.sections, updated_at=excluded.updated_at, slide_fit=excluded.slide_fit`
+           sections=excluded.sections, updated_at=excluded.updated_at, slide_fit=excluded.slide_fit,
+           template_id=excluded.template_id, untouched_key=excluded.untouched_key`
       ).run(
         sermon.id, sermon.title, sermon.preacher, sermon.date, sermon.series, JSON.stringify(sermon.sections), sermon.updatedAt,
-        sermon.slideFit ?? null
+        sermon.slideFit ?? null, sermon.templateId ?? null, sermon.untouchedKey ?? null
       );
     },
 

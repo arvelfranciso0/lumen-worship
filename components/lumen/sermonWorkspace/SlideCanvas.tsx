@@ -677,7 +677,16 @@ export function SlideCanvas({ lumen, editor, showStepBadges }: { lumen: UseLumen
   };
 
   return (
-    <div className="flex-1 min-h-0 min-w-0 flex items-center justify-center p-[18px_24px]" style={{ containerType: "size" }}>
+    <div
+      className="flex-1 min-h-0 min-w-0 flex items-center justify-center p-[18px_24px]"
+      style={{ containerType: "size" }}
+      onPointerDown={(pointerEvent) => {
+        if (pointerEvent.target !== pointerEvent.currentTarget) return;
+        editor.selectBox(null);
+        editor.selectPlainText(null);
+        editor.setPainterSourceId(null);
+      }}
+    >
       <div
         ref={slideRef}
         tabIndex={0}
@@ -817,7 +826,7 @@ export function SlideCanvas({ lumen, editor, showStepBadges }: { lumen: UseLumen
                   <SlideTextBoxView box={{ ...shownBox(box), x: 0, y: 0, w: 100, h: 100, rotation: undefined }} />
                 ) : (
                   <div
-                    className="absolute inset-0 flex flex-col opacity-45 leading-[1.15]"
+                    className={cx("absolute inset-0 flex flex-col opacity-45 leading-[1.15]", fontClassOfStyle(boxCharStyle(box)))}
                     style={{ ...boxTextStyle(shownBox(box)), justifyContent: VERTICAL_ALIGNMENT[box.verticalAlign ?? "middle"] }}
                   >
                     {box.placeholder || "Click to add text"}

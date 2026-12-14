@@ -36,6 +36,8 @@ function rowToSermon(row) {
     id: row.id, title: row.title || "", preacher: row.preacher || "", date: row.sermon_date || "", series: row.series || "",
     sections: JSON.parse(row.sections || "[]"), updatedAt: row.updated_at || 0,
     ...(SLIDE_FITS.includes(row.slide_fit) ? { slideFit: row.slide_fit } : {}),
+    ...(row.template_id ? { templateId: row.template_id } : {}),
+    ...(row.untouched_key ? { untouchedKey: row.untouched_key } : {}),
   };
 }
 

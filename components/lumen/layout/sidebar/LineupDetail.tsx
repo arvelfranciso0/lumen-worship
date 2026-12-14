@@ -297,7 +297,7 @@ export function LineupDetail({
           </button>
           {/* Creates a new song directly from the lineup library. */}
           <InteractiveButton
-            onClick={() => patch({ songEditorOpen: true, songEditorMode: "create", songEditorTab: "lyrics" })}
+            onClick={() => patch({ songEditorOpen: true, songEditorMode: "create", songEditorTab: "templates" })}
             title="Create a new song"
             className="flex-none border-none bg-transparent cursor-pointer p-[6px_2px] text-[11px] font-semibold tracking-[.02em] text-accent hover:text-text"
           >

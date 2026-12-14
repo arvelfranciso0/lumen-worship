@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cx } from "../cx";
-import { fontClassOf, isCustomBackground } from "../data";
+import { fontClassOf, isCustomBackground, type SongStyle } from "../data";
 import type { SongEditorTab } from "../lumenState";
 import { SongEditorLyricsField } from "../modals/SongEditorLyricsField";
 import { SongEditorMetadataFields } from "../modals/SongEditorMetadataFields";
@@ -23,7 +23,7 @@ import { useSlideEditor, type SermonInfo, type SlideDisplay, type SlideSource } 
 import { useSermonShortcuts } from "../sermonWorkspace/useSermonShortcuts";
 import { useSlideImport } from "../sermonWorkspace/useSlideImport";
 import { useTextFieldMenu } from "../sermonWorkspace/useTextFieldMenu";
-import { themedSections, themeIdOf } from "../song/slideThemes";
+import { schemeOfLook, themedSections, themeIdOf } from "../song/slideThemes";
 import { sameSongStyle, SYSTEM_SONG_STYLE } from "../song/songStyle";
 import type { UseLumen } from "../useLumen";
 import { Ribbon, type RibbonTab } from "../workspace/Ribbon";
@@ -31,9 +31,12 @@ import { RibbonButton } from "../workspace/RibbonParts";
 import { SlideRailHeader } from "../workspace/SlideRail";
 import { SongChordSheet, SongChordsRibbon } from "./SongChords";
 import { SongLyricsRibbon } from "./SongLyricsRibbon";
+import { SongTemplateGallery } from "./SongTemplateGallery";
 import { leaveSongEditor, setSongEditorChangesCheck } from "./songEditorLeave";
+import { useRegisterPresentTarget } from "../workspace/presentTarget";
 
 const TABS: RibbonTab<SongEditorTab>[] = [
+  { id: "templates", label: "Templates", noCommands: true },
   { id: "lyrics", label: "Lyrics" },
   { id: "home", label: "Home" },
   { id: "insert", label: "Insert" },
@@ -97,10 +100,22 @@ export function SongWorkspace({ lumen }: { lumen: UseLumen }) {
   const hasVideo = !!editor.section?.lookId && isCustomBackground(look) && look.mediaType === "video";
   const tabs = hasVideo ? [...TABS.slice(0, -1), PLAYBACK_TAB, TABS[TABS.length - 1]] : TABS;
   const tab = tabs.some((candidate) => candidate.id === state.songEditorTab) ? state.songEditorTab : "home";
-  const editingSlides = tab !== "lyrics" && tab !== "chords";
+  const editingSlides = tab !== "lyrics" && tab !== "chords" && tab !== "templates";
 
   const selectTab = (tabId: SongEditorTab) => { editor.flush(); patch({ songEditorTab: tabId }); };
-  const save = () => { editor.flush(); form.submit(); };
+  // Templates has no command row to show a problem in, so a missing title is shown on Lyrics.
+  const save = () => {
+    editor.flush();
+    if (tab === "templates" && !form.title.trim()) selectTab("lyrics");
+    return form.submit();
+  };
+  // Present (and F5) saves the song, then shows it from its first slide.
+  const saveAndPresent = () => {
+    if (lumen.isPresenting || !save()) return;
+    patch((previousState) => ({ idx: 0, reveal: { key: "", step: 0 }, mode: previousState.mode === "bible" ? "songs" : previousState.mode }));
+    lumen.startPresenting();
+  };
+  useRegisterPresentTarget("Save this song and present it from the start (F5)", saveAndPresent);
   const cancel = () => leaveSongEditor(lumen, () => { editor.discard(); form.close(); });
 
   // Themes set the song's design (Lumen's is no design of its own); slides drop their own backgrounds (imported pages stay)
@@ -125,6 +140,12 @@ export function SongWorkspace({ lumen }: { lumen: UseLumen }) {
       form.setStyle(style);
       editor.updateSlides((previous) => previous.map((slide, slideIndex) => ({ ...slide, section: themed[slideIndex] ?? slide.section })));
     },
+  };
+
+  // A template sets the song's design; a new song with no words yet goes on to Lyrics.
+  const pickTemplate = (style: SongStyle) => {
+    themes.pick(style, schemeOfLook(style.lookId));
+    if (!form.isEdit && !form.lyricsText.trim()) selectTab("lyrics");
   };
 
   const title = form.title.trim() || (form.isEdit ? form.song.title : "New song");
@@ -160,7 +181,7 @@ export function SongWorkspace({ lumen }: { lumen: UseLumen }) {
               onClick={save}
               className="h-7 px-3.5 rounded-2 border-none bg-accent text-white text-[12px] font-semibold cursor-pointer"
             >
-              {form.isEdit ? "Save changes" : "Add song"}
+              Save
             </button>
           </>
         )}
@@ -260,6 +281,8 @@ export function SongWorkspace({ lumen }: { lumen: UseLumen }) {
               </div>
             </div>
           )}
+
+          {tab === "templates" && <SongTemplateGallery lumen={lumen} style={form.style} onPick={pickTemplate} />}
 
           {tab === "chords" && <SongChordSheet sections={form.sections} onGoToLyrics={() => selectTab("lyrics")} />}
 

@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { cx } from "../cx";
 import type { Sermon } from "../data";
 import { SERMON_FILE_EXTENSION } from "../lineups/lineupFile";
-import { formatSermonDate, modifiedLabel, recentSermons, sermonSubtitle } from "../sermons/sermons";
+import { modifiedLabel, recentSermons, sermonSubtitle } from "../sermons/sermons";
 import {
   BackArrowIcon, BackstageHomeIcon, CloseFileIcon, ExportFileIcon, ImportFileIcon, InfoIcon, NewFileIcon, OpenFolderIcon,
 } from "../workspace/ribbonIcons";
@@ -20,7 +20,77 @@ type BackstagePage = "home" | "new" | "open" | "info" | "export";
 const RECENT_COUNT = 8;
 
 // The open sermon, when the File tab is shown over its editor.
-export type BackstageDocument = { sermon: Sermon; editor: SermonEditor; onBack: () => void; onEditInfo: () => void };
+export type BackstageDocument = { sermon: Sermon; editor: SermonEditor; onBack: () => void };
+
+// The open sermon's name: Enter or leaving the field saves it; Esc first puts back an unsaved change, then leaves File.
+function SermonNameField({ editor }: { editor: SermonEditor }) {
+  const saved = editor.info.title;
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = () => {
+    if (draft === null) return;
+    const trimmed = draft.trim();
+    if (trimmed && trimmed !== saved) editor.updateInfo({ title: trimmed });
+    setDraft(null);
+  };
+  const onKeyDown = (keyEvent: KeyboardEvent<HTMLInputElement>) => {
+    if (keyEvent.key === "Enter") commit();
+    if (keyEvent.key === "Escape" && draft !== null && draft !== saved) { keyEvent.stopPropagation(); setDraft(null); }
+  };
+  return (
+    <label className="flex flex-col gap-1.5">
+      <span className="text-[12px] text-muted">Name</span>
+      <input
+        value={draft ?? saved}
+        onChange={(changeEvent) => setDraft(changeEvent.target.value)}
+        onBlur={commit}
+        onKeyDown={onKeyDown}
+        aria-label="Sermon name"
+        className="h-10 px-3 rounded-2 border border-border bg-panel2 text-text text-[16px] font-semibold outline-none hover:border-border2 focus:border-accent"
+      />
+    </label>
+  );
+}
+
+// Asks for a sermon's new name; an empty or unchanged name renames nothing.
+function RenameSermonDialog({ name, onRename, onCancel }: { name: string; onRename: (title: string) => void; onCancel: () => void }) {
+  const [draft, setDraft] = useState(name);
+  const submit = () => {
+    const trimmed = draft.trim();
+    if (trimmed && trimmed !== name) onRename(trimmed); else onCancel();
+  };
+  return (
+    <div
+      className="fixed inset-0 z-160 bg-[rgba(6,6,8,.6)] backdrop-blur-[4px] flex items-center justify-center p-6"
+      onPointerDown={(pointerEvent) => { if (pointerEvent.target === pointerEvent.currentTarget) onCancel(); }}
+      onKeyDown={(keyEvent) => { keyEvent.stopPropagation(); if (keyEvent.key === "Escape") onCancel(); }}
+    >
+      <form
+        role="dialog"
+        aria-label="Rename sermon"
+        onSubmit={(submitEvent) => { submitEvent.preventDefault(); submit(); }}
+        className="w-full max-w-[400px] rounded-4 border border-border2 bg-panel shadow-app p-5 flex flex-col gap-3 animate-[fadeUp_.18s_ease_both]"
+      >
+        <div className="text-[15px] font-semibold tracking-[-0.02em]">Rename sermon</div>
+        <input
+          autoFocus
+          value={draft}
+          onFocus={(focusEvent) => focusEvent.currentTarget.select()}
+          onChange={(changeEvent) => setDraft(changeEvent.target.value)}
+          aria-label="Sermon name"
+          className="h-9 px-2.5 rounded-2 border border-border bg-panel2 text-text text-[13px] outline-none focus:border-accent"
+        />
+        <div className="flex justify-end gap-2 pt-1">
+          <button type="button" onClick={onCancel} className="h-9 px-3.5 rounded-2.25 border border-border bg-panel text-[13px] text-muted cursor-pointer hover:text-text">
+            Cancel
+          </button>
+          <button type="submit" className="h-9 px-4 rounded-2.25 border-none bg-accent text-white text-[13px] font-semibold cursor-pointer">
+            Rename
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
 
 function greetingAt(time: number): string {
   const hour = new Date(time).getHours();
@@ -68,6 +138,7 @@ export function SermonBackstage({ lumen, sermonDocument }: { lumen: UseLumen; se
   const [now] = useState(() => Date.now());
   const [exportError, setExportError] = useState("");
   const [menu, setMenu] = useState<{ sermonId: string; position: MenuPosition } | null>(null);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
   const openSermonId = sermonDocument?.sermon.id;
   const requestMenu = (sermonId: string, position: MenuPosition) => setMenu({ sermonId, position });
 
@@ -91,6 +162,15 @@ export function SermonBackstage({ lumen, sermonDocument }: { lumen: UseLumen; se
       setExportError(error instanceof Error ? error.message : "This sermon couldn't be exported.");
     }
   };
+
+  // The open sermon is renamed through its editor so its unsaved edits keep the new name.
+  const renameSermon = (sermonId: string, title: string) => {
+    if (sermonId === openSermonId && sermonDocument) sermonDocument.editor.updateInfo({ title });
+    else lumen.renameSermon(sermonId, title);
+  };
+  const renaming = renamingId
+    ? (renamingId === openSermonId ? sermonDocument?.editor.info.title : state.sermons.find((sermon) => sermon.id === renamingId)?.title) ?? null
+    : null;
 
   // Asks, then deletes the sermon; the open one's unsaved edits are dropped first so they don't bring it back.
   const confirmDelete = (sermonId: string) => {
@@ -235,16 +315,12 @@ export function SermonBackstage({ lumen, sermonDocument }: { lumen: UseLumen; se
               <PageHeading>Info</PageHeading>
               <div className="flex gap-8 flex-wrap">
                 <div className="flex-1 min-w-[280px] flex flex-col gap-4">
-                  <div className="text-[18px] font-semibold">{sermonDocument.editor.info.title || "Untitled sermon"}</div>
+                  <SermonNameField editor={sermonDocument.editor} />
                   <dl className="m-0 grid grid-cols-[110px_1fr] gap-x-4 gap-y-2 text-[13px]">
-                    <dt className="text-muted">Preacher</dt><dd className="m-0">{sermonDocument.editor.info.preacher || "—"}</dd>
-                    <dt className="text-muted">Date</dt><dd className="m-0">{formatSermonDate(sermonDocument.editor.info.date) || "—"}</dd>
-                    <dt className="text-muted">Series</dt><dd className="m-0">{sermonDocument.editor.info.series || "—"}</dd>
                     <dt className="text-muted">Slides</dt><dd className="m-0">{sermonDocument.editor.slides.length}</dd>
                     <dt className="text-muted">Modified</dt><dd className="m-0">{modifiedLabel(sermonDocument.sermon.updatedAt, now)}</dd>
                   </dl>
                   <div className="flex gap-2">
-                    <button onClick={sermonDocument.onEditInfo} className="h-9 px-4 rounded-2.25 border-none bg-accent text-white text-[13px] font-semibold cursor-pointer">Edit details…</button>
                     <button onClick={() => confirmDelete(sermonDocument.sermon.id)} className="h-9 px-3.5 rounded-2.25 border border-border bg-panel text-[13px] text-danger cursor-pointer hover:bg-raise">Delete sermon</button>
                   </div>
                 </div>
@@ -294,13 +370,20 @@ export function SermonBackstage({ lumen, sermonDocument }: { lumen: UseLumen; se
           onClose={() => setMenu(null)}
           entries={[
             { label: menu.sermonId === openSermonId ? "Back to this sermon" : "Open", onSelect: () => openSermon(menu.sermonId) },
+            { label: "Rename…", onSelect: () => setRenamingId(menu.sermonId) },
             { label: "Export…", onSelect: () => exportSermon(menu.sermonId) },
             "separator",
             { label: "Delete…", danger: true, onSelect: () => confirmDelete(menu.sermonId) },
           ]}
         />
       )}
-      {newSermon.element}
+      {renamingId && renaming !== null && (
+        <RenameSermonDialog
+          name={renaming}
+          onCancel={() => setRenamingId(null)}
+          onRename={(title) => { renameSermon(renamingId, title); setRenamingId(null); }}
+        />
+      )}
       {importFlow.element}
     </div>
   );

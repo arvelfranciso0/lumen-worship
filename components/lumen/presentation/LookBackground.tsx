@@ -91,7 +91,7 @@ function LookMedia({ look, preview, className, style, playback, audible, restart
     return <BackgroundImage key={look.url} src={look.url} style={style} className={className} />;
   }
 
-  return <div className={className} style={{ background: look.css, ...style }} />;
+  return <div className={className} style={{ background: preview && look.still ? look.still : look.css, ...style }} />;
 }
 
 // An uploaded picture; plain black takes its place when its file can't be loaded.

@@ -6,11 +6,11 @@ import { PresentIcon, StopIcon } from "../ui/icons";
 
 // Present/Stop-presenting icon control.
 export function PresentButton({
-  isPresenting, startPresenting, stopPresenting,
+  isPresenting, startPresenting, stopPresenting, presentTitle = "Present (F5)",
 }: {
-  isPresenting: boolean; startPresenting: () => void; stopPresenting: () => void;
+  isPresenting: boolean; startPresenting: () => void; stopPresenting: () => void; presentTitle?: string;
 }) {
-  const buttonTitle = isPresenting ? "Stop presenting" : "Present (F5)";
+  const buttonTitle = isPresenting ? "Stop presenting" : presentTitle;
 
   return (
     <InteractiveButton

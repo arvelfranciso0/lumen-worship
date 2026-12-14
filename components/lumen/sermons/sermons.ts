@@ -21,6 +21,22 @@ export function sermonAsSong(sermon: Sermon): Song {
   };
 }
 
+// A short fingerprint of a sermon's slides, to tell whether they're still as a template made them.
+export function slidesKey(sections: Section[]): string {
+  const text = JSON.stringify(sections);
+  let hash = 0x811c9dc5;
+  for (let charIndex = 0; charIndex < text.length; charIndex++) {
+    hash ^= text.charCodeAt(charIndex);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(36) + "-" + text.length.toString(36);
+}
+
+// Whether the sermon's slides are still exactly as its template (or Blank) made them.
+export function isUntouched(untouchedKey: string | undefined, sections: Section[]): boolean {
+  return !!untouchedKey && slidesKey(sections) === untouchedKey;
+}
+
 // Each imported page's slide size, taken from the sermon that shows it.
 export function slideFitsByLookId(sermons: Sermon[]): Map<string, SlideFit> {
   const fits = new Map<string, SlideFit>();
@@ -45,6 +61,17 @@ export function sermonSubtitle(sermon: Pick<Sermon, "preacher" | "date" | "serie
 }
 
 // The sermons edited last, newest first, for File → Home's Recent list.
+export function todayIsoDate(): string {
+  const now = new Date();
+  return now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0");
+}
+
+// A new sermon's name: "Sermon N", one past the highest N already used.
+export function nextSermonName(sermons: Pick<Sermon, "title">[]): string {
+  const used = sermons.map((sermon) => /^Sermon (\d+)$/.exec(sermon.title.trim())).filter((match) => match !== null).map((match) => Number(match[1]));
+  return "Sermon " + (Math.max(0, ...used) + 1);
+}
+
 export function recentSermons(sermons: Sermon[], count: number): Sermon[] {
   return sermons.slice().sort((sermonA, sermonB) => sermonB.updatedAt - sermonA.updatedAt).slice(0, count);
 }

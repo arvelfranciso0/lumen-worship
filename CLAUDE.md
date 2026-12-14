@@ -144,7 +144,10 @@ On desktop and tablet, Upload song and Song ▾ → Edit song / Design open `son
 the library and slides (`state.songEditorOpen`, tab in `state.songEditorTab`); phones keep `modals/SongEditorModal.tsx`.
 Both use `useSongEditorForm`, which holds the draft (slides with their designs + the song's style) and its own undo/redo.
 The workspace runs the Sermons slide editor on that draft (`useSlideEditor` with a `SlideSource` whose `save` writes the
-draft) and reuses the Sermons ribbon tabs: Lyrics (details and lyrics; .txt import, section names), Home (the same Font and
+draft) and reuses the Sermons ribbon tabs after its own Templates tab, where new songs open (`SongTemplateGallery.tsx`:
+`SONG_TEMPLATES` in `song/songTemplates.ts`, a moving background plus lyric font and style, grouped by label with a color dot
+per tint; `songTemplateOf` finds the template and tint a design came from; picking one goes on to Lyrics when there are no
+words yet; a card opens a preview with the moving background and its colors, and Use this template picks it), then Lyrics (details and lyrics; .txt import, section names), Home (the same Font and
 Paragraph groups as sermons; a plain slide's clicked lyrics become a box when formatted), Insert (backgrounds live here in both
 editors, `ribbon/BackgroundGroup.tsx`: a gallery and a More menu, `workspace/BackgroundMenu.tsx`, with no apply
 buttons), Design, Transitions, Animations,
@@ -168,6 +171,9 @@ every renderer passes them through `lyricStyleOn(lyricStyle, look)` (`presentati
 background and white on any other, like PowerPoint's automatic text color, so a slide's own background keeps light text.
 A lyric outline comes from `lyricOutlineStyle` (same file): sized in em and drawn behind the letters, so small previews stay readable.
 Its text boxes swap only on the default background (`boxesOnDefaultBackground`, `SlideDisplay.boxTextColor`).
+Moving backgrounds (`media/motionBackgrounds.ts`) are built-in looks drawn as animated SVG data URLs (SMIL), one per design
+and tint (`motion-<design>-<tint>`); `Look.still` is the same picture without animation, which `LookBackground` shows
+wherever `preview` is set, so only the live screens move. Only each design's own tint is in `pickableLooks`.
 The old `look`/`font`/`lyricStyle`/`scale` prefs are no longer read. The Media tab only shows, uploads and deletes
 backgrounds; they're applied from the editors' Insert tab or the toolbar's Background ▾ (`layout/BackgroundDropdown.tsx`).
 In a song it sets the current slide (`setSlideLooks`, lineup-scoped like other slide edits) and has Apply to All, Apply to
@@ -194,13 +200,26 @@ sidebar and slides: a ribbon (`SermonRibbon.tsx`, tabs in `ribbon/`), slide thum
 (`SlideCanvas.tsx`, type in place, 8 resize handles) and speaker notes. The ribbon's first tab, File, is PowerPoint's backstage
 (`SermonBackstage.tsx`, `sermonRibbonTab: "file"`), shown over the editor (Esc or ← goes back; `useSermonShortcuts` ignores keys
 under it) and on its own when no sermon is open (`state.openSermonId`). Its rail has Home (a New row and Recent, `recentSermons`/
-`modifiedLabel`), New, Open, Import and, with a sermon open, Info (details, Edit details…, Delete), Export (names the open
-sermon) and Close. Recent rows and Open cards have a right-click / ⋯ menu (Open, Export…, Delete…) for any sermon. New offers
-Blank plus Sunday-service templates (`SERMON_TEMPLATES` in `sermons/sermonTemplates.ts`, built from the details asked for in
-`SermonInfoDialog`); the gallery, sermon grid and `useNewSermon` live in `SermonLibrary.tsx`. Phones keep the plain list (`layout/sidebar/SermonList.tsx`). `useSermonEditor` keeps a
+`modifiedLabel`), New, Open, Import and, with a sermon open, Info (the sermon's Name field, which renames it, and Delete), Export (names the open
+sermon) and Close. Recent rows and Open cards have a right-click / ⋯ menu (Open, Rename…, Export…, Delete…) for any sermon. New offers
+Blank plus templates (`SERMON_TEMPLATES` in `sermons/sermonTemplates.ts`) grouped by `label` (`SERMON_TEMPLATE_LABELS`), one row
+per label until Show more (`workspace/TemplateSections.tsx`, shared with the song templates); picking one creates and opens the sermon at
+once, named "Sermon N" (`nextSermonName`) and dated today, with no dialog. Six classic ones that share slide layouts, `DESIGNED_TEMPLATES`
+(`sermons/designedTemplates.ts`), each with its own layouts and shapes, and `LABELED_TEMPLATES` (`sermons/labeledTemplates.ts`): content
+specs laid out by one of the kits in `sermons/kitLayouts.ts` (split, frame, band, circle, bold, card, minimal, corner) in a palette.
+Shared pieces are in `sermons/templateParts.ts`. A template card opens a preview first (`TemplatePreview.tsx` in the shared `workspace/TemplatePreviewFrame.tsx`, which the song templates use too: its slides, ‹ › and ←/→ to the
+other templates, then Use this template). A sermon remembers its template (`Sermon.templateId`) and `untouchedKey`, the `slidesKey` of its
+slides as made (both are SQLite columns; `saveSermon` keeps them unless the draft names them). While the slides still match (`isUntouched`),
+the editor shows a Templates tab after File (`SermonTemplatesTab.tsx`, in place of the canvas) whose templates replace the whole sermon
+(`switchSermonTemplate`); the first slide edit hides it, and undo brings it back. New Slide (Home and Insert) lists the template's own slides
+(`NewSlideMenu templateId`), built fresh by its `build`, above the plain layouts. Home shows one row (the first of each label); the gallery, sermon grid and `useNewSermon` live in `SermonLibrary.tsx`. Phones keep the plain list (`layout/sidebar/SermonList.tsx`). `useSermonEditor` keeps a
 draft and saves it through `saveSermon` 400 ms after each edit; when the saved sermon changes elsewhere (undo, redo) the draft
-is replaced. Opening a sermon here never changes what's live; Slide Show puts it live. On the Songs and Bible tabs a loaded
-sermon shows `layout/SermonLiveNotice.tsx` instead of its slides.
+is replaced. Opening a sermon here never changes what's live; Slide Show puts it live.
+While an editor is open, the live column's Present button and F5 start that editor's document from slide 1 instead of what's live
+(`workspace/presentTarget.ts`, `useRegisterPresentTarget`): the open sermon, or the song being edited, which is saved first
+(`useSongEditorForm.submit` returns false when it can't be saved, e.g. a new song with no title). On the Songs and Bible tabs a loaded
+sermon shows `layout/SermonLiveNotice.tsx` instead of its slides. The live column (`PreviewPanel`) shows the
+speaker notes of the live slide and the next one (`presentation/SlideNotes.tsx`), above the service-wide Operator notes.
 A sermon slide with no `lookId` shows `sermonDefaultLook` (black, or `WHITE_LOOK` in the light theme), not the service
 background, and new text boxes take `sermonTextColor`.
 PowerPoint keys and right-click menus live in `slideCommands.ts`, `useSermonShortcuts.ts` and `ContextMenu.tsx`; cut/copied

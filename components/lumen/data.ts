@@ -328,6 +328,10 @@ export type Sermon = {
   updatedAt: number;
   // How its imported pages fill the screen when their shape differs; "fit" when not set.
   slideFit?: SlideFit;
+  // The template it was made from, whose slides New Slide offers.
+  templateId?: string;
+  // slidesKey of its slides as the template made them; while they still match, the editor offers other templates.
+  untouchedKey?: string;
 };
 
 // How an imported slide page fills a screen of another shape: whole with black bars, cropped, or stretched.
@@ -409,6 +413,8 @@ export type Look = {
   dim?: number;
   // A light background, so text without its own color is dark on it.
   light?: boolean;
+  // A moving background's still frame, shown in thumbnails and editors.
+  still?: string;
 };
 
 export const MAX_BACKGROUND_DIM = 1;
@@ -495,4 +501,4 @@ export const CHIPS = ["All", "Favorites", "Hymn", "Contemporary", "Español"];
 export const SORTS = ["Recent", "A–Z", "Key"];
 
 // Filter chips for the Backgrounds panel, matching Look.kind.
-export const LOOK_CATEGORIES = ["Solid", "Gradient", "Image", "Video"] as const;
+export const LOOK_CATEGORIES = ["Solid", "Gradient", "Motion", "Image", "Video"] as const;

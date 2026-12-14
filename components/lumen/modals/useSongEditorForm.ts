@@ -146,7 +146,8 @@ export function useSongEditorForm(lumen: UseLumen, { closeAfterAdding = false } 
     reader.readAsText(file);
   };
 
-  const submit = () => {
+  // Saves the song; false when it can't be saved yet (a new song with no title).
+  const submit = (): boolean => {
     const tags = tagsText.split(",").map((tag) => tag.trim()).filter(Boolean);
     const { slides, style } = draftRef.current;
     if (isEdit) {
@@ -156,18 +157,19 @@ export function useSongEditorForm(lumen: UseLumen, { closeAfterAdding = false } 
         cat: cat.trim() || song.cat, tags, ccli: ccli.trim(), style,
       });
       close();
-      return;
+      return true;
     }
-    if (!title.trim()) { setError("Add a title before uploading."); return; }
+    if (!title.trim()) { setError("Add a title before saving."); return false; }
     // A song added during a service waits in the library instead of replacing what's on screen.
     const goLive = !isPresenting;
     addSong({
       title: title.trim(), artist: artist.trim(), key: key.trim(), bpm: bpm.trim(),
       cat: cat.trim() || "Contemporary", tags, ccli: ccli.trim(), sections: slides,
     }, { goLive, style });
-    if (goLive && closeAfterAdding) { close(); return; }
+    if (goLive && closeAfterAdding) { close(); return true; }
     reset();
     if (!goLive) setNotice("“" + title.trim() + "” is in your library. The screen didn't change.");
+    return true;
   };
 
   return {

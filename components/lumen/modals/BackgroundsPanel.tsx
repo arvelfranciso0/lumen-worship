@@ -113,7 +113,7 @@ export function BackgroundsPanel({ lumen }: { lumen: UseLumen }) {
                 ) : (
                   <span
                     className="block w-full rounded-1.5 border border-border"
-                    style={{ background: lookOption.css, aspectRatio: outputAspectRatio }}
+                    style={{ background: lookOption.still ?? lookOption.css, aspectRatio: outputAspectRatio }}
                   />
                 )}
                 <span title={lookOption.name} className="text-[11px] truncate w-full text-left">{lookOption.name}</span>

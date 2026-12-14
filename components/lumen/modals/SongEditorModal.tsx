@@ -82,7 +82,7 @@ export function SongEditorModal({ lumen }: { lumen: UseLumen }) {
             Cancel
           </InteractiveButton>
           <button data-tour="song-editor-save" onClick={submit} className="h-9 px-4 rounded-2.25 border-none bg-accent text-white text-[13px] font-semibold cursor-pointer">
-            {isEdit ? "Save changes" : "Add song"}
+            {isEdit ? "Save changes" : "Save"}
           </button>
         </div>
       </div>

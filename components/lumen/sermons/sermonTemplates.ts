@@ -1,49 +1,15 @@
-import type { LyricFontId, ParagraphFormat, Section, Sermon, SlideTextBox, TextRun } from "../data";
-import { formatSermonDate } from "./sermons.ts";
-import { linesFromTextBoxes, newTextBox, slideFromLayout } from "./slideDesign.ts";
+import type { ParagraphFormat, Section } from "../data";
+import { newTextBox, slideFromLayout } from "./slideDesign.ts";
 import { tableText } from "./slideShapes.ts";
-import { colorSchemeById } from "./themeColors.ts";
+import { DESIGNED_TEMPLATES } from "./designedTemplates.ts";
+import { LABELED_TEMPLATES } from "./labeledTemplates.ts";
+import {
+  accentBar, bulleted, eyebrow, KJV_NOTE, labelRuns, palette, SERMON_TEMPLATE_LABELS, slide, subtitleOf, textBox,
+  type Palette, type SermonDetails, type SermonTemplate,
+} from "./templateParts.ts";
 
-export type SermonDetails = Pick<Sermon, "title" | "preacher" | "date" | "series">;
-
-// A template's colors and fonts, chosen to sit on its background; accent and card come from its color scheme.
-type Palette = {
-  lookId: string;
-  colorScheme: string;
-  heading: LyricFontId;
-  body: LyricFontId;
-  text: string;
-  accent: string;
-  soft: string;
-  card: string;
-};
-
-export type SermonTemplate = {
-  id: string;
-  name: string;
-  description: string;
-  build: (details: SermonDetails) => Section[];
-};
-
-type BoxSpec = Partial<SlideTextBox> & Pick<SlideTextBox, "x" | "y" | "w" | "h">;
-
-const textBox = (palette: Palette, spec: BoxSpec): SlideTextBox =>
-  newTextBox({ text: "", fontSize: 4.5, align: "left", color: palette.text, font: palette.body, ...spec });
-
-const accentBar = (palette: Palette, spec: BoxSpec): SlideTextBox =>
-  newTextBox({ text: "", shape: "rect", fill: palette.accent, fontSize: 4, align: "center", color: palette.text, ...spec });
-
-const eyebrow = (palette: Palette, text: string, spec: BoxSpec): SlideTextBox =>
-  textBox(palette, { text, fontSize: 2.8, bold: true, spacing: 4, color: palette.accent, ...spec });
-
-const bulleted = (count: number, bullet: ParagraphFormat["bullet"] = "disc"): ParagraphFormat[] =>
-  Array.from({ length: count }, () => ({ bullet }));
-
-function slide(palette: Palette, label: string, boxes: SlideTextBox[], note?: string): Section {
-  return { label, lines: linesFromTextBoxes(boxes), lookId: palette.lookId, colorScheme: palette.colorScheme, textBoxes: boxes, ...(note ? { note } : {}) };
-}
-
-const subtitleOf = (details: SermonDetails) => [details.preacher, formatSermonDate(details.date)].filter(Boolean).join("  ·  ");
+export type { SermonDetails, SermonTemplate } from "./templateParts.ts";
+export { SERMON_TEMPLATE_LABELS } from "./templateParts.ts";
 
 function titleSlide(palette: Palette, details: SermonDetails, kicker: string, note?: string): Section {
   return slide(palette, "Title", [
@@ -97,18 +63,6 @@ function pointSlide(palette: Palette, number: number, note?: string): Section {
   ], note);
 }
 
-// Bold "Label:" at the start of each item that has one.
-function labelRuns(items: string[]): TextRun[] | undefined {
-  const runs: TextRun[] = [];
-  let offset = 0;
-  for (const item of items) {
-    const colon = item.indexOf(":");
-    if (colon > 0) runs.push({ start: offset, end: offset + colon + 1, bold: true });
-    offset += item.length + 1;
-  }
-  return runs.length > 0 ? runs : undefined;
-}
-
 // A heading with a list under it; with no items the list is left for the preacher to fill.
 function listSlide(palette: Palette, label: string, kicker: string, heading: string, items: string[], placeholder: string, bullet: ParagraphFormat["bullet"] = "disc", note?: string): Section {
   return slide(palette, label, [
@@ -154,12 +108,6 @@ function tableSlide(palette: Palette, label: string, heading: string, table: str
   ], note);
 }
 
-// A palette whose accent is one of the scheme's accents and whose cards are its dark 2, so Design → Colors recolors them.
-function palette(lookId: string, schemeId: string, accentIndex: number, fonts: Pick<Palette, "heading" | "body">, text: string, soft: string): Palette {
-  const scheme = colorSchemeById(schemeId);
-  return { lookId, colorScheme: scheme.id, ...fonts, text, soft, accent: scheme.accents[accentIndex], card: scheme.dark2 };
-}
-
 const SUNDAY = palette("navy", "gold", 3, { heading: "playfair", body: "inter" }, "#f8fafc", "#cbd5e1");
 const STUDY = palette("dawn", "gold", 0, { heading: "merriweather", body: "sans" }, "#fdf6e3", "#e7d8b8");
 const SERIES = palette("ember", "orange", 0, { heading: "bebas", body: "poppins" }, "#ffffff", "#fed7aa");
@@ -167,11 +115,9 @@ const COMMUNION = palette("maroon", "gold", 3, { heading: "playfair", body: "mer
 const WELCOME = palette("ocean", "ocean", 0, { heading: "poppins", body: "inter" }, "#ffffff", "#bae6fd");
 const PRAYER = palette("twilight", "violet", 0, { heading: "playfair", body: "sans" }, "#f5f3ff", "#ddd6fe");
 
-const KJV_NOTE = "Sample text is from the KJV; swap in your translation from Insert → Bible Verses.";
-
-export const SERMON_TEMPLATES: SermonTemplate[] = [
+const CLASSIC_TEMPLATES: SermonTemplate[] = [
   {
-    id: "sunday", name: "Sunday Sermon", description: "Welcome, scripture, three points, application and prayer",
+    id: "sunday", label: "Sunday Service", name: "Sunday Sermon", description: "Welcome, scripture, three points, application and prayer",
     build: (details) => [
       titleSlide(SUNDAY, details, "Sunday Worship"),
       statementSlide(SUNDAY, "Welcome", "Welcome", "We're glad you're here", "Welcome message", "Greet first-time guests and invite everyone to stand."),
@@ -188,7 +134,7 @@ export const SERMON_TEMPLATES: SermonTemplate[] = [
     ],
   },
   {
-    id: "study", name: "Bible Study", description: "Walk through a passage: context, key words, questions",
+    id: "study", label: "Bible Study", name: "Bible Study", description: "Walk through a passage: context, key words, questions",
     build: (details) => [
       titleSlide(STUDY, details, "Expository Study"),
       scriptureSlide(STUDY, "Passage", "", "", "The whole passage for today's study."),
@@ -204,7 +150,7 @@ export const SERMON_TEMPLATES: SermonTemplate[] = [
     ],
   },
   {
-    id: "series", name: "Sermon Series", description: "Series title, last week's recap, this week's message",
+    id: "series", label: "Sunday Service", name: "Sermon Series", description: "Series title, last week's recap, this week's message",
     build: (details) => [
       titleSlide(SERIES, details, details.series || "Sermon Series", "Change the series name in the small heading above the title."),
       listSlide(SERIES, "Recap", "Last week", "Where we've been", [], "A quick reminder of last week's message"),
@@ -217,7 +163,7 @@ export const SERMON_TEMPLATES: SermonTemplate[] = [
     ],
   },
   {
-    id: "communion", name: "Communion", description: "The Lord's Supper: the bread, the cup and thanksgiving",
+    id: "communion", label: "Special Services", name: "Communion", description: "The Lord's Supper: the bread, the cup and thanksgiving",
     build: (details) => [
       titleSlide(COMMUNION, details, "The Lord's Supper"),
       scriptureSlide(COMMUNION, "Examine", "1 Corinthians 11:28",
@@ -233,7 +179,7 @@ export const SERMON_TEMPLATES: SermonTemplate[] = [
     ],
   },
   {
-    id: "welcome", name: "Welcome & Announcements", description: "Welcome, this week's events, giving and prayer",
+    id: "welcome", label: "Church Life", name: "Welcome & Announcements", description: "Welcome, this week's events, giving and prayer",
     build: (details) => [
       titleSlide(WELCOME, details, "Welcome to church"),
       tableSlide(WELCOME, "This Week", "This week", [["Day", "Event", "Time"], ["", "", ""], ["", "", ""], ["", "", ""]]),
@@ -247,7 +193,7 @@ export const SERMON_TEMPLATES: SermonTemplate[] = [
     ],
   },
   {
-    id: "prayer", name: "Prayer & Worship", description: "Call to worship, prayer focus, reflection and doxology",
+    id: "prayer", label: "Church Life", name: "Prayer & Worship", description: "Call to worship, prayer focus, reflection and doxology",
     build: (details) => [
       titleSlide(PRAYER, details, "Prayer & Worship"),
       scriptureSlide(PRAYER, "Call to Worship", "Psalm 95:6", "O come, let us worship and bow down: let us kneel before the LORD our maker.", KJV_NOTE),
@@ -260,6 +206,10 @@ export const SERMON_TEMPLATES: SermonTemplate[] = [
     ],
   },
 ];
+
+// Every template, in the order of its label on the New page.
+export const SERMON_TEMPLATES: SermonTemplate[] = SERMON_TEMPLATE_LABELS.flatMap((label) =>
+  [...CLASSIC_TEMPLATES, ...DESIGNED_TEMPLATES, ...LABELED_TEMPLATES].filter((template) => template.label === label));
 
 // A blank sermon's one title slide, in the editor's default colors.
 function blankSermonSlides(details: SermonDetails, textColor: string): Section[] {

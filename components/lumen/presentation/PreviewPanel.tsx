@@ -16,6 +16,8 @@ import { OutputActionsRow } from "./OutputActionsRow";
 import { PresentButton } from "./PresentButton";
 import { PhoneRemotesList } from "./PhoneRemotesList";
 import { OperatorNotes } from "./OperatorNotes";
+import { SlideNotes } from "./SlideNotes";
+import { usePresentTarget } from "../workspace/presentTarget";
 import { StageScreensStrip } from "./StageScreensStrip";
 import { CountdownChip } from "../screens/StageCountdown";
 
@@ -28,6 +30,7 @@ export function PreviewPanel({ lumen, breakpoint }: { lumen: UseLumen; breakpoin
     stopPresenting,
   } = lumen;
 
+  const editorTarget = usePresentTarget();
   const isMobile = breakpoint === "mobile";
   // Panel width: fixed on tablet, draggable on desktop.
   const panelWidth = isMobile
@@ -119,8 +122,10 @@ export function PreviewPanel({ lumen, breakpoint }: { lumen: UseLumen; breakpoin
         />
       </div>
 
-      {/* Scrollable bottom section: blank/black/fullscreen, stage screens, phones, notes. */}
+      {/* Scrollable bottom section: slide notes, blank/black/fullscreen, stage screens, phones, operator notes. */}
       <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-3.5">
+        {state.mode !== "bible" && <SlideNotes note={cur.note} nextNote={nxt?.note} />}
+
         <OutputActionsRow
           blank={state.blank}
           black={state.black}
@@ -129,7 +134,8 @@ export function PreviewPanel({ lumen, breakpoint }: { lumen: UseLumen; breakpoin
           presentButton={
             <PresentButton
               isPresenting={isPresenting}
-              startPresenting={startPresenting}
+              startPresenting={editorTarget?.present ?? startPresenting}
+              presentTitle={editorTarget?.title}
               stopPresenting={stopPresenting}
             />
           }

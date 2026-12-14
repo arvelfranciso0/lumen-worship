@@ -3,6 +3,7 @@ import { designFromPlain } from "../sermons/slideDesign.ts";
 import { hasShape, isLineShape } from "../sermons/slideShapes.ts";
 import { colorSchemeById, isLightColor, isSchemeColor, recolorSections, schemeOfSections, type ColorScheme } from "../sermons/themeColors.ts";
 import { SYSTEM_SONG_STYLE } from "./songStyle.ts";
+import { motionPartsOf } from "../media/motionBackgrounds.ts";
 
 // A ready-made design: font, text style and background together, like a PowerPoint theme.
 export type SlideTheme = { id: string; name: string; style: SongStyle };
@@ -15,7 +16,7 @@ const LOOK_SCHEMES: Record<string, string> = {
 };
 
 export function schemeOfLook(lookId: string | undefined): ColorScheme {
-  return colorSchemeById(lookId ? LOOK_SCHEMES[lookId] : undefined);
+  return colorSchemeById(lookId ? LOOK_SCHEMES[lookId] ?? motionPartsOf(lookId)?.tint.scheme : undefined);
 }
 
 // Each theme's four variants, by background: its own first, then three that suit its font and style.

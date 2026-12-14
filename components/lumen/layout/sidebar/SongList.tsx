@@ -33,7 +33,7 @@ export function SongList({ lumen }: { lumen: UseLumen }) {
           </InteractiveButton>
           <InteractiveButton
             data-tour="upload"
-            onClick={() => patch({ songEditorOpen: true, songEditorMode: "create", songEditorTab: "lyrics" })}
+            onClick={() => patch({ songEditorOpen: true, songEditorMode: "create", songEditorTab: "templates" })}
             title="Upload song"
             aria-label="Upload song"
             className={HEADER_ICON_BUTTON_CLASS}

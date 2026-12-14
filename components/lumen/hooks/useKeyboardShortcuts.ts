@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { getElectronDisplay } from "../electron-bridges/electronDisplay";
+import { currentPresentTarget } from "../workspace/presentTarget";
 import type { LumenState } from "../lumenState";
 import { resolveEscape } from "./escapeAction";
 import type { PatchFn } from "./useUndoRedoHistory";
@@ -25,7 +26,13 @@ export function useKeyboardShortcuts({ state, go, patch, startPresenting, stopPr
     const onKey = (keyboardEvent: KeyboardEvent) => {
       const pressedKey = keyboardEvent.key;
       const isCmdOrCtrl = keyboardEvent.metaKey || keyboardEvent.ctrlKey;
-      if (pressedKey === "F5") { keyboardEvent.preventDefault(); startPresenting(); return; }
+      if (pressedKey === "F5") {
+        keyboardEvent.preventDefault();
+        const editorTarget = currentPresentTarget();
+        if (editorTarget) editorTarget.present();
+        else startPresenting();
+        return;
+      }
       const target = keyboardEvent.target as HTMLElement | null;
       const isTyping = !!target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable);
       if (pressedKey === "Escape") {

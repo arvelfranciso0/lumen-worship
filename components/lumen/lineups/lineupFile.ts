@@ -360,6 +360,7 @@ function cleanSermon(value: unknown): Sermon[] {
     id, title: asText(record.title) || "Untitled sermon", preacher: asText(record.preacher),
     date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : "", series: asText(record.series), sections, updatedAt: Date.now(),
     ...(SLIDE_FITS.includes(record.slideFit as SlideFit) ? { slideFit: record.slideFit as SlideFit } : {}),
+    ...(asText(record.templateId) ? { templateId: asText(record.templateId) } : {}),
   }];
 }
 

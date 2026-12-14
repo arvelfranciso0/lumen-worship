@@ -35,8 +35,8 @@ function useFilePicker(accept: string, multiple: boolean, onPick: (files: File[]
 }
 
 // Insert: slides, tables (sermons only), text boxes and blanks, backgrounds, pictures and designed pages, videos, and Bible verses.
-export function InsertTab({ lumen, editor, slideImport, tables = false }: {
-  lumen: UseLumen; editor: SermonEditor; slideImport: SlideImport; tables?: boolean;
+export function InsertTab({ lumen, editor, slideImport, tables = false, templateId }: {
+  lumen: UseLumen; editor: SermonEditor; slideImport: SlideImport; tables?: boolean; templateId?: string;
 }) {
   const busy = !!slideImport.progress;
   const designedPicker = useFilePicker(SLIDE_IMPORT_ACCEPT, true, (files) => slideImport.importDesignedSlides(files));
@@ -47,7 +47,7 @@ export function InsertTab({ lumen, editor, slideImport, tables = false }: {
   return (
     <>
       <RibbonGroup label="Slides">
-        <NewSlideMenu lumen={lumen} editor={editor} />
+        <NewSlideMenu lumen={lumen} editor={editor} templateId={templateId} />
         <RibbonButton
           large
           icon={<NewSlideIcon />}

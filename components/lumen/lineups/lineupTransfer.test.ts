@@ -207,6 +207,16 @@ test("a sermon's slide size survives a lineup file and counts as a change", asyn
   assert.equal(summarizeLineupImport(decoded, library).changedSermons.length, 1);
 });
 
+test("a sermon's template survives a lineup file; whether it's untouched doesn't", async () => {
+  const templated: Sermon = { ...makeSermon("sermon-6", "Templated"), templateId: "youth-worship", untouchedKey: "abc" };
+  const contents: LineupFileContents = {
+    lineups: [{ id: "lineup-6", name: "Templated", entries: [] }], songs: [], sermons: [templated], looks: {}, backgrounds: [],
+  };
+  const decoded = await decodeLineupFile(encodeLineupFile(contents));
+  assert.equal(decoded.sermons[0].templateId, "youth-worship");
+  assert.equal(decoded.sermons[0].untouchedKey, undefined);
+});
+
 test("designed slides keep their text boxes through a lineup file, cleaned", async () => {
   const sermon = makeSermon("sermon-3", "Designed", ["Title"]);
   sermon.sections[0] = {

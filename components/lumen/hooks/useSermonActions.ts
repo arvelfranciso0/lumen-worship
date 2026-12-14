@@ -9,7 +9,7 @@ import { lookIdsOf } from "../sermons/slideMedia";
 import { PAST_START_INDEX, slideIndexAfterSave } from "../song/navigation";
 import type { PatchFn } from "./useUndoRedoHistory";
 
-export type SermonDraft = Pick<Sermon, "title" | "preacher" | "date" | "series" | "sections" | "slideFit">;
+export type SermonDraft = Pick<Sermon, "title" | "preacher" | "date" | "series" | "sections" | "slideFit" | "templateId" | "untouchedKey">;
 
 // Deletes those of candidateIds that no slide uses once the sermon library is sermonsAfter.
 export type DeleteUnusedSlidePages = (candidateIds: string[], sermonsAfter: Sermon[]) => void;
@@ -27,15 +27,24 @@ function liveSlidePatch(previousState: LumenState, sermonId: string, sourceIndex
   return { idx, ...(revealMoves ? { reveal: { ...previousState.reveal, key: revealKeyOf(sermonId, idx) } } : {}) };
 }
 
+function withoutUnset(sermon: Sermon): Sermon {
+  const result = { ...sermon };
+  if (!result.templateId) delete result.templateId;
+  if (!result.untouchedKey) delete result.untouchedKey;
+  return result;
+}
+
 // Create, edit, and delete sermons in the sermon library; imported pages they stop using are deleted straight away.
 export function useSermonActions(patch: PatchFn<LumenState>, sermons: Sermon[], deleteUnusedSlidePages: DeleteUnusedSlidePages) {
   // Saves a new or edited sermon; sourceIndexes maps each saved slide to the slide it was before (null when new).
   const saveSermon = useCallback((
     sermonId: string | null, draft: SermonDraft, sourceIndexes: (number | null)[], importedPageIds: string[] = []
   ): string => {
-    const sermon: Sermon = { ...draft, id: sermonId ?? createSermonId(), updatedAt: Date.now() };
+    const previous = sermonId ? sermons.find((candidate) => candidate.id === sermonId) : undefined;
+    // An edit that doesn't name the template keeps the one the sermon has.
+    const kept = { templateId: previous?.templateId, untouchedKey: previous?.untouchedKey };
+    const sermon: Sermon = withoutUnset({ ...kept, ...draft, id: sermonId ?? createSermonId(), updatedAt: Date.now() });
     getRepository().upsertSermon(sermon);
-    const previous = sermons.find((candidate) => candidate.id === sermon.id);
     deleteUnusedSlidePages(
       [...lookIdsOf(previous?.sections ?? []), ...importedPageIds],
       previous ? sermons.map((candidate) => (candidate.id === sermon.id ? sermon : candidate)) : [sermon, ...sermons],
@@ -77,6 +86,16 @@ export function useSermonActions(patch: PatchFn<LumenState>, sermons: Sermon[], 
     deleteUnusedSlidePages(lookIdsOf(existing.sections), sermons.map((candidate) => (candidate.id === sermonId ? sermon : candidate)));
   }, [patch, sermons, deleteUnusedSlidePages]);
 
+  const renameSermon = useCallback((sermonId: string, title: string) => {
+    const existing = sermons.find((candidate) => candidate.id === sermonId);
+    if (!existing) return;
+    const sermon = { ...existing, title, updatedAt: Date.now() };
+    getRepository().upsertSermon(sermon);
+    patch((previousState) => ({
+      sermons: previousState.sermons.map((candidate) => (candidate.id === sermonId ? sermon : candidate)),
+    }));
+  }, [patch, sermons]);
+
   const deleteSermon = useCallback((sermonId: string) => {
     getRepository().deleteSermon(sermonId);
     const existing = sermons.find((candidate) => candidate.id === sermonId);
@@ -91,5 +110,5 @@ export function useSermonActions(patch: PatchFn<LumenState>, sermons: Sermon[], 
     }));
   }, [patch, sermons, deleteUnusedSlidePages]);
 
-  return { saveSermon, saveSermonSections, deleteSermon };
+  return { saveSermon, saveSermonSections, renameSermon, deleteSermon };
 }

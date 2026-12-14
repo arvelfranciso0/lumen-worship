@@ -26,17 +26,23 @@ const RIBBON_TABS: RibbonTab<SermonRibbonTab>[] = [
 ];
 
 // The ribbon: a row of tabs joined to the commands of the open one, with Table Design and Layout while a table is selected and Playback for a video slide.
-export function SermonRibbon({ lumen, editor, slideImport, hasVideo, paneOpen, onTogglePane }: {
+export function SermonRibbon({ lumen, editor, slideImport, hasVideo, paneOpen, onTogglePane, showTemplates, templateId }: {
   lumen: UseLumen;
   editor: SermonEditor;
   slideImport: SlideImport;
   hasVideo: boolean;
   paneOpen: boolean;
   onTogglePane: () => void;
+  // Templates, after File, while no slide has been changed.
+  showTemplates: boolean;
+  // The template whose slides New Slide offers.
+  templateId?: string;
 }) {
   const { state, patch } = lumen;
   const tabs: RibbonTab<SermonRibbonTab>[] = [
-    ...RIBBON_TABS,
+    RIBBON_TABS[0],
+    ...(showTemplates ? [{ id: "templates" as const, label: "Templates", noCommands: true }] : []),
+    ...RIBBON_TABS.slice(1),
     ...(editor.tableBox ? [{ id: "tableDesign" as const, label: "Table Design", contextual: true }, { id: "tableLayout" as const, label: "Table Layout", contextual: true }] : []),
     ...(hasVideo ? [{ id: "playback" as const, label: "Playback", contextual: true }] : []),
   ];
@@ -44,8 +50,8 @@ export function SermonRibbon({ lumen, editor, slideImport, hasVideo, paneOpen, o
 
   return (
     <Ribbon label="Ribbon" tabs={tabs} activeTab={activeTab} onSelect={(tabId) => patch({ sermonRibbonTab: tabId })}>
-      {activeTab === "home" && <HomeTab lumen={lumen} editor={editor} drawing />}
-      {activeTab === "insert" && <InsertTab lumen={lumen} editor={editor} slideImport={slideImport} tables />}
+      {activeTab === "home" && <HomeTab lumen={lumen} editor={editor} drawing templateId={templateId} />}
+      {activeTab === "insert" && <InsertTab lumen={lumen} editor={editor} slideImport={slideImport} tables templateId={templateId} />}
       {activeTab === "design" && <DesignTab lumen={lumen} editor={editor} themes={sermonThemeChoice(lumen, editor)} />}
       {activeTab === "transitions" && <TransitionsTab lumen={lumen} editor={editor} />}
       {activeTab === "animations" && <AnimationsTab editor={editor} paneOpen={paneOpen} onTogglePane={onTogglePane} />}

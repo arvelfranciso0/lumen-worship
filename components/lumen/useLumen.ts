@@ -11,6 +11,7 @@ import { saveReplayedContent } from "@/lib/repository/saveReplayedContent";
 import { lineupItemSong } from "./song/lineupItems";
 import { isSermonSongId, sermonAsSong, slideFitsByLookId } from "./sermons/sermons";
 import { BACKGROUND_STYLE_LOOKS, isBackgroundStyleId } from "./sermons/themeColors";
+import { isOwnTintLookId, MOTION_LOOKS } from "./media/motionBackgrounds";
 import { revealStepCount } from "./sermons/slideAnimation";
 import { audienceChoicesOf, audienceDisplayIdsOf } from "./screens/presentPlan";
 import { lookIdsOf, slideDesignsToDelete } from "./sermons/slideMedia";
@@ -110,7 +111,7 @@ export function useLumen(props: LumenProps = {}) {
       const slideFits = slideFitsByLookId(state.sermons);
       return [
         ...state.customBackgrounds.filter((background) => !background.forSlide),
-        ...LOOKS.filter((lookEntry) => !state.deletedLookIds.includes(lookEntry.id)), BLANK_LOOK, WHITE_LOOK, ...BACKGROUND_STYLE_LOOKS,
+        ...[...LOOKS, ...MOTION_LOOKS].filter((lookEntry) => !state.deletedLookIds.includes(lookEntry.id)), BLANK_LOOK, WHITE_LOOK, ...BACKGROUND_STYLE_LOOKS,
         ...state.customBackgrounds.filter((background) => background.forSlide)
           .map((background) => ({ ...background, slideFit: slideFits.get(background.id) ?? "fit" as const })),
       ]
@@ -203,9 +204,10 @@ export function useLumen(props: LumenProps = {}) {
     [ownSongStyle, allLooks, bibleLook, defaultLook]
   );
 
-  // The looks offered in the Media library and search: everything except imported slide designs and Design's background styles.
+  // The looks offered in the Media library and search: everything except imported slide designs, Design's background
+  // styles and moving backgrounds in other colors than their own.
   const pickableLooks = useMemo(
-    () => allLooks.filter((lookEntry) => !(isCustomBackground(lookEntry) && lookEntry.forSlide) && !isBackgroundStyleId(lookEntry.id)),
+    () => allLooks.filter((lookEntry) => !(isCustomBackground(lookEntry) && lookEntry.forSlide) && !isBackgroundStyleId(lookEntry.id) && isOwnTintLookId(lookEntry.id)),
     [allLooks]
   );
 
@@ -235,7 +237,7 @@ export function useLumen(props: LumenProps = {}) {
     });
     pageIds.forEach(deleteBackground);
   }, [state.customBackgrounds, state.sermons, undoSnapshots, state.customSongs, state.songOverrides, state.lineupSongLooks, state.look, deleteBackground]);
-  const { saveSermon, saveSermonSections, deleteSermon } = useSermonActions(patch, state.sermons, deleteUnusedSlidePages);
+  const { saveSermon, saveSermonSections, renameSermon, deleteSermon } = useSermonActions(patch, state.sermons, deleteUnusedSlidePages);
   const { exportSermon, readSermonFile, importSermon } = useSermonTransfer(state, patch, saveSermon);
 
   const {
@@ -599,7 +601,7 @@ export function useLumen(props: LumenProps = {}) {
     gpuAccelerationDisabled, setGpuAccelerationDisabled, remoteStatus, stageState, stageWindows,
     undo: activeHistory.undo, redo: activeHistory.redo, canUndo: activeHistory.canUndo, canRedo: activeHistory.canRedo,
     setSongMetaOverride, duplicateSongAsReprise,
-    sermonSongs, sermonDefaultLook, sermonTextColor, saveSermon, deleteSermon, exportSermon, readSermonFile, importSermon,
+    sermonSongs, sermonDefaultLook, sermonTextColor, saveSermon, renameSermon, deleteSermon, exportSermon, readSermonFile, importSermon,
     askConfirm, closeConfirm,
     duplicateSlide, mergeSlideWithNext, splitSlide, reorderSlides, setSlideLooks, setSlideNote,
     liveCompare, boundaryNextLabel, boundaryPrevLabel, canGoNext, canGoPrev,

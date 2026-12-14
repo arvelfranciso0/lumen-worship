@@ -42,6 +42,8 @@ function migrateSchema(db) {
     "ALTER TABLE lineups ADD COLUMN entries TEXT",
     "ALTER TABLE backgrounds ADD COLUMN for_slide INTEGER DEFAULT 0",
     "ALTER TABLE sermons ADD COLUMN slide_fit TEXT",
+    "ALTER TABLE sermons ADD COLUMN template_id TEXT",
+    "ALTER TABLE sermons ADD COLUMN untouched_key TEXT",
   ]) {
     try { db.exec(statement); } catch { /* column already exists */ }
   }

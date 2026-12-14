@@ -10,6 +10,8 @@ export type RibbonTab<TabId extends string> = {
   contextual?: boolean;
   // The File tab, which opens a full page (the backstage) instead of commands.
   backstage?: boolean;
+  // A tab with no commands, whose page fills the space below the tab row.
+  noCommands?: boolean;
 };
 
 // The PowerPoint-style ribbon: a row of tabs joined to the commands of the open one.
@@ -54,13 +56,15 @@ export function Ribbon<TabId extends string>({ label, tabs, activeTab, onSelect,
         </div>
         {actions && <div className="flex-none self-center flex items-center gap-2 pb-1.5">{actions}</div>}
       </div>
-      <div
-        role="tabpanel"
-        aria-label={tabs.find((tab) => tab.id === activeTab)?.label}
-        className="h-[88px] flex items-stretch bg-panel2 border-b border-border px-1 py-1.5 overflow-x-auto overflow-y-hidden"
-      >
-        {children}
-      </div>
+      {!tabs.find((tab) => tab.id === activeTab)?.noCommands && (
+        <div
+          role="tabpanel"
+          aria-label={tabs.find((tab) => tab.id === activeTab)?.label}
+          className="h-[88px] flex items-stretch bg-panel2 border-b border-border px-1 py-1.5 overflow-x-auto overflow-y-hidden"
+        >
+          {children}
+        </div>
+      )}
     </div>
   );
 }

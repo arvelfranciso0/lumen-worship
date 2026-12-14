@@ -32,7 +32,6 @@ export function SermonList({ lumen, canEdit }: { lumen: UseLumen; canEdit: boole
               + New sermon
             </InteractiveButton>
           )}
-          {newSermon.element}
         </div>
         {state.sermons.length > 0 && (
           <InteractiveInput
