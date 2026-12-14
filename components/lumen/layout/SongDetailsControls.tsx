@@ -146,7 +146,7 @@ function SermonToolbarActions({ lumen }: { lumen: UseLumen }) {
                 danger: true, onConfirm: () => deleteSermon(song.id),
               });
             }}
-            className={cx(SONG_MENU_ITEM_CLASS, "text-danger")}
+            className={cx(SONG_MENU_ITEM_CLASS, "text-danger!")}
           >
             <span className="w-4 flex-none text-center text-[13px] leading-none">✕</span>Delete sermon
           </button>
@@ -216,7 +216,7 @@ export function SongToolbarActions({ lumen }: { lumen: UseLumen }) {
                 close();
                 askConfirm({ title: "Delete song?", body: song.title, danger: true, onConfirm: () => deleteSong(song.id) });
               }}
-              className={cx(SONG_MENU_ITEM_CLASS, "text-danger")}
+              className={cx(SONG_MENU_ITEM_CLASS, "text-danger!")}
             >
               <span className="w-4 flex-none text-center text-[13px] leading-none">✕</span>Delete song
             </button>

@@ -195,7 +195,7 @@ sidebar and slides: a ribbon (`SermonRibbon.tsx`, tabs in `ribbon/`), slide thum
 (`SermonBackstage.tsx`, `sermonRibbonTab: "file"`), shown over the editor (Esc or ← goes back; `useSermonShortcuts` ignores keys
 under it) and on its own when no sermon is open (`state.openSermonId`). Its rail has Home (a New row and Recent, `recentSermons`/
 `modifiedLabel`), New, Open, Import and, with a sermon open, Info (details, Edit details…, Delete), Export (names the open
-sermon) and Close. Recent rows and Open cards have a right-click / ⋯ menu (Open, Export…) to export any sermon. New offers
+sermon) and Close. Recent rows and Open cards have a right-click / ⋯ menu (Open, Export…, Delete…) for any sermon. New offers
 Blank plus Sunday-service templates (`SERMON_TEMPLATES` in `sermons/sermonTemplates.ts`, built from the details asked for in
 `SermonInfoDialog`); the gallery, sermon grid and `useNewSermon` live in `SermonLibrary.tsx`. Phones keep the plain list (`layout/sidebar/SermonList.tsx`). `useSermonEditor` keeps a
 draft and saves it through `saveSermon` 400 ms after each edit; when the saved sermon changes elsewhere (undo, redo) the draft

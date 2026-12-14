@@ -72,7 +72,7 @@ export function TemplateGallery({ lumen, display, onPick, oneRow }: {
   );
 }
 
-// Opens a sermon's menu (Open, Export…) at a point on screen.
+// Opens a sermon's menu (Open, Export…, Delete…) at a point on screen.
 export type SermonMenuRequest = (sermonId: string, position: MenuPosition) => void;
 
 // The "⋯" button that opens a sermon's menu under itself.

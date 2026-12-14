@@ -80,7 +80,7 @@ export function ContextMenu({ position, entries, label, onClose }: {
             role="menuitem"
             disabled={entry.disabled}
             onClick={() => { onClose(); entry.onSelect(); }}
-            className={cx(MENU_ITEM_CLASS, "py-1.25 focus-visible:bg-raise outline-none", entry.danger && "text-danger")}
+            className={cx(MENU_ITEM_CLASS, "py-1.25 focus-visible:bg-raise outline-none", entry.danger && "text-danger!")}
           >
             <span className="flex-1">{entry.label}</span>
             {entry.shortcut && <span className="text-[11px] text-faint">{entry.shortcut}</span>}

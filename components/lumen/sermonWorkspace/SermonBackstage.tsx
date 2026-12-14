@@ -92,14 +92,18 @@ export function SermonBackstage({ lumen, sermonDocument }: { lumen: UseLumen; se
     }
   };
 
-  const confirmDelete = () => {
-    if (!sermonDocument) return;
-    const { editor } = sermonDocument;
+  // Asks, then deletes the sermon; the open one's unsaved edits are dropped first so they don't bring it back.
+  const confirmDelete = (sermonId: string) => {
+    const isOpen = sermonId === openSermonId;
+    const title = isOpen ? sermonDocument?.editor.info.title : state.sermons.find((sermon) => sermon.id === sermonId)?.title;
     lumen.askConfirm({
       title: "Delete sermon?",
-      body: (editor.info.title || "Untitled sermon") + " will be removed from the library and from every lineup, along with any slides imported into it.",
+      body: (title || "Untitled sermon") + " will be removed from the library and from every lineup, along with any slides imported into it.",
       danger: true, confirmLabel: "Delete",
-      onConfirm: () => { editor.discard(); lumen.deleteSermon(editor.documentId); patch({ sermonRibbonTab: "home" }); },
+      onConfirm: () => {
+        if (isOpen) { sermonDocument?.editor.discard(); patch({ sermonRibbonTab: "home" }); }
+        lumen.deleteSermon(sermonId);
+      },
     });
   };
 
@@ -241,7 +245,7 @@ export function SermonBackstage({ lumen, sermonDocument }: { lumen: UseLumen; se
                   </dl>
                   <div className="flex gap-2">
                     <button onClick={sermonDocument.onEditInfo} className="h-9 px-4 rounded-2.25 border-none bg-accent text-white text-[13px] font-semibold cursor-pointer">Edit details…</button>
-                    <button onClick={confirmDelete} className="h-9 px-3.5 rounded-2.25 border border-border bg-panel text-[13px] text-danger cursor-pointer hover:bg-raise">Delete sermon</button>
+                    <button onClick={() => confirmDelete(sermonDocument.sermon.id)} className="h-9 px-3.5 rounded-2.25 border border-border bg-panel text-[13px] text-danger cursor-pointer hover:bg-raise">Delete sermon</button>
                   </div>
                 </div>
                 {sermonDocument.sermon.sections[0] && (
@@ -291,6 +295,8 @@ export function SermonBackstage({ lumen, sermonDocument }: { lumen: UseLumen; se
           entries={[
             { label: menu.sermonId === openSermonId ? "Back to this sermon" : "Open", onSelect: () => openSermon(menu.sermonId) },
             { label: "Export…", onSelect: () => exportSermon(menu.sermonId) },
+            "separator",
+            { label: "Delete…", danger: true, onSelect: () => confirmDelete(menu.sermonId) },
           ]}
         />
       )}
