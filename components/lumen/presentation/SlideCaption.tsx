@@ -2,6 +2,7 @@
 
 import { cx } from "../cx";
 import type { LyricStyle } from "../data";
+import { lyricOutlineStyle } from "./stage";
 
 type SlideCaptionProps = {
   caption: string;
@@ -24,9 +25,6 @@ export function SlideCaption({ caption, lyricStyle, fontClassName, baseFontSize,
 
   const scaledFontSize = "calc(" + baseFontSize + " * " + ratio + ")";
   const fontSize = minFontSize ? "max(" + scaledFontSize + ", " + minFontSize + ")" : scaledFontSize;
-  // Scales the outline width with the text.
-  const outlineWidth = lyricStyle.outlineWidth ? lyricStyle.outlineWidth * ratio : 0;
-
   return (
     <div className="absolute inset-x-0 flex justify-center z-2 pointer-events-none px-[6%]" style={{ bottom }}>
       <span
@@ -37,9 +35,7 @@ export function SlideCaption({ caption, lyricStyle, fontClassName, baseFontSize,
           fontStyle: lyricStyle.italic ? "italic" : undefined,
           // Defaults to white, matching how the stage lines default an unset color.
           color: lyricStyle.color || "#fff",
-          WebkitTextStroke: outlineWidth
-            ? outlineWidth + "px " + (lyricStyle.outlineColor || "rgba(0,0,0,.55)")
-            : undefined,
+          ...lyricOutlineStyle(lyricStyle),
         }}
       >
         {caption}

@@ -71,6 +71,17 @@ export function resolvePreviousVerse(
   return null;
 }
 
+// Where the slide on screen sits after its deck is saved; sourceIndexes gives each saved slide's old position.
+export function slideIndexAfterSave(liveIndex: number, previousCount: number, sourceIndexes: (number | null)[]): number {
+  if (liveIndex < 0) return PAST_START_INDEX;
+  if (liveIndex >= previousCount) return sourceIndexes.length;
+  const movedTo = sourceIndexes.indexOf(liveIndex);
+  if (movedTo !== -1) return movedTo;
+  // The slide was removed: the one that followed it takes its place, or the last slide.
+  const following = sourceIndexes.findIndex((sourceIndex) => sourceIndex !== null && sourceIndex > liveIndex);
+  return following !== -1 ? following : Math.max(0, sourceIndexes.length - 1);
+}
+
 export type SetSongPosition = { entryId: string; songId: string; idx: number };
 
 // Position of the live song in the set: its tracked entry, or the song's first entry if that's stale.
@@ -86,10 +97,13 @@ export function resolveAdjacentSetSong(
 ): SetSongPosition | null {
   const setIndex = findSetEntryIndex(setEntries, currentEntryId, currentSongId);
   if (setIndex === -1) return null;
-  const neighbour = setEntries[setIndex + (direction > 0 ? 1 : -1)];
-  if (!neighbour) return null;
-  const sectionCount = sectionCountOf(neighbour.songId);
-  if (sectionCount <= 0) return null;
-  // Forward lands on the neighbour's first slide, backward on its last.
-  return { entryId: neighbour.id, songId: neighbour.songId, idx: direction > 0 ? 0 : sectionCount - 1 };
+  const stride = direction > 0 ? 1 : -1;
+  // Passes over entries with nothing to show, such as a song that was deleted.
+  for (let entryIndex = setIndex + stride; entryIndex >= 0 && entryIndex < setEntries.length; entryIndex += stride) {
+    const neighbour = setEntries[entryIndex];
+    const sectionCount = sectionCountOf(neighbour.songId);
+    // Forward lands on the neighbour's first slide, backward on its last.
+    if (sectionCount > 0) return { entryId: neighbour.id, songId: neighbour.songId, idx: direction > 0 ? 0 : sectionCount - 1 };
+  }
+  return null;
 }

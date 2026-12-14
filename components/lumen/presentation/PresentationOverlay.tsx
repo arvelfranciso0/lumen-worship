@@ -6,6 +6,7 @@ import { LookBackground } from "./LookBackground";
 import { SlideTextBoxes } from "./SlideTextBoxes";
 import { SlideCaption } from "./SlideCaption";
 import {
+  lyricStyleOn,
   fitForLines, stageFontSize, stageLineStyle,
   STAGE_CANVAS_SCREEN, STAGE_CAPTION_BOTTOM_SCREEN, STAGE_CAPTION_RATIO, STAGE_LINE_GAP_SCREEN,
 } from "./stage";
@@ -21,7 +22,8 @@ export function PresentationOverlay({ lumen }: { lumen: UseLumen }) {
   const hasTextBoxes = !!cur.textBoxes && cur.textBoxes.length > 0;
   const stageLines = hidden || hasTextBoxes ? [] : cur.lines;
   const fit = fitForLines(cur.lines);
-  const lineStyle = stageLineStyle(state.lyricStyle, state.scale, fit, "vw");
+  const lyricStyle = lyricStyleOn(lumen.lyricStyle, effectiveLook);
+  const lineStyle = stageLineStyle(lyricStyle, lumen.lyricScale, fit, "vw");
   // The slide's caption, suppressed when the slide has no visible text.
   const stageCaption = hidden || !cur.lines.some((line) => line.trim().length > 0) ? "" : cur.caption;
   return (
@@ -57,9 +59,9 @@ export function PresentationOverlay({ lumen }: { lumen: UseLumen }) {
       </div>
       <SlideCaption
         caption={stageCaption}
-        lyricStyle={state.lyricStyle}
+        lyricStyle={lyricStyle}
         fontClassName={lumen.lyricFamily}
-        baseFontSize={stageFontSize(state.scale, fit, "vw")}
+        baseFontSize={stageFontSize(lumen.lyricScale, fit, "vw")}
         ratio={STAGE_CAPTION_RATIO}
         bottom={STAGE_CAPTION_BOTTOM_SCREEN}
       />

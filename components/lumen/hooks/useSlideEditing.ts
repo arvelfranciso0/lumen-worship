@@ -123,46 +123,28 @@ export function useSlideEditing(
     });
   }, [songBaseSections, song.id, saveLyrics, reindexLineupSongLooks]);
 
-  // Writes a lookId to slides, scoped to the lineup when editing inside one.
-  const setSectionLooks = useCallback((sectionIndexes: number[], lookId: string | undefined) => {
+  // Gives slides a background (none for the song's default), scoped to the lineup when the song was opened from one.
+  const setSlideLooks = useCallback((sectionIndexes: number[], lookId: string | undefined) => {
     if (lineupScope) {
       const { lineupId, entryId } = lineupScope;
       patch((previousState) => {
         const forLineup = previousState.lineupSongLooks[lineupId] ?? {};
-        const currentLookIds: (string | null)[] = forLineup[entryId] ?? songBaseSections.map(() => null);
-        const nextLookIds = currentLookIds.slice();
+        const nextLookIds: (string | null)[] = (forLineup[entryId] ?? songBaseSections.map(() => null)).slice();
         for (const sectionIndex of sectionIndexes) nextLookIds[sectionIndex] = lookId ?? null;
-        return {
-          lineupSongLooks: {
-            ...previousState.lineupSongLooks,
-            [lineupId]: { ...forLineup, [entryId]: nextLookIds },
-          },
-        };
+        return { lineupSongLooks: { ...previousState.lineupSongLooks, [lineupId]: { ...forLineup, [entryId]: nextLookIds } } };
       });
       return;
     }
     const sectionIndexSet = new Set(sectionIndexes);
-    saveLyrics(songBaseSections.map((section, index) => (sectionIndexSet.has(index) ? { ...section, lookId } : section)));
+    saveLyrics(songBaseSections.map((section, index) => {
+      if (!sectionIndexSet.has(index) || section.lookId === lookId) return section;
+      const next = { ...section };
+      if (lookId) next.lookId = lookId;
+      else delete next.lookId;
+      delete next.videoPlayback;
+      return next;
+    }));
   }, [lineupScope, songBaseSections, patch, saveLyrics]);
-
-  const setSlideLook = useCallback((sectionIndex: number, lookId: string | undefined) => {
-    setSectionLooks([sectionIndex], lookId);
-  }, [setSectionLooks]);
-
-  // Applies a background to every slide sharing the current slide's label.
-  const applySlideLookToLabel = useCallback((sectionIndex: number, lookId: string | undefined) => {
-    const label = songBaseSections[sectionIndex]?.label;
-    if (label === undefined) return;
-    const matchingIndexes = songBaseSections.reduce<number[]>(
-      (indexes, section, index) => (section.label === label ? [...indexes, index] : indexes), []
-    );
-    setSectionLooks(matchingIndexes, lookId);
-  }, [songBaseSections, setSectionLooks]);
-
-  // Applies a background to every slide of the current song.
-  const applyLookToAllSlides = useCallback((lookId: string | undefined) => {
-    setSectionLooks(songBaseSections.map((_section, index) => index), lookId);
-  }, [songBaseSections, setSectionLooks]);
 
   // Saves a slide's note for the stage screens; an empty note removes it.
   const setSlideNote = useCallback((sectionIndex: number, note: string) => {
@@ -178,8 +160,15 @@ export function useSlideEditing(
     reindexLineupSongLooks(song.id, (lookIds) => matches.map((previousIndex) => (previousIndex === null ? null : lookIds[previousIndex] ?? null)));
   }, [songBaseSections, song.id, saveLyrics, reindexLineupSongLooks]);
 
+  // Saves slides finished in the song editor as they are; lineup backgrounds follow their slides by label.
+  const saveEditedSlides = useCallback((sections: Section[]) => {
+    const matches = matchSectionsByLabel(songBaseSections, sections);
+    saveLyrics(sections);
+    reindexLineupSongLooks(song.id, (lookIds) => matches.map((previousIndex) => (previousIndex === null ? null : lookIds[previousIndex] ?? null)));
+  }, [songBaseSections, song.id, saveLyrics, reindexLineupSongLooks]);
+
   return {
-    saveLyrics, saveEditedLyrics, duplicateSlide, mergeSlideWithNext, splitSlide, reorderSlides,
-    setSlideLook, applySlideLookToLabel, applyLookToAllSlides, setSlideNote,
+    saveLyrics, saveEditedLyrics, saveEditedSlides, duplicateSlide, mergeSlideWithNext, splitSlide, reorderSlides,
+    setSlideLooks, setSlideNote,
   };
 }

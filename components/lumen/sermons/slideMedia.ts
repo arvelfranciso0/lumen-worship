@@ -1,4 +1,5 @@
 import type { CustomBackground, Section, Sermon, Song } from "../data";
+import type { LumenState } from "../lumenState";
 
 type SavedSlides = {
   customBackgrounds: Pick<CustomBackground, "id" | "forSlide">[];
@@ -13,7 +14,7 @@ type SavedSlides = {
 export function unusedSlideDesignIds(saved: SavedSlides): string[] {
   const usedIds = new Set<string>();
   const addSections = (sections: Section[]) => {
-    for (const section of sections) if (section.lookId) usedIds.add(section.lookId);
+    for (const lookId of lookIdsOf(sections)) usedIds.add(lookId);
   };
   saved.sermons.forEach((sermon) => addSections(sermon.sections));
   saved.customSongs.forEach((song) => addSections(song.sections));
@@ -33,6 +34,23 @@ export function slideDesignsToDelete(candidateIds: Iterable<string>, saved: Save
   return [...new Set(candidateIds)].filter((candidateId) => unusedIds.has(candidateId));
 }
 
+// True when a slide, a song's design or the Bible shows this background.
+export function isBackgroundInUse(
+  saved: Pick<LumenState, "sermons" | "customSongs" | "songOverrides" | "songMetaOverrides" | "lineupSongLooks" | "bibleLookId">, lookId: string,
+): boolean {
+  const inSections = (sections: Section[]) => lookIdsOf(sections).includes(lookId);
+  return saved.bibleLookId === lookId
+    || saved.sermons.some((sermon) => inSections(sermon.sections))
+    || saved.customSongs.some((song) => inSections(song.sections))
+    || Object.values(saved.songOverrides).some(inSections)
+    || Object.values(saved.songMetaOverrides).some((meta) => meta.style?.lookId === lookId)
+    || Object.values(saved.lineupSongLooks).some((entryLooks) => Object.values(entryLooks).some((lookIds) => lookIds.includes(lookId)));
+}
+
+// Every stored picture or video the slides show: their backgrounds and pictures placed on them.
 export function lookIdsOf(sections: Section[]): string[] {
-  return sections.flatMap((section) => (section.lookId ? [section.lookId] : []));
+  return sections.flatMap((section) => [
+    ...(section.lookId ? [section.lookId] : []),
+    ...(section.textBoxes ?? []).flatMap((box) => (box.image ? [box.image] : [])),
+  ]);
 }

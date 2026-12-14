@@ -1,14 +1,17 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { SLIDE_IMPORT_ACCEPT } from "../../sermons/slideImport";
 import { toggleBlankInEditedBox } from "../SlideCanvas";
 import type { SlideImport } from "../useSlideImport";
 import type { SermonEditor } from "../useSermonEditor";
 import type { UseLumen } from "../../useLumen";
+import { BackgroundGroup } from "./BackgroundGroup";
+import { BibleVersesMenu } from "./BibleVersesMenu";
 import { NewSlideMenu } from "./HomeTab";
-import { RibbonButton, RibbonGroup, RibbonMenu } from "./RibbonParts";
-import { BibleIcon, BlankWordIcon, NewSlideIcon, PictureIcon, TextBoxIcon, VideoIcon } from "./ribbonIcons";
+import { TableMenu } from "./TableMenu";
+import { MENU_ITEM_CLASS, RibbonButton, RibbonGroup, RibbonMenu } from "../../workspace/RibbonParts";
+import { BlankWordIcon, NewSlideIcon, PictureIcon, TextBoxIcon, VideoIcon } from "../../workspace/ribbonIcons";
 
 // A hidden file picker opened by a ribbon button.
 function useFilePicker(accept: string, multiple: boolean, onPick: (files: File[]) => void) {
@@ -31,57 +34,14 @@ function useFilePicker(accept: string, multiple: boolean, onPick: (files: File[]
   return { open: () => inputRef.current?.click(), input };
 }
 
-function BibleVersesMenu({ lumen, slideImport }: { lumen: UseLumen; slideImport: SlideImport }) {
-  const [reference, setReference] = useState("");
-  const [error, setError] = useState("");
-  return (
-    <RibbonMenu large icon={<BibleIcon />} label="Bible Verses" panelClassName="w-80 p-3 gap-2">
-      {(close) => {
-        const add = () => {
-          const problem = slideImport.addVerses(reference);
-          if (problem) { setError(problem); return; }
-          setReference("");
-          setError("");
-          close();
-        };
-        return slideImport.hasBible ? (
-          <>
-            <div className="text-[12.5px] font-semibold text-text">Add Bible verses</div>
-            <div className="flex gap-2">
-              <input
-                autoFocus
-                value={reference}
-                onChange={(changeEvent) => { setReference(changeEvent.target.value); setError(""); }}
-                onKeyDown={(keyEvent) => { keyEvent.stopPropagation(); if (keyEvent.key === "Enter") add(); }}
-                placeholder={"e.g. John 3:16-18 (" + lumen.shortTransLabel(lumen.state.trans) + ")"}
-                aria-label="Bible reference"
-                className="flex-1 min-w-0 h-8 px-2.5 rounded-2 border border-border bg-panel2 text-[12.5px] text-text outline-none focus:border-accent"
-              />
-              <button
-                onClick={add}
-                disabled={!reference.trim()}
-                className="h-8 px-3 rounded-2 border-none bg-accent text-white text-[12.5px] font-semibold disabled:opacity-40 not-disabled:cursor-pointer"
-              >
-                Add
-              </button>
-            </div>
-            <div className={error ? "text-[12px] text-danger" : "text-[11.5px] text-faint"}>
-              {error || "Adds one slide per verse after this slide, with the reference underneath."}
-            </div>
-          </>
-        ) : (
-          <div className="text-[12px] text-muted p-1">Import a Bible translation first (Bible tab → Get more translations).</div>
-        );
-      }}
-    </RibbonMenu>
-  );
-}
-
-// Insert: slides, text boxes and blanks, pictures and designed pages, videos, and Bible verses.
-export function InsertTab({ lumen, editor, slideImport }: { lumen: UseLumen; editor: SermonEditor; slideImport: SlideImport }) {
+// Insert: slides, tables (sermons only), text boxes and blanks, backgrounds, pictures and designed pages, videos, and Bible verses.
+export function InsertTab({ lumen, editor, slideImport, tables = false }: {
+  lumen: UseLumen; editor: SermonEditor; slideImport: SlideImport; tables?: boolean;
+}) {
   const busy = !!slideImport.progress;
   const designedPicker = useFilePicker(SLIDE_IMPORT_ACCEPT, true, (files) => slideImport.importDesignedSlides(files));
   const picturePicker = useFilePicker("image/png,image/jpeg,image/webp,image/gif", false, (files) => slideImport.setSlidePicture(files));
+  const placedPicturePicker = useFilePicker("image/png,image/jpeg,image/webp,image/gif", false, (files) => slideImport.insertPicture(files));
   const videoPicker = useFilePicker("video/mp4,video/webm", false, (files) => slideImport.setSlidePicture(files));
 
   return (
@@ -99,6 +59,12 @@ export function InsertTab({ lumen, editor, slideImport }: { lumen: UseLumen; edi
         {designedPicker.input}
       </RibbonGroup>
 
+      {tables && (
+        <RibbonGroup label="Tables">
+          <TableMenu editor={editor} />
+        </RibbonGroup>
+      )}
+
       <RibbonGroup label="Text">
         <RibbonButton large icon={<TextBoxIcon />} label="Text Box" onClick={() => editor.addTextBox()} title="Add a text box to this slide" />
         <RibbonButton
@@ -114,9 +80,27 @@ export function InsertTab({ lumen, editor, slideImport }: { lumen: UseLumen; edi
         />
       </RibbonGroup>
 
+      <BackgroundGroup lumen={lumen} editor={editor} />
+
       <RibbonGroup label="Images">
-        <RibbonButton large icon={<PictureIcon />} label="Picture" disabled={busy} onClick={picturePicker.open} title="Show a picture behind this slide" />
+        <RibbonMenu
+          large
+          icon={<PictureIcon />}
+          label="Picture"
+          disabled={busy}
+          title="Place a picture on this slide; move, resize and rotate it like a shape"
+          onMainClick={placedPicturePicker.open}
+          panelClassName="w-60"
+        >
+          {(close) => (
+            <>
+              <button role="menuitem" className={MENU_ITEM_CLASS} onClick={() => { close(); placedPicturePicker.open(); }}>Picture on the Slide…</button>
+              <button role="menuitem" className={MENU_ITEM_CLASS} onClick={() => { close(); picturePicker.open(); }}>Picture as Background…</button>
+            </>
+          )}
+        </RibbonMenu>
         {picturePicker.input}
+        {placedPicturePicker.input}
       </RibbonGroup>
 
       <RibbonGroup label="Media">

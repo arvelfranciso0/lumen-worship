@@ -45,7 +45,7 @@ export function SlideStage({
   if (textBoxes && textBoxes.length > 0) {
     return (
       <div className={cx("absolute inset-0 transition-opacity duration-180 ease-in-out", hidden ? "opacity-0" : "opacity-100")}>
-        <SlideTextBoxes key={transitionKey} boxes={textBoxes} animations={animations} revealStep={revealStep} animate={animate} style={transitionStyle} />
+        <SlideTextBoxes key={transitionKey} boxes={textBoxes} animations={animations} revealStep={revealStep} animate={animate} style={transitionStyle} className={fontClassName} />
       </div>
     );
   }

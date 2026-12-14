@@ -56,7 +56,7 @@ export function SidebarTabSwitcher({
           key={tab}
           title={label}
           aria-label={label}
-          onClick={() => open({ sidebarTab: tab, ...CLOSED_PANELS })}
+          onClick={() => open({ sidebarTab: tab, ...CLOSED_PANELS, ...(tab !== sidebarTab ? { query: "" } : {}) })}
           className={tabClassName(!panelOpen && sidebarTab === tab, wide)}
         >
           <Icon className="w-3.5 h-3.5 flex-none" />

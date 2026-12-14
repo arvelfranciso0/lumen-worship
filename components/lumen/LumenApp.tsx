@@ -1,7 +1,8 @@
 "use client";
 
+import { SlideImagesContext, slideImageUrls } from "./presentation/slideImages";
 import dynamic from "next/dynamic";
-import { CSSProperties } from "react";
+import { useMemo, type CSSProperties } from "react";
 import { Header } from "./layout/Header";
 import { MainPanel } from "./layout/MainPanel";
 import { MobileTabBar } from "./layout/MobileTabBar";
@@ -11,10 +12,12 @@ import { Sidebar, SidebarTabs } from "./layout/Sidebar";
 import { useLumen, type LumenProps } from "./useLumen";
 import { useViewportBreakpoint } from "./hooks/useViewportBreakpoint";
 import { useInterfaceZoom } from "./hooks/useInterfaceZoom";
+import { useCloseGuard } from "./hooks/useCloseGuard";
 
 // Lazily loads each modal/overlay so its code splits into its own chunk.
 const SettingsModal = dynamic(() => import("./modals/SettingsModal").then((mod) => mod.SettingsModal), { ssr: false });
 const SongEditorModal = dynamic(() => import("./modals/SongEditorModal").then((mod) => mod.SongEditorModal), { ssr: false });
+const SongWorkspace = dynamic(() => import("./songWorkspace/SongWorkspace").then((mod) => mod.SongWorkspace), { ssr: false });
 const SermonWorkspace = dynamic(() => import("./sermonWorkspace/SermonWorkspace").then((mod) => mod.SermonWorkspace), { ssr: false });
 const LineupModal = dynamic(() => import("./modals/LineupModal").then((mod) => mod.LineupModal), { ssr: false });
 const PresentationOverlay = dynamic(() => import("./presentation/PresentationOverlay").then((mod) => mod.PresentationOverlay), { ssr: false });
@@ -30,7 +33,9 @@ const GlobalSearchModal = dynamic(() => import("./modals/GlobalSearchModal").the
 export function LumenApp(props: LumenProps) {
   const lumen = useLumen(props);
   const breakpoint = useViewportBreakpoint();
+  const imageUrls = useMemo(() => slideImageUrls(lumen.allLooks), [lumen.allLooks]);
   useInterfaceZoom(lumen.state.uiScale);
+  useCloseGuard(lumen);
   const isDesktop = breakpoint === "desktop";
   const isMobile = breakpoint === "mobile";
   const isTablet = breakpoint === "tablet";
@@ -47,10 +52,13 @@ export function LumenApp(props: LumenProps) {
   // The Sermons tab replaces the sidebar and slides with its own slide editor, except on phones.
   const { sidebarTab, mediaTabOpen, screensTabOpen, phonesTabOpen } = lumen.state;
   const showSermonWorkspace = !isMobile && sidebarTab === "sermons" && !mediaTabOpen && !screensTabOpen && !phonesTabOpen;
+  // Adding or editing a song takes over the same space until it's saved or cancelled.
+  const showSongWorkspace = !isMobile && lumen.state.songEditorOpen;
+  const showWorkspace = showSermonWorkspace || showSongWorkspace;
 
   // Sidebar display mode by breakpoint: inline sibling, overlay drawer, or full body.
-  const showInlineSidebar = isDesktop && sidebarShown && !showSermonWorkspace;
-  const showDrawerSidebar = isTablet && lumen.state.sidebarDrawerOpen;
+  const showInlineSidebar = isDesktop && sidebarShown && !showWorkspace;
+  const showDrawerSidebar = isTablet && lumen.state.sidebarDrawerOpen && !showSongWorkspace;
   const showMobileSidebar = isMobile && lumen.state.mobileView === "library";
   const showMain = !isMobile || lumen.state.mobileView === "slides";
   const showPreview = !isMobile ? previewShown : lumen.state.mobileView === "live";
@@ -75,7 +83,7 @@ export function LumenApp(props: LumenProps) {
 
       {showMobileSidebar && <Sidebar lumen={lumen} breakpoint={breakpoint} />}
 
-      {isDesktop && !showSermonWorkspace && (sidebarShown ? (
+      {isDesktop && !showWorkspace && (sidebarShown ? (
         <ResizeHandle
           axis="horizontal"
           onResizeDelta={(deltaPixels, handle) => lumen.adjustLayoutSize("sidebarWidth", deltaPixels, handle?.previousElementSibling?.getBoundingClientRect().width)}
@@ -92,57 +100,59 @@ export function LumenApp(props: LumenProps) {
 
       {showMain && (
         <main className="flex-1 flex flex-col min-w-0 min-h-0 bg-panel">
-          {showSermonWorkspace ? <SermonWorkspace lumen={lumen} /> : <MainPanel lumen={lumen} />}
+          {showSongWorkspace ? <SongWorkspace lumen={lumen} /> : showSermonWorkspace ? <SermonWorkspace lumen={lumen} /> : <MainPanel lumen={lumen} />}
         </main>
       )}
     </>
   );
 
   return (
-    <div data-theme={lumen.theme} style={accentVars} className="h-screen min-w-80 flex flex-col bg-bg text-text overflow-hidden">
-      <Header lumen={lumen} breakpoint={breakpoint} />
-      <div className="flex-1 flex min-h-0 relative">
-        {isDesktop ? (
-          // The tabs span the sidebar and slides, up to the preview panel.
-          <div className="flex-1 flex flex-col min-w-0 min-h-0">
-            <div className="flex-none p-[10px_14px] border-b border-border bg-panel">
-              <SidebarTabs lumen={lumen} wide />
+    <SlideImagesContext.Provider value={imageUrls}>
+      <div data-theme={lumen.theme} style={accentVars} className="h-screen min-w-80 flex flex-col bg-bg text-text overflow-hidden">
+        <Header lumen={lumen} breakpoint={breakpoint} />
+        <div className="flex-1 flex min-h-0 relative">
+          {isDesktop ? (
+            // The tabs span the sidebar and slides, up to the preview panel.
+            <div className="flex-1 flex flex-col min-w-0 min-h-0">
+              <div className="flex-none p-[10px_14px] border-b border-border bg-panel">
+                <SidebarTabs lumen={lumen} wide />
+              </div>
+              <div className="flex-1 flex min-h-0">{sidebarAndSlides}</div>
             </div>
-            <div className="flex-1 flex min-h-0">{sidebarAndSlides}</div>
-          </div>
-        ) : sidebarAndSlides}
+          ) : sidebarAndSlides}
 
-        {isDesktop && (previewShown ? (
-          <ResizeHandle
-            axis="horizontal"
-            onResizeDelta={(deltaPixels, handle) => lumen.adjustLayoutSize("previewWidth", -deltaPixels, handle?.nextElementSibling?.getBoundingClientRect().width)}
-          />
-        ) : (
-          <button
-            onClick={() => lumen.toggleLayoutPanel("preview")}
-            title="Show Preview panel"
-            className="w-5 flex-none self-stretch bg-panel2 border-l border-border text-faint cursor-pointer [writing-mode:vertical-rl] text-[10px] font-semibold tracking-[.06em] uppercase py-2.5 hover:text-text hover:bg-raise"
-          >
-            Preview
-          </button>
-        ))}
+          {isDesktop && (previewShown ? (
+            <ResizeHandle
+              axis="horizontal"
+              onResizeDelta={(deltaPixels, handle) => lumen.adjustLayoutSize("previewWidth", -deltaPixels, handle?.nextElementSibling?.getBoundingClientRect().width)}
+            />
+          ) : (
+            <button
+              onClick={() => lumen.toggleLayoutPanel("preview")}
+              title="Show Preview panel"
+              className="w-5 flex-none self-stretch bg-panel2 border-l border-border text-faint cursor-pointer [writing-mode:vertical-rl] text-[10px] font-semibold tracking-[.06em] uppercase py-2.5 hover:text-text hover:bg-raise"
+            >
+              Preview
+            </button>
+          ))}
 
-        {showPreview && <PreviewPanel lumen={lumen} breakpoint={breakpoint} />}
+          {showPreview && <PreviewPanel lumen={lumen} breakpoint={breakpoint} />}
+        </div>
+        {isMobile && <MobileTabBar lumen={lumen} />}
+        {lumen.state.settingsOpen && <SettingsModal lumen={lumen} />}
+        {isMobile && lumen.state.songEditorOpen && <SongEditorModal lumen={lumen} />}
+        {lumen.state.lineupModalOpen && <LineupModal lumen={lumen} />}
+        {lumen.state.presenting && <PresentationOverlay lumen={lumen} />}
+        {/* Stays mounted so it can decide on its own when to auto-start. */}
+        <TourOverlay lumen={lumen} />
+        {lumen.state.lineupItemDialog && <LineupItemDialog lumen={lumen} />}
+        {lumen.state.lineupExportId && <LineupExportDialog lumen={lumen} />}
+        {lumen.state.lineupImport && <LineupImportDialog lumen={lumen} />}
+        {lumen.state.confirmDialog && <ConfirmDialog lumen={lumen} />}
+        {lumen.state.hotkeysOpen && <HotkeysModal lumen={lumen} />}
+        {lumen.state.bibleTranslationsPanelOpen && <BibleTranslationsPanel lumen={lumen} />}
+        {lumen.state.globalSearchOpen && <GlobalSearchModal lumen={lumen} />}
       </div>
-      {isMobile && <MobileTabBar lumen={lumen} />}
-      {lumen.state.settingsOpen && <SettingsModal lumen={lumen} />}
-      {lumen.state.songEditorOpen && <SongEditorModal lumen={lumen} />}
-      {lumen.state.lineupModalOpen && <LineupModal lumen={lumen} />}
-      {lumen.state.presenting && <PresentationOverlay lumen={lumen} />}
-      {/* Stays mounted so it can decide on its own when to auto-start. */}
-      <TourOverlay lumen={lumen} />
-      {lumen.state.lineupItemDialog && <LineupItemDialog lumen={lumen} />}
-      {lumen.state.lineupExportId && <LineupExportDialog lumen={lumen} />}
-      {lumen.state.lineupImport && <LineupImportDialog lumen={lumen} />}
-      {lumen.state.confirmDialog && <ConfirmDialog lumen={lumen} />}
-      {lumen.state.hotkeysOpen && <HotkeysModal lumen={lumen} />}
-      {lumen.state.bibleTranslationsPanelOpen && <BibleTranslationsPanel lumen={lumen} />}
-      {lumen.state.globalSearchOpen && <GlobalSearchModal lumen={lumen} />}
-    </div>
+    </SlideImagesContext.Provider>
   );
 }

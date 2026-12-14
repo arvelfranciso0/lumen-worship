@@ -23,11 +23,13 @@ function clipboardPlaceOf(root: HTMLElement | null): ClipboardPlace | null {
 
 // PowerPoint's keys in the Sermons tab: cut, copy and paste boxes and slides, F5 / Shift+F5, Ctrl+M and Ctrl+S.
 export function useSermonShortcuts(
-  lumen: UseLumen, editor: SermonEditor, slideImport: SlideImport, rootRef: React.RefObject<HTMLElement | null>
+  lumen: UseLumen, editor: SermonEditor, slideImport: SlideImport, rootRef: React.RefObject<HTMLElement | null>,
+  // Undo and redo for an editor with its own history (the song editor's draft) instead of the app's.
+  history?: { undo: () => void; redo: () => void }
 ) {
-  const latestRef = useRef({ lumen, editor, slideImport });
+  const latestRef = useRef({ lumen, editor, slideImport, history });
   useEffect(() => {
-    latestRef.current = { lumen, editor, slideImport };
+    latestRef.current = { lumen, editor, slideImport, history };
   });
 
   useEffect(() => {
@@ -59,12 +61,19 @@ export function useSermonShortcuts(
     // Runs before the app's own keys, so F5 presents this sermon rather than whatever is loaded.
     const onKeyDown = (keyEvent: KeyboardEvent) => {
       if (document.querySelector("[role=dialog]")) return;
-      const { lumen: currentLumen, editor: current } = latestRef.current;
+      const { lumen: currentLumen, editor: current, history: ownHistory } = latestRef.current;
       const isCommand = keyEvent.ctrlKey || keyEvent.metaKey;
       const active = document.activeElement as HTMLElement | null;
       const inField = !!active && TEXT_FIELD_TAGS.test(active.tagName);
       const key = keyEvent.key.toLowerCase();
-      if (keyEvent.key === "F5" && !isCommand && !keyEvent.altKey) {
+      const isUndo = isCommand && !keyEvent.altKey && key === "z";
+      const isRedo = isCommand && !keyEvent.altKey && key === "y";
+      if (ownHistory && (isUndo || isRedo)) {
+        if (inField || active?.isContentEditable) return;
+        current.flush();
+        if (isRedo || keyEvent.shiftKey) ownHistory.redo();
+        else ownHistory.undo();
+      } else if (keyEvent.key === "F5" && !isCommand && !keyEvent.altKey && current.display.canPresent) {
         presentSermon(currentLumen, current, keyEvent.shiftKey ? current.slideIndex : 0);
       } else if (isCommand && !keyEvent.shiftKey && !keyEvent.altKey && key === "m" && !inField) {
         addSlideWithLayout(current, "titleContent");

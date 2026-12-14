@@ -1,7 +1,7 @@
 const path = require("node:path");
 const fs = require("node:fs");
-const { app, BrowserWindow, screen } = require("electron");
-const { createDb } = require("../db/index.js");
+const { app, BrowserWindow, dialog, screen } = require("electron");
+const { openDatabase } = require("../db/openDatabase.js");
 const { resolveAppUrl, closeStaticServer } = require("./staticServer.js");
 const { createOutputWindowManager } = require("./outputWindow.js");
 const { createUpdater } = require("./updater.js");
@@ -26,6 +26,10 @@ const gpuAccelerationDisabled = fs.existsSync(gpuCompatFlagPath);
 if (gpuAccelerationDisabled) app.disableHardwareAcceleration();
 
 registerMediaProtocolScheme();
+
+// Stops Windows from treating an unfocused output window as hidden, which pauses its videos.
+app.commandLine.appendSwitch("disable-features", "CalculateNativeWinOcclusion");
+app.commandLine.appendSwitch("disable-background-media-suspend");
 
 async function createWindow() {
   operatorWindow = new BrowserWindow({
@@ -52,8 +56,26 @@ async function createWindow() {
   });
 }
 
+// Tells the operator their saved data was unreadable and where the old file went.
+function warnAboutDamagedData(damagedCopyPath) {
+  dialog.showMessageBox({
+    type: "warning",
+    title: "Lumen Worship",
+    message: "Lumen couldn't read its saved data, so it started with an empty library.",
+    detail: "The damaged file was kept here, in case it can be recovered:\n" + damagedCopyPath,
+  });
+}
+
 app.whenReady().then(() => {
-  db = createDb(path.join(app.getPath("userData"), "lumen.db"));
+  let damagedCopyPath = null;
+  try {
+    ({ db, damagedCopyPath } = openDatabase(path.join(app.getPath("userData"), "lumen.db")));
+  } catch (error) {
+    dialog.showErrorBox("Lumen can't open its saved data", String(error?.message ?? error));
+    app.quit();
+    return;
+  }
+  if (damagedCopyPath) warnAboutDamagedData(damagedCopyPath);
   const persistedPrefs = db.loadAll().prefs;
   if (typeof persistedPrefs.autoUpdateEnabled === "boolean") updater.setPersistedAutoUpdateEnabled(persistedPrefs.autoUpdateEnabled);
   if (typeof persistedPrefs.betaUpdatesEnabled === "boolean") updater.setPersistedBetaUpdatesEnabled(persistedPrefs.betaUpdatesEnabled);
@@ -82,7 +104,8 @@ app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
 });
 
-app.on("before-quit", () => {
+// Runs once every window has closed, so what a window saves as it closes still reaches the database.
+app.on("will-quit", () => {
   if (db) db.close();
   closeStaticServer();
   remoteServer.shutdown();

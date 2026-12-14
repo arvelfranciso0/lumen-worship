@@ -4,22 +4,22 @@ import { useRef, useState } from "react";
 import { cx } from "../cx";
 import { isCustomBackground, type Sermon } from "../data";
 import { sermonSubtitle } from "../sermons/sermons";
-import { getElectronDisplay } from "../electron-bridges/electronDisplay";
 import { AnimationPane } from "./AnimationPane";
-import { ContextMenu, menuPositionOf, type MenuEntry, type MenuPosition } from "./ContextMenu";
+import { NotesBar } from "./NotesBar";
 import { SermonInfoDialog } from "./SermonInfoDialog";
 import { useSermonImportFlow } from "./SermonImportFlow";
 import { SermonLibrary, useNewSermon } from "./SermonLibrary";
 import { SermonRibbon } from "./SermonRibbon";
 import { SlideCanvas } from "./SlideCanvas";
 import { SlideThumbnails } from "./SlideThumbnails";
-import { slideLookOf } from "./SlidePicture";
-import { MENU_ITEM_CLASS } from "./ribbon/RibbonParts";
+import { slideLookOf, useSermonDisplay } from "./SlidePicture";
+import { MENU_ITEM_CLASS } from "../workspace/RibbonParts";
 import { useSermonEditor, type SermonEditor } from "./useSermonEditor";
 import { useSlideImport } from "./useSlideImport";
-import { textEditEntries } from "./slideCommands";
 import { useSermonShortcuts } from "./useSermonShortcuts";
+import { useTextFieldMenu } from "./useTextFieldMenu";
 import type { UseLumen } from "../useLumen";
+import { SlideRailHeader } from "../workspace/SlideRail";
 
 // The Sermons tab: PowerPoint-style slide editing for the open sermon, or the sermon library when none is open.
 export function SermonWorkspace({ lumen }: { lumen: UseLumen }) {
@@ -45,7 +45,7 @@ function SermonMenu({ lumen, editor, onEditInfo }: { lumen: UseLumen; editor: Se
     editor.flush();
     setExportError("");
     try {
-      await exportSermon(editor.sermonId);
+      await exportSermon(editor.documentId);
     } catch (error) {
       setExportError(error instanceof Error ? error.message : "This sermon couldn't be exported.");
     }
@@ -55,24 +55,17 @@ function SermonMenu({ lumen, editor, onEditInfo }: { lumen: UseLumen; editor: Se
     title: "Delete sermon?",
     body: (info.title || "Untitled sermon") + " will be removed from the library and from every lineup, along with any slides imported into it.",
     danger: true, confirmLabel: "Delete",
-    onConfirm: () => { editor.discard(); deleteSermon(editor.sermonId); },
+    onConfirm: () => { editor.discard(); deleteSermon(editor.documentId); },
   });
 
   return (
-    <div className="relative flex-none p-2 border-b border-border">
-      <button
-        onClick={() => setOpen(!open)}
-        aria-expanded={open}
-        aria-haspopup="menu"
-        title="Sermon details, export, import and more"
-        className={cx("w-full flex items-center gap-1.5 p-[5px_8px] rounded-2 border cursor-pointer text-left", open ? "border-border2 bg-raise" : "border-transparent bg-transparent hover:bg-raise")}
-      >
-        <span className="flex-1 min-w-0">
-          <span className="block text-[12.5px] font-semibold truncate">{info.title || "Untitled sermon"}</span>
-          <span className="block text-[10.5px] text-faint truncate">{subtitle || editor.slides.length + (editor.slides.length === 1 ? " slide" : " slides")}</span>
-        </span>
-        <span className={cx("text-[8px] text-muted transition-transform", open && "rotate-180")}>▼</span>
-      </button>
+    <SlideRailHeader
+      title={info.title || "Untitled sermon"}
+      subtitle={subtitle || editor.slides.length + (editor.slides.length === 1 ? " slide" : " slides")}
+      open={open}
+      onToggle={() => setOpen(!open)}
+      hint="Sermon details, export, import and more"
+    >
       {exportError && (
         <div role="alert" className="mt-1.5 px-1 text-[11px] text-danger">
           {exportError} <button onClick={() => setExportError("")} className="border-none bg-transparent text-muted cursor-pointer">✕</button>
@@ -95,67 +88,21 @@ function SermonMenu({ lumen, editor, onEditInfo }: { lumen: UseLumen; editor: Se
       )}
       {newSermon.element}
       {importFlow.element}
-    </div>
-  );
-}
-
-// Slide name, reference line and speaker notes for the selected slide, under the canvas.
-function NotesBar({ editor }: { editor: SermonEditor }) {
-  const { section, slideIndex, slides } = editor;
-  if (!section) return null;
-  const set = (change: Partial<typeof section>) => editor.updateSection((previous) => ({ ...previous, ...change }));
-  return (
-    <div className="flex-none flex flex-col border-t border-border bg-panel">
-      <div className="flex items-center gap-2 px-3 pt-1.5 text-[11px] text-faint">
-        <span className="flex-none">Slide {slideIndex + 1} of {slides.length}</span>
-        <input
-          value={section.label}
-          onChange={(changeEvent) => set({ label: changeEvent.target.value })}
-          placeholder="Slide name (only you see this)"
-          aria-label="Slide name"
-          className="w-56 h-6 px-1.5 rounded-1.25 border border-transparent bg-transparent text-[11.5px] text-muted outline-none hover:border-border focus:border-accent focus:text-text"
-        />
-        {section.caption !== undefined && !section.textBoxes && (
-          <input
-            value={section.caption}
-            onChange={(changeEvent) => set({ caption: changeEvent.target.value })}
-            placeholder="Reference line under the text"
-            aria-label="Reference line"
-            className="flex-1 min-w-0 h-6 px-1.5 rounded-1.25 border border-border bg-panel2 text-[11.5px] text-text outline-none focus:border-accent"
-          />
-        )}
-      </div>
-      <textarea
-        value={section.note ?? ""}
-        onChange={(changeEvent) => set({ note: changeEvent.target.value })}
-        placeholder="Click to add speaker notes"
-        aria-label="Speaker notes"
-        rows={3}
-        className="w-full px-3 py-1.5 border-none bg-transparent text-[12.5px] leading-normal text-text outline-none resize-none placeholder:text-faint"
-      />
-    </div>
+    </SlideRailHeader>
   );
 }
 
 function SermonDocument({ lumen, sermon }: { lumen: UseLumen; sermon: Sermon }) {
-  const editor = useSermonEditor(lumen, sermon);
+  const display = useSermonDisplay(lumen);
+  const editor = useSermonEditor(lumen, sermon, display);
   const slideImport = useSlideImport(lumen, editor);
   const [paneOpen, setPaneOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
-  const look = slideLookOf(lumen, editor.section);
+  const look = slideLookOf(lumen, editor.display, editor.section);
   const hasVideo = !!editor.section?.lookId && isCustomBackground(look) && look.mediaType === "video";
   const rootRef = useRef<HTMLDivElement>(null);
-  const [fieldMenu, setFieldMenu] = useState<{ entries: MenuEntry[]; position: MenuPosition } | null>(null);
+  const fieldMenu = useTextFieldMenu();
   useSermonShortcuts(lumen, editor, slideImport, rootRef);
-
-  // The desktop app has no built-in right-click menu, so text fields get Cut, Copy, Paste and Select All here.
-  const openFieldMenu = (mouseEvent: React.MouseEvent) => {
-    const target = mouseEvent.target as HTMLElement;
-    const isTextField = (target instanceof HTMLInputElement && /^(text|search|number|)$/.test(target.type)) || target instanceof HTMLTextAreaElement;
-    if (!isTextField || !getElectronDisplay() || mouseEvent.defaultPrevented) return;
-    mouseEvent.preventDefault();
-    setFieldMenu({ entries: textEditEntries(target), position: menuPositionOf(mouseEvent) });
-  };
 
   return (
     <div
@@ -164,7 +111,7 @@ function SermonDocument({ lumen, sermon }: { lumen: UseLumen; sermon: Sermon }) 
       onKeyDown={(keyEvent) => {
         if (keyEvent.key === "Escape" && editor.painterSourceId) { keyEvent.stopPropagation(); editor.setPainterSourceId(null); }
       }}
-      onContextMenu={openFieldMenu}
+      onContextMenu={fieldMenu.onContextMenu}
     >
       <SermonRibbon
         lumen={lumen}
@@ -196,9 +143,7 @@ function SermonDocument({ lumen, sermon }: { lumen: UseLumen; sermon: Sermon }) 
         </div>
         {paneOpen && <AnimationPane editor={editor} onClose={() => setPaneOpen(false)} />}
       </div>
-      {fieldMenu && (
-        <ContextMenu label="Text" position={fieldMenu.position} entries={fieldMenu.entries} onClose={() => setFieldMenu(null)} />
-      )}
+      {fieldMenu.element}
       {infoOpen && (
         <SermonInfoDialog
           creating={false}

@@ -36,13 +36,13 @@ export function SongEditorMetadataFields({
           value={songKey}
           onChange={(changeEvent) => onKeyChange(changeEvent.target.value)}
           placeholder="Key (e.g. G)"
-          className={cx(fieldClass, "flex-1")}
+          className={cx(fieldClass, "flex-1 min-w-0")}
         />
         <input
           value={bpm}
           onChange={(changeEvent) => onBpmChange(changeEvent.target.value)}
           placeholder="BPM (e.g. 120)"
-          className={cx(fieldClass, "flex-1")}
+          className={cx(fieldClass, "flex-1 min-w-0")}
         />
       </div>
       <div className="flex gap-2">
@@ -50,13 +50,13 @@ export function SongEditorMetadataFields({
           value={cat}
           onChange={(changeEvent) => onCatChange(changeEvent.target.value)}
           placeholder="Category (e.g. Contemporary)"
-          className={cx(fieldClass, "flex-1")}
+          className={cx(fieldClass, "flex-1 min-w-0")}
         />
         <input
           value={tagsText}
           onChange={(changeEvent) => onTagsTextChange(changeEvent.target.value)}
           placeholder="Tags, comma separated"
-          className={cx(fieldClass, "flex-1")}
+          className={cx(fieldClass, "flex-1 min-w-0")}
         />
       </div>
       <input

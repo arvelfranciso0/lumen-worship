@@ -9,6 +9,7 @@ import { hasChords } from "../song/chords";
 import { isLineupItemSongId } from "../song/lineupItems";
 import { formatSermonDate, isSermonSongId } from "../sermons/sermons";
 import type { UseLumen } from "../useLumen";
+import type { MenuEntry } from "../sermonWorkspace/ContextMenu";
 
 const SONG_MENU_ITEM_CLASS =
   "flex items-center gap-2.5 w-full p-[7px_9px] rounded-2 border-none bg-transparent text-left text-[12.5px] text-text cursor-pointer hover:bg-panel2";
@@ -155,6 +156,31 @@ function SermonToolbarActions({ lumen }: { lumen: UseLumen }) {
   );
 }
 
+// The Song ▾ commands for any library song, for its right-click menu; Edit and Design open that song in the editor.
+export function songMenuEntries(lumen: UseLumen, songId: string): MenuEntry[] {
+  const { state, patch, allSongs, duplicateSongAsReprise, toggleFavorite, deleteSong, askConfirm } = lumen;
+  const songEntry = allSongs.find((candidate) => candidate.id === songId);
+  if (!songEntry) return [];
+  const openEditor = (tab: "lyrics" | "design") => patch({
+    mode: "songs", songId, liveEntryId: null, liveLineupId: null, idx: 0,
+    songEditorOpen: true, songEditorMode: "edit", songEditorTab: tab,
+  });
+  return [
+    { label: "Edit song", onSelect: () => openEditor("lyrics") },
+    { label: "Design", onSelect: () => openEditor("design") },
+    "separator",
+    { label: state.favs[songId] ? "Remove from favorites" : "Add to favorites", onSelect: () => toggleFavorite(songId) },
+    { label: "Duplicate as reprise", onSelect: () => duplicateSongAsReprise(songId) },
+    ...(songId.startsWith("custom-") ? [
+      "separator" as const,
+      {
+        label: "Delete song", danger: true,
+        onSelect: () => askConfirm({ title: "Delete song?", body: songEntry.title, danger: true, onConfirm: () => deleteSong(songId) }),
+      },
+    ] : []),
+  ];
+}
+
 // Toolbar "Song ▾" dropdown: edit lyrics, favorite, reprise, and delete for the loaded song.
 export function SongToolbarActions({ lumen }: { lumen: UseLumen }) {
   const { state, patch, song, duplicateSongAsReprise, toggleFavorite, deleteSong, askConfirm } = lumen;
@@ -166,10 +192,16 @@ export function SongToolbarActions({ lumen }: { lumen: UseLumen }) {
       {(close) => (
         <>
           <button
-            onClick={() => { patch({ songEditorOpen: true, songEditorMode: "edit" }); close(); }}
+            onClick={() => { patch({ songEditorOpen: true, songEditorMode: "edit", songEditorTab: "lyrics" }); close(); }}
             className={SONG_MENU_ITEM_CLASS}
           >
-            <EditIcon className="w-4 h-4 flex-none text-muted" />Edit lyrics
+            <EditIcon className="w-4 h-4 flex-none text-muted" />Edit song
+          </button>
+          <button
+            onClick={() => { patch({ songEditorOpen: true, songEditorMode: "edit", songEditorTab: "design" }); close(); }}
+            className={SONG_MENU_ITEM_CLASS}
+          >
+            <span className="w-4 flex-none text-center text-[13px] leading-none text-muted" aria-hidden="true">Aa</span>Design
           </button>
           <button onClick={() => toggleFavorite(song.id)} className={SONG_MENU_ITEM_CLASS}>
             <span className={cx("w-4 flex-none text-center text-[15px] leading-none", isFavorite ? "text-warn" : "text-muted")}>★</span>

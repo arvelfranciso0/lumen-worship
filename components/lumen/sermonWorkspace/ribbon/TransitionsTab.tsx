@@ -7,8 +7,8 @@ import { clampTransitionDurationMs, MAX_TRANSITION_MS, MIN_TRANSITION_MS, type T
 import { TRANSITIONS } from "../../presentation/TransitionDropdown";
 import type { SermonEditor } from "../useSermonEditor";
 import type { UseLumen } from "../../useLumen";
-import { RibbonButton, RibbonGroup, RibbonNumber, RibbonStack } from "./RibbonParts";
-import { ApplyAllIcon, PreviewIcon } from "./ribbonIcons";
+import { RibbonButton, RibbonGroup, RibbonNumber, RibbonStack } from "../../workspace/RibbonParts";
+import { ApplyAllIcon, PreviewIcon } from "../../workspace/ribbonIcons";
 
 const PREVIEW_PAUSE_MS = 900;
 

@@ -36,8 +36,8 @@ export function nextBoxTop(boxes: SlideTextBox[], height: number): number {
 // The words on a designed slide, top to bottom then left to right, for stage screens, search, and the phone.
 export function linesFromTextBoxes(boxes: SlideTextBox[]): string[] {
   const lines = inReadingOrder(boxes)
-    .flatMap((box) => withoutBlankMarks(box.text).split("\n").map((line) => line.trimEnd()))
-    .filter((line) => line.trim());
+    .flatMap((box) => withoutBlankMarks(box.text).split(/[\n\u000b]/).map((line) => line.trimEnd()))
+    .filter((line) => line.replace(/\u200b/g, "").trim());
   return lines.length > 0 ? lines : [""];
 }
 
@@ -55,8 +55,8 @@ export function isTextAnimation(value: unknown): value is TextAnimation {
 
 const BLANK_MARK = /\[\[([^[\]\n]+?)\]\]/g;
 
-// A run of a box's text; blanks are the words written as [[word]].
-export type TextPiece = { text: string; blankIndex: number | null };
+// A run of a box's text; blanks are the words written as [[word]]. start is where its first letter is in the text.
+export type TextPiece = { text: string; blankIndex: number | null; start: number };
 
 export function textPieces(text: string): TextPiece[] {
   const pieces: TextPiece[] = [];
@@ -64,12 +64,12 @@ export function textPieces(text: string): TextPiece[] {
   let blankIndex = 0;
   for (const match of text.matchAll(BLANK_MARK)) {
     const start = match.index ?? 0;
-    if (start > lastEnd) pieces.push({ text: text.slice(lastEnd, start), blankIndex: null });
-    pieces.push({ text: match[1], blankIndex });
+    if (start > lastEnd) pieces.push({ text: text.slice(lastEnd, start), blankIndex: null, start: lastEnd });
+    pieces.push({ text: match[1], blankIndex, start: start + 2 });
     blankIndex += 1;
     lastEnd = start + match[0].length;
   }
-  if (lastEnd < text.length) pieces.push({ text: text.slice(lastEnd), blankIndex: null });
+  if (lastEnd < text.length) pieces.push({ text: text.slice(lastEnd), blankIndex: null, start: lastEnd });
   return pieces;
 }
 
@@ -91,24 +91,26 @@ export type BoxEdges = { left?: boolean; right?: boolean; top?: boolean; bottom?
 const MIN_BOX_SIZE = 4;
 const roundTenth = (value: number) => Math.round(value * 10) / 10;
 
-// Resizes a box by dragging the given edges, keeping a minimum size and staying on the slide.
+// Resizes a box by dragging the given edges, keeping a minimum size (none for lines, its own for a table) and staying on the slide.
 export function resizeBoxFrom<TBox extends Pick<SlideTextBox, "x" | "y" | "w" | "h">>(
-  box: TBox, edges: BoxEdges, deltaX: number, deltaY: number
+  box: TBox, edges: BoxEdges, deltaX: number, deltaY: number, minSize: number | { w: number; h: number } = MIN_BOX_SIZE
 ): TBox {
+  const minWidth = typeof minSize === "number" ? minSize : minSize.w;
+  const minHeight = typeof minSize === "number" ? minSize : minSize.h;
   let { x, y, w, h } = box;
   if (edges.left) {
-    const left = Math.min(Math.max(box.x + deltaX, 0), box.x + box.w - MIN_BOX_SIZE);
+    const left = Math.min(Math.max(box.x + deltaX, 0), box.x + box.w - minWidth);
     w = box.x + box.w - left;
     x = left;
   } else if (edges.right) {
-    w = Math.min(Math.max(box.w + deltaX, MIN_BOX_SIZE), 100 - box.x);
+    w = Math.min(Math.max(box.w + deltaX, minWidth), 100 - box.x);
   }
   if (edges.top) {
-    const top = Math.min(Math.max(box.y + deltaY, 0), box.y + box.h - MIN_BOX_SIZE);
+    const top = Math.min(Math.max(box.y + deltaY, 0), box.y + box.h - minHeight);
     h = box.y + box.h - top;
     y = top;
   } else if (edges.bottom) {
-    h = Math.min(Math.max(box.h + deltaY, MIN_BOX_SIZE), 100 - box.y);
+    h = Math.min(Math.max(box.h + deltaY, minHeight), 100 - box.y);
   }
   return { ...box, x: roundTenth(x), y: roundTenth(y), w: roundTenth(w), h: roundTenth(h) };
 }
@@ -147,7 +149,17 @@ const THEME_TEXT_COLORS = new Set(["#ffffff", "#1a1a1a"]);
 
 // A box on the default sermon background: white or near-black text follows the theme's text color.
 export function boxOnDefaultBackground(box: SlideTextBox, textColor: string): SlideTextBox {
-  return box.color !== textColor && THEME_TEXT_COLORS.has((box.color ?? "").toLowerCase()) ? { ...box, color: textColor } : box;
+  const follows = (color: string | undefined) => !!color && color !== textColor && THEME_TEXT_COLORS.has(color.toLowerCase());
+  const swapText = (!box.fill || !!box.table) && follows(box.color);
+  const swapOutline = !box.fill && !box.table && follows(box.outlineColor);
+  if (!swapText && !swapOutline) return box;
+  return { ...box, ...(swapText ? { color: textColor } : {}), ...(swapOutline ? { outlineColor: textColor } : {}) };
+}
+
+// A song slide without its own background: only its text boxes take the theme's text color.
+export function boxesOnDefaultBackground(section: Section, textColor: string): Section {
+  if (section.lookId || !section.textBoxes) return section;
+  return { ...section, textBoxes: section.textBoxes.map((box) => boxOnDefaultBackground(box, textColor)) };
 }
 
 // How a sermon slide without its own background shows: its text follows the theme, plain text becomes boxes in light mode.
@@ -167,10 +179,16 @@ export function slideFromLayout(layoutId: SlideLayoutId, label: string, color = 
   };
 }
 
-// Turns a plain slide's centered lines (and reference line) into text boxes that can be moved and styled.
-export function designFromPlain(section: Section, color = "#ffffff"): SlideTextBox[] {
+// Where a plain slide's lines are drawn, in percent of the slide.
+export const PLAIN_TEXT_AREA = { x: 10, y: 8, w: 80, h: 84 };
+
+// Turns a plain slide's centered lines (and reference line) into text boxes that can be moved and styled;
+// with a font size, the lines' box covers the plain text area so it looks as it did.
+export function designFromPlain(section: Section, color = "#ffffff", plainFontSize?: number): SlideTextBox[] {
   const hasText = section.lines.some((line) => line.trim());
-  const boxes = hasText ? textBoxesFromLines(section.lines, color) : [];
+  const text = section.lines.join("\n").trim();
+  const asDrawn = plainFontSize ? [newTextBox({ ...PLAIN_TEXT_AREA, text, fontSize: plainFontSize, bold: true, color })] : null;
+  const boxes = hasText ? asDrawn ?? textBoxesFromLines(section.lines, color) : [];
   if (section.caption?.trim()) {
     boxes.push(newTextBox({ text: section.caption.trim(), x: 10, y: 86, w: 80, h: 8, fontSize: 3.6, color }));
   }

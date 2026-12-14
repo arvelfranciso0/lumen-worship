@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { cx } from "../cx";
 import { isCustomBackground, type LookOption, type SlideFit, type VideoPlayback } from "../data";
 import { framedMediaStyle, isDefaultFraming, useMediaAspect } from "./backgroundFraming";
@@ -78,23 +78,62 @@ function LookMedia({ look, preview, className, style, playback, audible, restart
         );
       }
       return (
-        <video
+        <BackgroundVideo
           key={playback ? restartKey : undefined}
           src={look.url}
-          autoPlay
           loop={playback ? playback.loop : true}
           muted={!(audible && playback?.sound)}
-          playsInline
           style={style}
           className={className}
         />
       );
     }
-    return (
-      // eslint-disable-next-line @next/next/no-img-element -- runtime blob/custom-protocol URL, not a static asset next/image can optimize
-      <img src={look.url} alt="" style={style} className={className} />
-    );
+    return <BackgroundImage key={look.url} src={look.url} style={style} className={className} />;
   }
 
   return <div className={className} style={{ background: look.css, ...style }} />;
+}
+
+// An uploaded picture; plain black takes its place when its file can't be loaded.
+function BackgroundImage({ src, style, className }: { src: string; style?: CSSProperties; className?: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return <div style={style} className={cx(className, "bg-black")} />;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- runtime blob/custom-protocol URL, not a static asset next/image can optimize
+    <img src={src} alt="" style={style} className={className} onError={() => setFailed(true)} />
+  );
+}
+
+// How often a looping background checks that it's still playing.
+const VIDEO_WATCH_MS = 2000;
+
+// A background video; a looping one starts again by itself if it stops, stalls, or fails to load.
+function BackgroundVideo({ src, loop, muted, style, className }: {
+  src: string; loop: boolean; muted: boolean; style?: CSSProperties; className?: string;
+}) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !loop) return;
+    const resume = () => { video.play().catch(() => {}); };
+    const restart = () => { video.currentTime = 0; resume(); };
+    let lastTime = -1;
+    let stuckChecks = 0;
+    const watch = window.setInterval(() => {
+      if (video.error) { video.load(); resume(); return; }
+      if (video.ended) { restart(); return; }
+      if (video.paused) { resume(); return; }
+      stuckChecks = video.currentTime === lastTime ? stuckChecks + 1 : 0;
+      lastTime = video.currentTime;
+      if (stuckChecks >= 3) { stuckChecks = 0; video.load(); resume(); }
+    }, VIDEO_WATCH_MS);
+    video.addEventListener("ended", restart);
+    return () => {
+      window.clearInterval(watch);
+      video.removeEventListener("ended", restart);
+    };
+  }, [loop, src]);
+
+  return <video ref={videoRef} src={src} autoPlay loop={loop} muted={muted} playsInline style={style} className={className} />;
 }

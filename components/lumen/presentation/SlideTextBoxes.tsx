@@ -2,11 +2,15 @@
 
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { cx } from "../cx";
-import { LYRIC_FONTS, type SlideAnimation, type SlideTextBox } from "../data";
+import type { CharStyle, SlideAnimation, SlideTextBox } from "../data";
 import {
-  animationCss, animationsOf, boxStatesAt, buildTimeline, movesOutside, playingStyle,
+  animationCss, animationsOf, boxStatesAt, buildTimeline, movesOutside, playingStyle, textLayout,
   type BoxState, type ElementState, type TextPart, type TextToken,
 } from "../sermons/slideAnimation";
+import { LINE_BREAK, lineStarts, listMarkers, ownStyleAt, paragraphsOf, segmentsOf } from "../sermons/richText";
+import { boxCharStyle, boxTextCss, fontClassOfStyle, MARKER_CLASS, paragraphCss, runCss, textFlowCss } from "./richTextCss";
+import { hasShape } from "../sermons/slideShapes";
+import { shapeTextPadding, SlideImageView, SlideShapeLayer, SlideTableView, VERTICAL_ALIGNMENT } from "./SlideShapeLayer";
 
 // A designed slide's text boxes, sized in container-query units so they scale with whatever box holds them.
 // revealStep shows the slide after that many Next presses; leave it out to show every word.
@@ -48,75 +52,121 @@ function elementStyle(element: ElementState | undefined): CSSProperties {
 
 // One text box; state says what's showing and playing, and leaving it out shows the whole box still.
 export function SlideTextBoxView({ box, state }: { box: SlideTextBox; state?: BoxState }) {
-  const fontClassName = box.font ? LYRIC_FONTS.find((font) => font.id === box.font)?.className : undefined;
-  const lines = state?.layout.lines ?? null;
+  const base = boxCharStyle(box);
+  const fontClassName = fontClassOfStyle(base);
   const unitsMove = !!state && [...state.lines, ...state.words, ...state.letters].some((element) => movesOutside(element.playing));
+  const shaped = hasShape(box);
   return (
     <div
-      className={cx(
-        "absolute flex flex-col justify-center whitespace-pre-wrap wrap-break-word leading-[1.15]",
-        unitsMove ? "overflow-visible" : "overflow-hidden", fontClassName
-      )}
+      className="absolute"
       style={{
         left: box.x + "%", top: box.y + "%", width: box.w + "%", height: box.h + "%",
-        fontSize: box.fontSize + "cqh", color: box.color, textAlign: box.align,
-        fontWeight: box.bold ? 700 : 400, fontStyle: box.italic ? "italic" : "normal",
-        textShadow: "0 0.03em 0.15em rgba(0,0,0,.45)",
-        ...elementStyle(state?.box),
+        transform: box.rotation ? "rotate(" + box.rotation + "deg)" : undefined,
       }}
     >
-      <div>
-        {lines && state
-          ? lines.map((tokens, lineIndex) => (
-            <div key={lineIndex} style={elementStyle(state.lines[lineIndex])}>
-              {tokens.length > 0 ? tokens.map((token, tokenIndex) => <Token key={tokenIndex} token={token} box={box} state={state} />) : "​"}
-            </div>
-          ))
-          : <StillText box={box} />}
+      <div
+        className={cx("absolute inset-0 leading-[1.15]", fontClassName)}
+        style={{ ...boxTextCss(base, shaped || !!box.table), textAlign: box.align, ...elementStyle(state?.box) }}
+      >
+        {shaped && <SlideShapeLayer box={box} />}
+        {box.image ? <SlideImageView box={box} /> : box.table ? <SlideTableView box={box} /> : (
+          <div
+            className={cx(
+              "absolute inset-0 flex flex-col whitespace-pre-wrap wrap-break-word",
+              unitsMove ? "overflow-visible" : "overflow-hidden"
+            )}
+            style={{ ...shapeTextPadding(box), justifyContent: VERTICAL_ALIGNMENT[box.verticalAlign ?? "middle"] }}
+          >
+            <BoxText box={box} state={state} />
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
-// The box's text with every blank filled, for thumbnails and the designer.
-function StillText({ box }: { box: SlideTextBox }) {
+type TextContext = { box: SlideTextBox; base: CharStyle; shadowless: boolean; state?: BoxState; dimmed: boolean };
+
+// The box's lines as paragraphs, with their bullets, and every word in its own formatting.
+function BoxText({ box, state }: { box: SlideTextBox; state?: BoxState }) {
+  const layout = useMemo(() => state?.layout ?? textLayout(box.text), [state?.layout, box.text]);
+  const formats = paragraphsOf(box);
+  const markers = listMarkers(formats);
+  const base = boxCharStyle(box);
+  const starts = lineStarts(box.text);
+  const shadowless = hasShape(box);
+  return (
+    <div style={textFlowCss(box)}>
+      {layout.lines.map((tokens, lineIndex) => {
+        const lineState = state?.lines[lineIndex];
+        const context: TextContext = { box, base, shadowless, state, dimmed: !!(state?.box.dimColor || lineState?.dimColor) };
+        const marker = tokens.length > 0 ? markers[lineIndex] : "";
+        const markerStyle = { ...base, ...ownStyleAt(box.runs, starts[lineIndex] ?? 0) };
+        const endsWithBreak = box.text.split("\n")[lineIndex]?.endsWith(LINE_BREAK) ?? false;
+        return (
+          <div
+            key={lineIndex}
+            data-marker={marker || undefined}
+            className={marker ? MARKER_CLASS : undefined}
+            style={{ ...paragraphCss(formats[lineIndex] ?? {}, box, markerStyle.color), ...elementStyle(lineState) }}
+          >
+            {tokens.length > 0 ? tokens.map((token, tokenIndex) => <Token key={tokenIndex} token={token} context={context} />) : "\u200b"}
+            {endsWithBreak && "\u200b"}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// Line breaks inside a paragraph draw as new lines in the box's pre-wrapped text.
+const shownText = (text: string) => text.replace(/\u000b/g, "\n");
+
+function Token({ token, context }: { token: TextToken; context: TextContext }) {
+  const { state } = context;
+  const parts = <Parts parts={token.parts} context={context} splitLetters={!token.space && !!state?.splitLetters} />;
+  if (token.space || !state?.splitWords) return parts;
+  return <span className="inline-block" style={elementStyle(state.words[token.wordIndex])}>{parts}</span>;
+}
+
+// A part's letters in their runs' formatting; split letters each get a span of their own.
+function StyledText({ part, context, splitLetters }: { part: TextPart; context: TextContext; splitLetters: boolean }) {
+  const { box, base, shadowless, state, dimmed } = context;
+  const styleOf = (own: CharStyle) => runCss(own, base, shadowless, dimmed);
+  if (splitLetters) {
+    let textIndex = part.textStart;
+    return (
+      <>
+        {Array.from(part.text).map((letter, letterIndex) => {
+          const own = ownStyleAt(box.runs, textIndex);
+          textIndex += letter.length;
+          return (
+            <span key={letterIndex} className={cx("inline-block", fontClassOfStyle(own))} style={{ ...styleOf(own), ...elementStyle(state?.letters[part.letterStart + letterIndex]) }}>
+              {shownText(letter)}
+            </span>
+          );
+        })}
+      </>
+    );
+  }
+  const segments = segmentsOf(box.runs, part.textStart, part.textStart + part.text.length);
   return (
     <>
-      {box.text.split("\n").map((line, lineIndex) => (
-        <div key={lineIndex}>{line ? <Parts parts={partsOfLine(line)} box={box} /> : "​"}</div>
+      {segments.map((segment) => (
+        <span key={segment.start} className={fontClassOfStyle(segment.style)} style={styleOf(segment.style)}>
+          {shownText(part.text.slice(segment.start - part.textStart, segment.end - part.textStart))}
+        </span>
       ))}
     </>
   );
 }
 
-function partsOfLine(line: string): TextPart[] {
-  const parts: TextPart[] = [];
-  let lastEnd = 0;
-  for (const match of line.matchAll(/\[\[([^[\]\n]+?)\]\]/g)) {
-    const start = match.index ?? 0;
-    if (start > lastEnd) parts.push({ text: line.slice(lastEnd, start), blankIndex: null, letterStart: 0 });
-    parts.push({ text: match[1], blankIndex: 0, letterStart: 0 });
-    lastEnd = start + match[0].length;
-  }
-  if (lastEnd < line.length) parts.push({ text: line.slice(lastEnd), blankIndex: null, letterStart: 0 });
-  return parts;
-}
-
-function Token({ token, box, state }: { token: TextToken; box: SlideTextBox; state: BoxState }) {
-  const parts = <Parts parts={token.parts} box={box} state={state} splitLetters={!token.space && state.splitLetters} />;
-  if (token.space || !state.splitWords) return parts;
-  return <span className="inline-block" style={elementStyle(state.words[token.wordIndex])}>{parts}</span>;
-}
-
-function Parts({ parts, box, state, splitLetters = false }: { parts: TextPart[]; box: SlideTextBox; state?: BoxState; splitLetters?: boolean }) {
+function Parts({ parts, context, splitLetters = false }: { parts: TextPart[]; context: TextContext; splitLetters?: boolean }) {
+  const { box, state } = context;
   return (
     <>
       {parts.map((part, partIndex) => {
-        const content: ReactNode = splitLetters
-          ? Array.from(part.text).map((letter, letterIndex) => (
-            <span key={letterIndex} className="inline-block" style={elementStyle(state?.letters[part.letterStart + letterIndex])}>{letter}</span>
-          ))
-          : part.text;
+        const content: ReactNode = <StyledText part={part} context={context} splitLetters={splitLetters} />;
         if (part.blankIndex === null) return <span key={partIndex}>{content}</span>;
         const blank = state?.blanks[part.blankIndex];
         const filled = blank ? blank.filled : true;

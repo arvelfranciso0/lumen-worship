@@ -1,11 +1,12 @@
 "use client";
 
+import { deleteTableColumn, deleteTableRow, insertTableColumn, insertTableRow, mergeTableCells } from "../sermons/slideTables";
 import type { SlideTextBox } from "../data";
-import type { SermonRibbonTab } from "../lumenState";
 import {
   CLIP_MIME, clipBoxes, clipSlides, copyBoxFormat, sermonClipboard, type SermonClip,
 } from "../sermons/sermonClipboard";
 import { slideFromLayout, type SlideLayoutId } from "../sermons/slideDesign";
+import { stepSizeInPoints } from "../sermons/richText";
 import type { MenuEntry } from "./ContextMenu";
 import { presentSermon, showSermonLive } from "./ribbon/SlideShowTab";
 import type { SermonEditor } from "./useSermonEditor";
@@ -18,8 +19,8 @@ export type ClipboardPlace = "canvas" | "slides";
 export const MIN_FONT_SIZE = 1;
 export const MAX_FONT_SIZE = 40;
 
-export const stepFontSize = (size: number, direction: 1 | -1) =>
-  Math.min(MAX_FONT_SIZE, Math.max(MIN_FONT_SIZE, Math.round(size * (direction > 0 ? 1.15 : 1 / 1.15) * 2) / 2));
+// The next font size up or down PowerPoint's list of sizes.
+export const stepFontSize = (size: number, direction: 1 | -1) => stepSizeInPoints(size, direction, MIN_FONT_SIZE, MAX_FONT_SIZE);
 
 // Adds a slide in the given layout after the selected one.
 export function addSlideWithLayout(editor: SermonEditor, layoutId: SlideLayoutId) {
@@ -79,13 +80,14 @@ function pasteText(editor: SermonEditor, text: string, place: ClipboardPlace) {
   else editor.addTextBox(text.replace(/\r\n/g, "\n"));
 }
 
-// Ctrl+V: Lumen's own copy, pictures or videos, or text from another app.
+// Ctrl+V: Lumen's own copy, a picture placed on the slide (a video goes behind it), or text from another app.
 export function pasteFromEvent(editor: SermonEditor, slideImport: SlideImport, data: DataTransfer, place: ClipboardPlace) {
   const { clip } = sermonClipboard();
   if (clip && data.getData(CLIP_MIME) === clip.id) { pasteClip(editor, clip); return; }
   const media = [...data.files].filter((file) => /^(image|video)\//.test(file.type));
   if (media.length > 0) {
     if (place === "slides") slideImport.importDesignedSlides(media);
+    else if (media[0].type.startsWith("image/")) slideImport.insertPicture(media);
     else slideImport.setSlidePicture(media);
     return;
   }
@@ -107,52 +109,70 @@ export async function pasteFromMenu(editor: SermonEditor, place: ClipboardPlace)
   else if (text) pasteText(editor, text, place);
 }
 
-export function pasteBoxFormat(editor: SermonEditor, boxIds: string[]) {
-  const { format } = sermonClipboard();
-  if (format) editor.updateBoxes(boxIds, (box) => ({ ...box, ...format }));
+// Copy Formatting: the format of the selected text, or of the selected box.
+export function copyFormat(editor: SermonEditor) {
+  const style = editor.charFormat;
+  if (!style) return;
+  copyBoxFormat({ style, align: editor.paragraphFormat?.align, verticalAlign: editor.formatBox?.verticalAlign });
 }
 
-// Ctrl shortcuts for the selected boxes, as in PowerPoint; true when the key was one of them.
+// Paste Formatting: onto the selected text, or onto the selected boxes.
+export function pasteFormat(editor: SermonEditor) {
+  const { format } = sermonClipboard();
+  if (!format) return;
+  editor.formatCharacters((shown) => ({ ...shown, ...format.style }));
+  if (format.align) editor.alignText(format.align);
+  if (format.verticalAlign) editor.styleSelection((box) => ({ ...box, verticalAlign: format.verticalAlign }));
+}
+
+// Grows or shrinks each part of the text to the next size in PowerPoint's list.
+export function stepSelectionSize(editor: SermonEditor, direction: 1 | -1) {
+  editor.formatCharacters((shown) => ({ ...shown, fontSize: stepFontSize(shown.fontSize ?? 6, direction) }));
+}
+
+// Ctrl shortcuts for the selected boxes or the text being typed, as in PowerPoint; in a table they format the cells picked
+// or typed in. True when the key was one of them.
 export function runBoxShortcut(editor: SermonEditor, boxes: SlideTextBox[], keyEvent: React.KeyboardEvent): boolean {
-  const primary = boxes.find((box) => box.id === editor.selectedBoxId) ?? boxes[boxes.length - 1];
-  if (!(keyEvent.ctrlKey || keyEvent.metaKey) || keyEvent.altKey || !primary) return false;
+  if (!(keyEvent.ctrlKey || keyEvent.metaKey) || keyEvent.altKey || boxes.length === 0) return false;
   const key = keyEvent.key.toLowerCase();
   const boxIds = idsOf(boxes);
-  const change = (update: (current: SlideTextBox) => SlideTextBox) => editor.updateBoxes(boxIds, update);
+  const toggle = editor.toggleFormat;
   if (keyEvent.shiftKey) {
     if (keyEvent.code === "BracketRight") editor.arrangeBoxes(boxIds, "front");
     else if (keyEvent.code === "BracketLeft") editor.arrangeBoxes(boxIds, "back");
-    else if (keyEvent.code === "Period" || key === ">") change((current) => ({ ...current, fontSize: stepFontSize(current.fontSize, 1) }));
-    else if (keyEvent.code === "Comma" || key === "<") change((current) => ({ ...current, fontSize: stepFontSize(current.fontSize, -1) }));
-    else if (key === "c") copyBoxFormat(primary);
-    else if (key === "v") pasteBoxFormat(editor, boxIds);
+    else if (keyEvent.code === "Period" || key === ">") stepSelectionSize(editor, 1);
+    else if (keyEvent.code === "Comma" || key === "<") stepSelectionSize(editor, -1);
+    else if (key === "c") copyFormat(editor);
+    else if (key === "v") pasteFormat(editor);
     else return false;
-  } else if (key === "b") change((current) => ({ ...current, bold: !primary.bold }));
-  else if (key === "i") change((current) => ({ ...current, italic: !primary.italic }));
-  else if (key === "l") change((current) => ({ ...current, align: "left" }));
-  else if (key === "e") change((current) => ({ ...current, align: "center" }));
-  else if (key === "r") change((current) => ({ ...current, align: "right" }));
-  else if (keyEvent.code === "BracketRight") change((current) => ({ ...current, fontSize: stepFontSize(current.fontSize, 1) }));
-  else if (keyEvent.code === "BracketLeft") change((current) => ({ ...current, fontSize: stepFontSize(current.fontSize, -1) }));
+  } else if (key === "b") toggle("bold");
+  else if (key === "i") toggle("italic");
+  else if (key === "u") toggle("underline");
+  else if (key === "l") editor.alignText("left");
+  else if (key === "e") editor.alignText("center");
+  else if (key === "r") editor.alignText("right");
+  else if (key === "j") editor.alignText("justify");
+  else if (keyEvent.code === "Space") editor.clearFormatting();
+  else if (keyEvent.code === "BracketRight") stepSelectionSize(editor, 1);
+  else if (keyEvent.code === "BracketLeft") stepSelectionSize(editor, -1);
   else return false;
   keyEvent.preventDefault();
   return true;
 }
-
-const openRibbonTab = (lumen: UseLumen, tab: SermonRibbonTab) => lumen.patch({ sermonRibbonTab: tab });
 
 // The right-click menu of the selected text boxes on the slide.
 export function boxMenuEntries(lumen: UseLumen, editor: SermonEditor, boxes: SlideTextBox[]): MenuEntry[] {
   const { format } = sermonClipboard();
   const boxIds = idsOf(boxes);
   const primary = boxes.find((box) => box.id === editor.selectedBoxId) ?? boxes[boxes.length - 1];
+  const tableEntries = tableMenuEntries(editor, boxes.length === 1 ? primary : null);
   return [
     { label: "Cut", shortcut: "Ctrl+X", onSelect: () => cutBoxes(editor, boxes) },
     { label: "Copy", shortcut: "Ctrl+C", onSelect: () => copyBoxes(editor, boxes) },
     { label: "Paste", shortcut: "Ctrl+V", onSelect: () => { void pasteFromMenu(editor, "canvas"); } },
     "separator",
     {
-      label: "Edit Text", shortcut: "Enter", disabled: boxes.length !== 1,
+      label: "Edit Text", shortcut: "Enter", disabled: boxes.length !== 1 || !!primary.image,
       onSelect: () => { editor.selectBox(primary.id); editor.setEditingBoxId(primary.id); },
     },
     { label: "Duplicate", shortcut: "Ctrl+D", onSelect: () => editor.duplicateBoxes(boxIds) },
@@ -163,11 +183,38 @@ export function boxMenuEntries(lumen: UseLumen, editor: SermonEditor, boxes: Sli
     { label: "Send Backward", onSelect: () => editor.arrangeBoxes(boxIds, "backward") },
     { label: "Send to Back", shortcut: "Ctrl+Shift+[", onSelect: () => editor.arrangeBoxes(boxIds, "back") },
     "separator",
-    { label: "Copy Formatting", shortcut: "Ctrl+Shift+C", onSelect: () => copyBoxFormat(primary) },
-    { label: "Paste Formatting", shortcut: "Ctrl+Shift+V", disabled: !format, onSelect: () => pasteBoxFormat(editor, boxIds) },
+    { label: "Copy Formatting", shortcut: "Ctrl+Shift+C", onSelect: () => copyFormat(editor) },
+    { label: "Paste Formatting", shortcut: "Ctrl+Shift+V", disabled: !format, onSelect: () => pasteFormat(editor) },
     "separator",
-    { label: "Font…", onSelect: () => openRibbonTab(lumen, "home") },
-    { label: "Animate…", onSelect: () => openRibbonTab(lumen, "animations") },
+    ...(tableEntries.length > 0 ? [...tableEntries, "separator" as const] : []),
+    { label: "Font…", onSelect: () => editor.openTab("home") },
+    { label: "Animate…", onSelect: () => editor.openTab("animations") },
+  ];
+}
+
+// A table's own commands for its right-click menu, working on the cell last typed in (or the last cell).
+export function tableMenuEntries(editor: SermonEditor, box: SlideTextBox | null): MenuEntry[] {
+  if (!box?.table) return [];
+  const rows = box.table.length;
+  const columns = box.table[0]?.length ?? 0;
+  const ownTable = editor.tableBox?.id === box.id;
+  const cell = ownTable && editor.tableCell ? editor.tableCell : { row: rows - 1, column: columns - 1 };
+  const range = ownTable ? editor.tableRange : null;
+  const replace = (next: SlideTextBox | null) => {
+    editor.setCellRange(null);
+    if (next) editor.updateBox(box.id, () => next);
+    else editor.removeBoxes([box.id]);
+  };
+  return [
+    { label: "Insert Row Below", onSelect: () => replace(insertTableRow(box, cell.row + 1, cell.row)) },
+    { label: "Insert Column Right", onSelect: () => replace(insertTableColumn(box, cell.column + 1, cell.column)) },
+    { label: "Delete Row", disabled: rows <= 1, onSelect: () => replace(deleteTableRow(box, cell.row)) },
+    { label: "Delete Column", disabled: columns <= 1, onSelect: () => replace(deleteTableColumn(box, cell.column)) },
+    {
+      label: "Merge Cells", disabled: !range || (range.top === range.bottom && range.left === range.right),
+      onSelect: () => { if (range) replace(mergeTableCells(box, range)); },
+    },
+    { label: "Table Design…", onSelect: () => editor.openTab("tableDesign") },
   ];
 }
 
@@ -202,11 +249,13 @@ export function slideMenuEntries(lumen: UseLumen, editor: SermonEditor, place: C
       },
     ] : []),
     "separator",
-    { label: "Format Background…", onSelect: () => openRibbonTab(lumen, "design") },
-    { label: "Transition…", onSelect: () => openRibbonTab(lumen, "transitions") },
-    "separator",
-    { label: "Show This Slide", onSelect: () => showSermonLive(lumen, editor, slideIndex) },
-    { label: "Present From This Slide", shortcut: "Shift+F5", onSelect: () => presentSermon(lumen, editor, slideIndex) },
+    { label: "Format Background…", onSelect: () => editor.openTab("insert") },
+    { label: "Transition…", onSelect: () => editor.openTab("transitions") },
+    ...(editor.display.canPresent ? [
+      "separator" as const,
+      { label: "Show This Slide", onSelect: () => showSermonLive(lumen, editor, slideIndex) },
+      { label: "Present From This Slide", shortcut: "Shift+F5", onSelect: () => presentSermon(lumen, editor, slideIndex) },
+    ] : []),
   ];
 }
 

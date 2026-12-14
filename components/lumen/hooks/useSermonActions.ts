@@ -3,15 +3,29 @@
 import { useCallback } from "react";
 import { getRepository } from "@/lib/repository";
 import { SONGS, type Section, type Sermon } from "../data";
-import type { LumenState } from "../lumenState";
+import { revealKeyOf, type LumenState } from "../lumenState";
 import { createSermonId } from "../sermons/sermons";
 import { lookIdsOf } from "../sermons/slideMedia";
+import { PAST_START_INDEX, slideIndexAfterSave } from "../song/navigation";
 import type { PatchFn } from "./useUndoRedoHistory";
 
 export type SermonDraft = Pick<Sermon, "title" | "preacher" | "date" | "series" | "sections" | "slideFit">;
 
 // Deletes those of candidateIds that no slide uses once the sermon library is sermonsAfter.
 export type DeleteUnusedSlidePages = (candidateIds: string[], sermonsAfter: Sermon[]) => void;
+
+// Keeps a sermon that's on screen on the same slide after its slides are added, moved or removed.
+function liveSlidePatch(previousState: LumenState, sermonId: string, sourceIndexes: (number | null)[]): Partial<LumenState> {
+  const savedBefore = previousState.sermons.find((candidate) => candidate.id === sermonId);
+  if (!savedBefore || previousState.songId !== sermonId || previousState.mode === "bible") return {};
+  const previousIndex = previousState.idx;
+  const idx = slideIndexAfterSave(previousIndex, savedBefore.sections.length, sourceIndexes);
+  const onRealSlide = previousIndex >= 0 && previousIndex < savedBefore.sections.length;
+  // A slide that took a removed one's place starts unrevealed.
+  if (onRealSlide && !sourceIndexes.includes(previousIndex)) return { idx, reveal: { key: "", step: 0 } };
+  const revealMoves = previousState.reveal.key === revealKeyOf(sermonId, previousIndex);
+  return { idx, ...(revealMoves ? { reveal: { ...previousState.reveal, key: revealKeyOf(sermonId, idx) } } : {}) };
+}
 
 // Create, edit, and delete sermons in the sermon library; imported pages they stop using are deleted straight away.
 export function useSermonActions(patch: PatchFn<LumenState>, sermons: Sermon[], deleteUnusedSlidePages: DeleteUnusedSlidePages) {
@@ -45,6 +59,7 @@ export function useSermonActions(patch: PatchFn<LumenState>, sermons: Sermon[], 
           ? previousState.sermons.map((candidate) => (candidate.id === sermon.id ? sermon : candidate))
           : [sermon, ...previousState.sermons],
         lineupSongLooks,
+        ...liveSlidePatch(previousState, sermon.id, sourceIndexes),
       };
     });
     return sermon.id;
@@ -68,8 +83,10 @@ export function useSermonActions(patch: PatchFn<LumenState>, sermons: Sermon[], 
     deleteUnusedSlidePages(lookIdsOf(existing?.sections ?? []), sermons.filter((candidate) => candidate.id !== sermonId));
     patch((previousState) => ({
       sermons: previousState.sermons.filter((candidate) => candidate.id !== sermonId),
-      // Falls back to the first built-in song if the deleted sermon was loaded.
-      ...(previousState.songId === sermonId ? { songId: SONGS[0].id, idx: 0, mode: "songs" as const, liveEntryId: null, liveLineupId: null } : {}),
+      // If the deleted sermon was loaded, loads the first built-in song with none of its slides showing.
+      ...(previousState.songId === sermonId
+        ? { songId: SONGS[0].id, idx: PAST_START_INDEX, mode: "songs" as const, liveEntryId: null, liveLineupId: null }
+        : {}),
       ...(previousState.openSermonId === sermonId ? { openSermonId: null, sermonSlideIndex: 0 } : {}),
     }));
   }, [patch, sermons, deleteUnusedSlidePages]);

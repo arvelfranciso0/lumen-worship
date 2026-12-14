@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { Section } from "../data";
-import { carrySectionExtras, matchSectionsByLabel } from "./sectionMatching.ts";
+import type { Section, SlideTextBox } from "../data";
+import { carrySectionExtras, matchSectionsByLabel, mergeLyricsIntoSlides } from "./sectionMatching.ts";
 
 const section = (label: string, lines: string[], extras: Partial<Section> = {}): Section => ({ label, lines, ...extras });
 
@@ -36,4 +36,32 @@ test("carries background and note, and keeps highlights only for unchanged lines
     section("Chorus", ["new words"], { lookId: "ember" }),
     section("Tag", ["t"]),
   ]);
+});
+
+const box = (id: string, text: string, y: number): SlideTextBox => ({ id, text, x: 10, y, w: 80, h: 10, fontSize: 6, align: "center", color: "#ffffff" });
+
+test("mergeLyricsIntoSlides keeps a slide's design and puts new words in its boxes", () => {
+  const designed: Section = {
+    label: "Chorus", lines: ["My chains", "are gone"], lookId: "aurora", transition: { type: "fade", durationMs: 300 },
+    textBoxes: [box("title", "My chains", 10), box("body", "are gone", 50)],
+  };
+  const [sameCount] = mergeLyricsIntoSlides([designed], [{ label: "Chorus", lines: ["My chains", "are gone now"] }]);
+  assert.equal(sameCount.lookId, "aurora");
+  assert.deepEqual(sameCount.textBoxes?.map((textBox) => textBox.text), ["My chains", "are gone now"]);
+  assert.equal(sameCount.textBoxes?.[0], designed.textBoxes?.[0]);
+
+  const [moreLines] = mergeLyricsIntoSlides([designed], [{ label: "Chorus", lines: ["My chains", "are gone", "I've been set free"] }]);
+  assert.equal(moreLines.textBoxes, undefined);
+  assert.equal(moreLines.lookId, "aurora");
+});
+
+test("mergeLyricsIntoSlides fills a one-box slide with any number of lines and takes chords from the lyrics", () => {
+  const designed: Section = { label: "Verse 1", lines: ["Amazing grace"], textBoxes: [box("only", "Amazing grace", 30)] };
+  const [merged] = mergeLyricsIntoSlides([designed], [
+    { label: "Verse 1", lines: ["Amazing grace", "how sweet"], lineChords: [[{ at: 0, chord: "G" }], []] },
+  ]);
+  assert.equal(merged.textBoxes?.[0].text, "Amazing grace\nhow sweet");
+  assert.deepEqual(merged.lineChords, [[{ at: 0, chord: "G" }], []]);
+  const [added] = mergeLyricsIntoSlides([designed], [{ label: "Bridge", lines: ["New"] }]);
+  assert.deepEqual(added, { label: "Bridge", lines: ["New"] });
 });

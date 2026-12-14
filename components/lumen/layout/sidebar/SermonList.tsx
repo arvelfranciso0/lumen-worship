@@ -5,11 +5,13 @@ import { cx } from "../../cx";
 import { InteractiveButton, InteractiveInput } from "../../ui/Interactive";
 import { EditIcon } from "../../ui/icons";
 import { filterSermons, sermonSubtitle, sortSermons } from "../../sermons/sermons";
+import { useNewSermon } from "../../sermonWorkspace/SermonLibrary";
 import type { UseLumen } from "../../useLumen";
 
 // Sermon list for narrow screens: search, pick one to load, or open it in the slide editor where there's room for it.
 export function SermonList({ lumen, canEdit }: { lumen: UseLumen; canEdit: boolean }) {
   const { state, patch } = lumen;
+  const newSermon = useNewSermon(lumen);
   const visibleSermons = useMemo(
     () => filterSermons(sortSermons(state.sermons), state.sermonQuery),
     [state.sermons, state.sermonQuery]
@@ -24,12 +26,13 @@ export function SermonList({ lumen, canEdit }: { lumen: UseLumen; canEdit: boole
           </div>
           {canEdit && (
             <InteractiveButton
-              onClick={() => patch({ openSermonId: null, sidebarDrawerOpen: false })}
+              onClick={newSermon.start}
               className="border-none bg-transparent cursor-pointer p-[4px_2px] text-[12px] font-semibold text-accent hover:text-text"
             >
               + New sermon
             </InteractiveButton>
           )}
+          {newSermon.element}
         </div>
         {state.sermons.length > 0 && (
           <InteractiveInput

@@ -7,6 +7,8 @@ import type { BibleHighlights, BibleTranslation, CustomBackground, DownloadedBib
 export type PersistedPrefs = Partial<{
   favs: Record<string, boolean>;
   look: string;
+  // Background behind Bible verses; null is the default (black, or white in the light theme).
+  bibleLookId: string | null;
   scale: number;
   theme: "dark" | "light" | null;
   font: LyricFontId;

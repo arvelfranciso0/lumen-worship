@@ -4,6 +4,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from "reac
 import { cx } from "../cx";
 import { LookBackground } from "./LookBackground";
 import { SlideStage } from "./SlideStage";
+import { lyricStyleOn } from "./stage";
 import { sectionColor } from "../song/sectionColors";
 import { groupSlides } from "../song/slideGrouping";
 import { chordSummary, hasChords } from "../song/chords";
@@ -116,7 +117,7 @@ export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
     <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
       <div className="flex-none flex items-baseline gap-2 min-w-0 px-3 pt-2.5 pb-0.5">
         <h2 className="m-0 text-[15px] font-semibold tracking-[-0.01em] truncate">{heading.title}</h2>
-        <span className="text-[12px] text-muted truncate">
+        <span className="shrink-0 max-w-[50%] text-[12px] text-muted truncate">
           {[...heading.details, slides.length + (slides.length === 1 ? " slide" : " slides")].filter(Boolean).join(" · ")}
         </span>
         {lineupName && !bible && (
@@ -277,9 +278,9 @@ export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
                         lineHighlights={slide.lineHighlights}
                         compareVerseNumber={slide.compare?.verseNumber}
                         caption={slide.caption}
-                        lyricStyle={state.lyricStyle}
+                        lyricStyle={lyricStyleOn(lumen.lyricStyle, effectiveLook || look)}
                         fontClassName={lyricFamily}
-                        scale={state.scale}
+                        scale={lumen.lyricScale}
                         captionMinFontSize={THUMBNAIL_CAPTION_MIN_SIZE}
                       />
                       {/* Chords and the team note sit over the picture so every card is the same height. */}

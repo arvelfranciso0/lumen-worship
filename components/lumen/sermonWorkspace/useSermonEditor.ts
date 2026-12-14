@@ -1,10 +1,19 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Section, Sermon, SlideAnimation, SlideFit, SlideTextBox } from "../data";
+import type { CharStyle, LookOption, LyricStyle, ParagraphFormat, Section, Sermon, SlideAnimation, SlideFit, SlideShape, SlideTextBox, TextAlign } from "../data";
 import { createTextBoxId, designFromPlain, linesFromTextBoxes, newTextBox, nextBoxTop } from "../sermons/slideDesign";
+import { newShapeBox, newTableBox } from "../sermons/slideShapes";
+import { cellFormatBox, cellRectAt, expandToMerges, styleTableCells, type CellRect } from "../sermons/slideTables";
 import { animationsOf, buildTimeline, createAnimationId, syncBlankAnimations } from "../sermons/slideAnimation";
 import { moveElement } from "../stage/stageLayout";
+import { adjustForEdit, boxCharStyle, paragraphSpan, styleOver, wordAround, type CaseChange, type RichValue } from "../sermons/richText";
+import {
+  alignWholeBox, caseTextRange, caseWholeBox, formatBoxParagraphs, formatTextRange, formatWholeBox, paragraphSummary, rangeFormat,
+  richValueOf, textBaseOf, wholeBoxFormat, withRichValue, type CellPoint, type CharChange, type ParagraphSummary,
+} from "../sermons/textFormat";
+import { rangeEnd, rangeStart, type TextRange } from "./RichTextEditable";
+import type { SermonRibbonTab } from "../lumenState";
 import type { UseLumen } from "../useLumen";
 
 // One slide in the editor; sourceIndex is its position in the last saved copy, or null when added since.
@@ -12,7 +21,40 @@ export type SlideDraft = { key: string; sourceIndex: number | null; section: Sec
 export type SermonInfo = Pick<Sermon, "title" | "preacher" | "date" | "series"> & { slideFit: SlideFit };
 // generation changes when the document is replaced; revision counts edits, savedRevision the last one saved.
 type SermonDocument = { info: SermonInfo; slides: SlideDraft[]; generation: number; revision: number; savedRevision: number };
-type SavedFields = Pick<Sermon, keyof SermonInfo | "sections">;
+export type SavedFields = Pick<Sermon, keyof SermonInfo | "sections">;
+
+// How slides without their own design are drawn, and what this editor may do beyond editing.
+export type SlideDisplay = {
+  // Background for slides without their own.
+  defaultLook: LookOption;
+  // Text style for slides that aren't made of text boxes.
+  lyricStyle: LyricStyle;
+  fontClassName: string;
+  scale: number;
+  // Color for new text boxes.
+  textColor: string;
+  // Swaps white and near-black text so it shows on the theme's default background (sermons).
+  adaptTextToTheme: boolean;
+  // When set, only text boxes swap, to this color, and plain slides keep their lyric style (songs).
+  boxTextColor?: string;
+  // Whether F5 and Present commands put this document on screen.
+  canPresent: boolean;
+};
+
+// What the editor edits: a sermon, or a song's unsaved draft.
+export type SlideSource = {
+  id: string;
+  // Changes whenever the saved document changes, including by undo or another editor.
+  version: object;
+  info: SermonInfo;
+  sections: Section[];
+  save: (fields: SavedFields, sourceIndexes: (number | null)[], importedPageIds: string[]) => void;
+  slideIndex: number;
+  setSlideIndex: (index: number) => void;
+  // Opens one of the editor's ribbon tabs, for right-click commands like Format Background.
+  openTab: (tab: SermonRibbonTab) => void;
+  display: SlideDisplay;
+};
 
 // Edits wait this long after the last change before they're saved.
 const SAVE_DELAY_MS = 400;
@@ -26,23 +68,35 @@ export function slideDraftOf(section: Section, sourceIndex: number | null = null
   return { key: nextSlideKey(), sourceIndex, section };
 }
 
-function documentOf(sermon: Sermon, generation: number): SermonDocument {
+export function sermonInfoOf(sermon: Sermon): SermonInfo {
+  return { title: sermon.title, preacher: sermon.preacher, date: sermon.date, series: sermon.series, slideFit: sermon.slideFit ?? "fit" };
+}
+
+function documentOf(source: SlideSource, generation: number): SermonDocument {
   return {
-    info: { title: sermon.title, preacher: sermon.preacher, date: sermon.date, series: sermon.series, slideFit: sermon.slideFit ?? "fit" },
-    slides: sermon.sections.map((section, sectionIndex) => slideDraftOf(section, sectionIndex)),
+    info: source.info,
+    slides: source.sections.map((section, sectionIndex) => slideDraftOf(section, sectionIndex)),
     generation, revision: 0, savedRevision: 0,
   };
 }
 
-function sameSaved(saved: SavedFields, sermon: Sermon): boolean {
-  return saved.sections === sermon.sections && saved.title === sermon.title && saved.preacher === sermon.preacher
-    && saved.date === sermon.date && saved.series === sermon.series && (saved.slideFit ?? "fit") === (sermon.slideFit ?? "fit");
+function sameSaved(saved: SavedFields, source: SlideSource): boolean {
+  const info = source.info;
+  return saved.sections === source.sections && saved.title === info.title && saved.preacher === info.preacher
+    && saved.date === info.date && saved.series === info.series && (saved.slideFit ?? "fit") === info.slideFit;
+}
+
+// A box whose text was changed without its formatting, with its runs and line formats moved to match.
+function withFormattingKept(box: SlideTextBox, before: SlideTextBox | undefined): SlideTextBox {
+  if (!before || before.text === box.text || (!box.runs && !box.paragraphs) || box.runs !== before.runs || box.paragraphs !== before.paragraphs) return box;
+  return withRichValue(box, null, adjustForEdit(richValueOf(before, null), box.text));
 }
 
 // Keeps a designed slide's plain lines and fill-in animations in step with its boxes.
 function normalizedSection(section: Section, previous: Section): Section {
   if (!section.textBoxes) return section;
-  const textBoxes = section.textBoxes.map((box) => {
+  const textBoxes = section.textBoxes.map((edited) => {
+    const box = withFormattingKept(edited, previous.textBoxes?.find((candidate) => candidate.id === edited.id));
     if (box.animation === undefined && box.appearOnNext === undefined) return box;
     const cleaned = { ...box };
     delete cleaned.animation;
@@ -57,7 +111,7 @@ function normalizedSection(section: Section, previous: Section): Section {
   else delete next.animations;
   if (linesChanged) {
     delete next.lineHighlights;
-    delete next.lineChords;
+    if (lines.length !== previous.lines.length) delete next.lineChords;
   }
   return next;
 }
@@ -75,41 +129,70 @@ function freshCopyOf(section: Section): Section {
 
 export type BoxOrder = "front" | "back" | "forward" | "backward";
 
+// Where the selection is in the box, or table cell, being typed in.
+export type TextSelection = { boxId: string; cell: CellPoint | null; range: TextRange };
+
+const sameCell = (first: CellPoint | null, second: CellPoint | null) =>
+  first === second || (!!first && !!second && first.row === second.row && first.column === second.column);
+const sameSelection = (first: TextSelection, second: TextSelection) =>
+  first.boxId === second.boxId && sameCell(first.cell, second.cell) && rangeStart(first.range) === rangeStart(second.range) && rangeEnd(first.range) === rangeEnd(second.range);
+
 type Preview = { step: number; run: number; auto: boolean };
 
-// The Sermons tab editor's state: the sermon being edited (saved shortly after each change), the slide and box selected, and previews.
-export function useSermonEditor(lumen: UseLumen, sermon: Sermon) {
-  const { saveSermon, state, patch, sermonTextColor: textColor } = lumen;
-  const [document, setDocument] = useState<SermonDocument>(() => documentOf(sermon, 0));
+// The Sermons tab editor for one sermon, saved shortly after each change.
+export function useSermonEditor(lumen: UseLumen, sermon: Sermon, display: SlideDisplay) {
+  const { saveSermon, state, patch } = lumen;
+  const source = useMemo<SlideSource>(() => ({
+    id: sermon.id, version: sermon, info: sermonInfoOf(sermon), sections: sermon.sections,
+    save: (fields, sourceIndexes, importedPageIds) => saveSermon(sermon.id, fields, sourceIndexes, importedPageIds),
+    slideIndex: state.sermonSlideIndex, setSlideIndex: (index) => patch({ sermonSlideIndex: index }),
+    openTab: (tab) => patch({ sermonRibbonTab: tab }), display,
+  }), [sermon, saveSermon, state.sermonSlideIndex, patch, display]);
+  return useSlideEditor(source);
+}
+
+// The PowerPoint-style slide editor's state: the document being edited (saved shortly after each change), the slide and box selected, and previews.
+export function useSlideEditor(source: SlideSource) {
+  const { display } = source;
+  const textColor = display.textColor;
+  const [document, setDocument] = useState<SermonDocument>(() => documentOf(source, 0));
   // What this editor last saved, so its own saves aren't mistaken for edits made elsewhere.
-  const [saved, setSaved] = useState<SavedFields>(sermon);
-  const [seenSermon, setSeenSermon] = useState(sermon);
+  const [saved, setSaved] = useState<SavedFields>(() => ({ ...source.info, sections: source.sections }));
+  const [seenVersion, setSeenVersion] = useState(source.version);
   // Selected boxes in the order they were picked; the last is the one the ribbon shows.
   const [selectedBoxIds, setSelectedBoxIds] = useState<string[]>([]);
   // Extra slides selected in the slide list (Ctrl+A, Shift- or Ctrl-click); empty means just the current slide.
   const [slideSelection, setSlideSelection] = useState<{ keys: string[]; anchorKey: string | null }>({ keys: [], anchorKey: null });
   const [editingBoxId, setEditingBoxId] = useState<string | null>(null);
   const [selectedAnimationId, setSelectedAnimationId] = useState<string | null>(null);
+  // Counts boxes added and selected from the ribbon or by pasting, so the slide takes the keyboard for them.
+  const [slideFocusRun, setSlideFocusRun] = useState(0);
+  // The table cell last typed in, so Table Layout and Shading know which row, column and cell to work on.
+  const [activeCell, setActiveCell] = useState<{ boxId: string; row: number; column: number } | null>(null);
   // The box whose animations the Animation Painter copies onto the next box clicked.
   const [painterSourceId, setPainterSourceId] = useState<string | null>(null);
   // While previewing, how many Next presses the slide has played; null is editing.
   const [preview, setPreview] = useState<Preview | null>(null);
   const [transitionRun, setTransitionRun] = useState(0);
+  // Where the selection is in the box or table cell being typed in.
+  const [textSelection, setTextSelectionState] = useState<TextSelection | null>(null);
+  // A format picked with the caret between words, which the next letters typed there take.
+  const [pendingStyle, setPendingStyle] = useState<{ at: TextSelection; style: CharStyle } | null>(null);
   const documentRef = useRef(document);
   const saveTimerRef = useRef<number | null>(null);
   const importedPageIdsRef = useRef<string[]>([]);
-  const saveSermonRef = useRef(saveSermon);
+  const saveRef = useRef(source.save);
   useEffect(() => {
     documentRef.current = document;
-    saveSermonRef.current = saveSermon;
+    saveRef.current = source.save;
   });
 
   // Undo, redo or an edit made elsewhere replaces the document; unsaved edits to the old one are dropped.
-  if (seenSermon !== sermon) {
-    setSeenSermon(sermon);
-    if (!sameSaved(saved, sermon)) {
-      setSaved(sermon);
-      setDocument((previous) => documentOf(sermon, previous.generation + 1));
+  if (seenVersion !== source.version) {
+    setSeenVersion(source.version);
+    if (!sameSaved(saved, source)) {
+      setSaved({ ...source.info, sections: source.sections });
+      setDocument((previous) => documentOf(source, previous.generation + 1));
     }
   }
 
@@ -120,7 +203,7 @@ export function useSermonEditor(lumen: UseLumen, sermon: Sermon) {
     const saving = documentRef.current;
     if (saving.revision === saving.savedRevision) return;
     const sections = saving.slides.map((slide) => slide.section);
-    saveSermonRef.current(sermon.id, { ...saving.info, sections }, saving.slides.map((slide) => slide.sourceIndex), importedPageIdsRef.current);
+    saveRef.current({ ...saving.info, sections }, saving.slides.map((slide) => slide.sourceIndex), importedPageIdsRef.current);
     importedPageIdsRef.current = [];
     setSaved({ ...saving.info, sections });
     const savedIndexes = new Map(saving.slides.map((slide, slideIndex) => [slide.key, slideIndex]));
@@ -131,9 +214,9 @@ export function useSermonEditor(lumen: UseLumen, sermon: Sermon) {
     });
     documentRef.current = markSaved(documentRef.current);
     setDocument(markSaved);
-  }, [sermon.id]);
+  }, []);
 
-  // Drops edits not yet saved, for when the sermon is about to be deleted.
+  // Drops edits not yet saved, for when the document is about to be deleted.
   const discard = useCallback(() => {
     if (saveTimerRef.current !== null) window.clearTimeout(saveTimerRef.current);
     saveTimerRef.current = null;
@@ -141,6 +224,12 @@ export function useSermonEditor(lumen: UseLumen, sermon: Sermon) {
   }, []);
 
   useEffect(() => () => flush(), [flush]);
+
+  // Saves pending edits when the window closes, which unmounts nothing.
+  useEffect(() => {
+    window.addEventListener("beforeunload", flush);
+    return () => window.removeEventListener("beforeunload", flush);
+  }, [flush]);
 
   const scheduleSave = useCallback(() => {
     if (saveTimerRef.current !== null) window.clearTimeout(saveTimerRef.current);
@@ -153,18 +242,19 @@ export function useSermonEditor(lumen: UseLumen, sermon: Sermon) {
   }, [scheduleSave]);
 
   const { info, slides } = document;
-  const slideIndex = Math.min(Math.max(state.sermonSlideIndex, 0), Math.max(slides.length - 1, 0));
+  const slideIndex = Math.min(Math.max(source.slideIndex, 0), Math.max(slides.length - 1, 0));
   const current = slides[slideIndex] ?? null;
   const section = current?.section ?? null;
 
   // Shows a slide in the editor without changing which slides are selected in the list.
+  const setSlideIndex = source.setSlideIndex;
   const showSlide = useCallback((index: number) => {
-    patch({ sermonSlideIndex: Math.max(0, index) });
+    setSlideIndex(Math.max(0, index));
     setSelectedBoxIds([]);
     setEditingBoxId(null);
     setSelectedAnimationId(null);
     setPreview(null);
-  }, [patch]);
+  }, [setSlideIndex]);
 
   const goToSlide = useCallback((index: number) => {
     showSlide(index);
@@ -276,11 +366,11 @@ export function useSermonEditor(lumen: UseLumen, sermon: Sermon) {
   const selectedBoxId = [...selectedBoxIds].reverse().find((boxId) => boxes.some((box) => box.id === boxId)) ?? null;
   const selectedBox = boxes.find((box) => box.id === selectedBoxId) ?? null;
 
-  // Turns the selected plain slide into text boxes, returning them.
-  const designCurrent = useCallback((): SlideTextBox[] => {
+  // Turns the selected plain slide into text boxes, returning them; a font size keeps the text where and as big as it was.
+  const designCurrent = useCallback((plainFontSize?: number): SlideTextBox[] => {
     if (!section) return [];
     if (section.textBoxes) return section.textBoxes;
-    const designedBoxes = designFromPlain(section, textColor);
+    const designedBoxes = designFromPlain(section, textColor, plainFontSize);
     updateSection((previous) => ({ ...previous, textBoxes: designedBoxes }));
     return designedBoxes;
   }, [section, updateSection, textColor]);
@@ -305,7 +395,74 @@ export function useSermonEditor(lumen: UseLumen, sermon: Sermon) {
     setBoxes((previous) => [...previous, box]);
     setSelectedBoxIds([box.id]);
     setEditingBoxId(text ? null : box.id);
+    if (text) setSlideFocusRun((run) => run + 1);
   }, [section, setBoxes, textColor]);
+
+  // Adds a shape in the middle of the slide and selects it.
+  const addShape = useCallback((shape: SlideShape) => {
+    const box = newShapeBox(shape, textColor);
+    setBoxes((previous) => [...previous, box]);
+    setSelectedBoxIds([box.id]);
+    setEditingBoxId(null);
+    setSlideFocusRun((run) => run + 1);
+  }, [setBoxes, textColor]);
+
+  // Places a stored picture in the middle of the slide; aspect is its width over height in slide percentages.
+  const addPicture = useCallback((imageId: string, aspect: number) => {
+    let height = 60;
+    let width = height * aspect;
+    if (width > 80) { width = 80; height = width / aspect; }
+    const box = newTextBox({
+      text: "", image: imageId, x: Math.round((50 - width / 2) * 10) / 10, y: Math.round((50 - height / 2) * 10) / 10,
+      w: Math.round(width * 10) / 10, h: Math.round(height * 10) / 10, color: textColor,
+    });
+    setBoxes((previous) => [...previous, box]);
+    setSelectedBoxIds([box.id]);
+    setEditingBoxId(null);
+    setSlideFocusRun((run) => run + 1);
+  }, [setBoxes, textColor]);
+
+  // Adds an empty table and starts typing in its first cell.
+  const addTable = useCallback((rows: number, columns: number) => {
+    const box = newTableBox(rows, columns, textColor);
+    setBoxes((previous) => [...previous, box]);
+    setSelectedBoxIds([box.id]);
+    setActiveCell({ boxId: box.id, row: 0, column: 0 });
+    setEditingBoxId(box.id);
+  }, [setBoxes, textColor]);
+
+  const tableBox = selectedBoxes.length === 1 && selectedBox?.table ? selectedBox : null;
+  const tableCell = tableBox && activeCell?.boxId === tableBox.id
+    ? {
+      row: Math.min(activeCell.row, tableBox.table!.length - 1),
+      column: Math.min(activeCell.column, (tableBox.table![0]?.length ?? 1) - 1),
+    }
+    : null;
+
+  // Cells picked by dragging or Shift-clicking in the table being typed in.
+  const [cellRange, setCellRange] = useState<{ boxId: string; area: CellRect } | null>(null);
+  const tableRange = tableBox && editingBoxId === tableBox.id && cellRange?.boxId === tableBox.id
+    && cellRange.area.bottom < tableBox.table!.length && cellRange.area.right < (tableBox.table![0]?.length ?? 0)
+    ? expandToMerges(tableBox, cellRange.area)
+    : null;
+  // Draw Table's pen splits cells along a drawn line; the Eraser merges the cells on either side of a clicked line.
+  const [tableTool, setTableTool] = useState<"draw" | "erase" | null>(null);
+  if (tableTool && !tableBox) setTableTool(null);
+
+  // The cells that formatting goes to: the picked cells, or the cell being typed in; null is the whole table.
+  const tableFormatArea = tableRange ?? (tableBox && tableCell && editingBoxId === tableBox.id ? cellRectAt(tableBox, tableCell.row, tableCell.column) : null);
+  // The box whose font and alignment the ribbon shows; in a table, the first of those cells.
+  const formatBox = tableBox && tableFormatArea ? cellFormatBox(tableBox, tableFormatArea.top, tableFormatArea.left) : selectedBox;
+
+  // Changes the selected table; a change giving null deletes it.
+  const changeTable = (change: (box: SlideTextBox) => SlideTextBox | null) => {
+    if (!tableBox) return;
+    const next = change(tableBox);
+    if (next) { updateBox(tableBox.id, () => next); return; }
+    setBoxes((previous) => previous.filter((box) => box.id !== tableBox.id));
+    setSelectedBoxIds([]);
+    setEditingBoxId(null);
+  };
 
   // Adds copies of boxes with their animations, moved by offset, and selects the copies.
   const addCopies = useCallback((sources: SlideTextBox[], sourceAnimations: SlideAnimation[], offset: number) => {
@@ -323,6 +480,7 @@ export function useSermonEditor(lumen: UseLumen, sermon: Sermon) {
     }));
     setSelectedBoxIds(copies.map((copy) => copy.id));
     setEditingBoxId(null);
+    setSlideFocusRun((run) => run + 1);
   }, [section, textColor, updateSection]);
 
   // Pastes copied boxes in place, stepped down and right while they would land exactly on boxes already there.
@@ -364,6 +522,162 @@ export function useSermonEditor(lumen: UseLumen, sermon: Sermon) {
     setSelectedBoxIds([]);
     setEditingBoxId(null);
   }, [setBoxes]);
+
+  // A plain slide's lyrics, clicked so the ribbon can style them: the slide and the lyrics' size.
+  const [plainSelection, setPlainSelection] = useState<{ key: string; fontSize: number } | null>(null);
+  const plainSelectedFontSize = !designed && plainSelection && plainSelection.key === currentKey ? plainSelection.fontSize : null;
+  const selectPlainText = useCallback((fontSize: number | null) => {
+    setPlainSelection(fontSize !== null && currentKey ? { key: currentKey, fontSize } : null);
+  }, [currentKey]);
+
+  // Styles boxes; in a table the change goes to the cells picked or being typed in, otherwise to every cell.
+  const styleBoxes = (boxIds: string[], change: (box: SlideTextBox) => SlideTextBox) => {
+    updateBoxes(boxIds, (box) => (box.table ? styleTableCells(box, box.id === tableBox?.id ? tableFormatArea : null, change) : change(box)));
+  };
+
+  // Styles the selected boxes, or turns the selected plain lyrics into a box of the same size and styles that.
+  const styleSelection = (change: (box: SlideTextBox) => SlideTextBox) => {
+    if (selectedBoxes.length > 0) { styleBoxes(selectedBoxes.map((box) => box.id), change); return; }
+    if (plainSelectedFontSize === null) return;
+    const [first] = designCurrent(plainSelectedFontSize);
+    if (!first) return;
+    setSelectedBoxIds([first.id]);
+    updateBox(first.id, change);
+  };
+
+  // ---- Text formatting, as in PowerPoint and Word ----
+
+  const editingBox = editingBoxId ? boxes.find((box) => box.id === editingBoxId) ?? null : null;
+  const editedCell: CellPoint | null = editingBox?.table && tableBox?.id === editingBox.id ? tableCell : null;
+  const pickedCells = !!tableRange && (tableRange.bottom > tableRange.top || tableRange.right > tableRange.left);
+  // The selection in the text being typed in, when formatting should go to it rather than to whole boxes or cells.
+  const liveOf = (candidate: TextSelection | null) => (
+    editingBox && candidate && candidate.boxId === editingBox.id && sameCell(candidate.cell, editedCell) && !pickedCells && (!editingBox.table || editedCell)
+      ? candidate : null
+  );
+  const liveSelection = liveOf(textSelection);
+  const selectionStart = liveSelection ? rangeStart(liveSelection.range) : 0;
+  const selectionEnd = liveSelection ? rangeEnd(liveSelection.range) : 0;
+  const shownPending = liveSelection && pendingStyle && sameSelection(pendingStyle.at, liveSelection) ? pendingStyle.style : null;
+  // The selection as last reported, which a key pressed right after moving it may be ahead of the drawn state with.
+  const selectionRef = useRef<TextSelection | null>(null);
+  // Where formatting goes now: the selection in the text being typed in, or null for whole boxes.
+  const targetSelection = () => {
+    const current = liveOf(selectionRef.current ?? textSelection);
+    return current ? { selection: current, start: rangeStart(current.range), end: rangeEnd(current.range) } : null;
+  };
+
+  const setTextSelection = (next: TextSelection) => {
+    selectionRef.current = next;
+    setTextSelectionState(next);
+    setPendingStyle((previous) => (previous && !sameSelection(previous.at, next) ? null : previous));
+  };
+
+  // Saves what was typed in a box or table cell, with its formatting, and where the caret ended up.
+  const setEditedText = (boxId: string, cell: CellPoint | null, value: RichValue, range: TextRange) => {
+    updateBox(boxId, (box) => withRichValue(box, cell, value));
+    selectionRef.current = { boxId, cell, range };
+    setTextSelectionState({ boxId, cell, range });
+    setPendingStyle(null);
+  };
+
+  // A plain slide's clicked lyrics as the box they'd become.
+  const plainBox: SlideTextBox | null = plainSelectedFontSize !== null ? {
+    id: "", text: "", x: 0, y: 0, w: 0, h: 0, fontSize: plainSelectedFontSize, align: "center", color: textColor, bold: true,
+  } : null;
+
+  // What the Font group shows: the selected text, the format waiting for the next letters, or the selected boxes.
+  const charFormat: CharStyle | null = editingBox && liveSelection
+    ? shownPending ? { ...textBaseOf(editingBox, editedCell), ...shownPending } : rangeFormat(editingBox, editedCell, selectionStart, selectionEnd)
+    : selectedBox ? wholeBoxFormat(selectedBox, selectedBox.id === tableBox?.id ? tableFormatArea : null)
+      : plainBox ? boxCharStyle(plainBox) : null;
+
+  // What the Paragraph group shows.
+  const paragraphFormat: ParagraphSummary | null = editingBox && !editingBox.table && liveSelection
+    ? paragraphSummary(editingBox, paragraphSpan(editingBox.text, selectionStart, selectionEnd))
+    : formatBox ? (formatBox.table ? { align: formatBox.align, lineSpacing: 1, level: 0 } : paragraphSummary(formatBox, null))
+      : plainBox ? paragraphSummary(plainBox, null) : null;
+
+  // Applies a change to the selected boxes' whole text, or to the clicked plain lyrics made into a box.
+  const changeWholeBoxes = (change: (box: SlideTextBox) => SlideTextBox) => {
+    if (selectedBoxes.length > 0) { updateBoxes(selectedBoxes.map((box) => box.id), change); return; }
+    if (plainSelectedFontSize === null) return;
+    const [first] = designCurrent(plainSelectedFontSize);
+    if (!first) return;
+    setSelectedBoxIds([first.id]);
+    updateBox(first.id, change);
+  };
+
+  // Font formatting: the selected text; with the caret in a word, that word; between words, the next letters typed;
+  // with no text being typed in, every selected box (in a table, the cells picked or typed in).
+  const formatCharacters = (change: CharChange) => {
+    const target = targetSelection();
+    if (editingBox && target) {
+      const word = target.start === target.end ? wordAround(richValueOf(editingBox, editedCell).text, target.start) : null;
+      if (target.start === target.end && !word) {
+        const base = textBaseOf(editingBox, editedCell);
+        const shown = shownPending && sameSelection(target.selection, liveSelection ?? target.selection) ? { ...base, ...shownPending } : rangeFormat(editingBox, editedCell, target.start, target.end);
+        setPendingStyle({ at: target.selection, style: styleOver(change(shown, base), base) });
+        return;
+      }
+      const [start, end] = word ? [word.start, word.end] : [target.start, target.end];
+      updateBox(editingBox.id, (box) => formatTextRange(box, editedCell, start, end, change));
+      return;
+    }
+    changeWholeBoxes((box) => formatWholeBox(box, box.table && box.id === tableBox?.id ? tableFormatArea : null, change));
+  };
+
+  // Bold, Italic and the other switches: on for all of the target unless all of it has it already.
+  const toggleFormat = (key: "bold" | "italic" | "underline" | "strike" | "shadow") => {
+    const target = targetSelection();
+    let on = !!charFormat?.[key];
+    if (editingBox && target) {
+      const word = target.start === target.end ? wordAround(richValueOf(editingBox, editedCell).text, target.start) : null;
+      const [start, end] = word ? [word.start, word.end] : [target.start, target.end];
+      const pending = start === end && shownPending && liveSelection && sameSelection(liveSelection, target.selection) ? shownPending : null;
+      on = !!(pending ? { ...textBaseOf(editingBox, editedCell), ...pending } : rangeFormat(editingBox, editedCell, start, end))[key];
+    }
+    formatCharacters((shown) => ({ ...shown, [key]: !on }));
+  };
+
+  // Resets the font formatting but keeps the size; the color goes back to the box's, or the theme's for a whole box.
+  const clearFormatting = () => {
+    formatCharacters((shown, base) => (base ? { ...base, fontSize: shown.fontSize } : { fontSize: shown.fontSize, color: textColor }));
+  };
+
+  // Paragraph formatting: the lines the selection touches, or every line of the selected boxes. Tables have none.
+  const formatParagraphs = (change: (format: ParagraphFormat) => ParagraphFormat) => {
+    const target = targetSelection();
+    if (editingBox && target) {
+      if (editingBox.table) return;
+      const lines = paragraphSpan(editingBox.text, target.start, target.end);
+      updateBox(editingBox.id, (box) => formatBoxParagraphs(box, lines, change));
+      return;
+    }
+    if (selectedBoxes.length > 0) {
+      updateBoxes(selectedBoxes.filter((box) => !box.table && !box.image).map((box) => box.id), (box) => formatBoxParagraphs(box, null, change));
+      return;
+    }
+    changeWholeBoxes((box) => formatBoxParagraphs(box, null, change));
+  };
+
+  // Left, center, right or justified: per line while typing, else the whole box (in a table, the cells).
+  const alignText = (align: TextAlign) => {
+    if (editingBox && !editingBox.table && targetSelection()) { formatParagraphs((format) => ({ ...format, align })); return; }
+    styleSelection((box) => (box.table ? { ...box, align } : alignWholeBox(box, align)));
+  };
+
+  // Change Case: the selected text or the word at the caret, else all the text of the selected boxes.
+  const changeTextCase = (mode: CaseChange) => {
+    const target = targetSelection();
+    if (editingBox && target) {
+      const word = target.start === target.end ? wordAround(richValueOf(editingBox, editedCell).text, target.start) : null;
+      const [start, end] = word ? [word.start, word.end] : [target.start, target.end];
+      if (start !== end) updateBox(editingBox.id, (box) => caseTextRange(box, editedCell, start, end, mode));
+      return;
+    }
+    changeWholeBoxes((box) => caseWholeBox(box, box.table && box.id === tableBox?.id ? tableFormatArea : null, mode));
+  };
 
   const selectBox = useCallback((boxId: string | null) => {
     setSelectedBoxIds(boxId ? [boxId] : []);
@@ -452,16 +766,18 @@ export function useSermonEditor(lumen: UseLumen, sermon: Sermon) {
   }, []);
 
   return {
-    sermonId: sermon.id, textColor, info, slides, slideIndex, current, section, designed,
+    documentId: source.id, display, openTab: source.openTab, textColor, info, slides, slideIndex, current, section, designed,
     flush, discard, goToSlide, updateInfo, updateSlides, updateSection, insertSlides, duplicateSlides, pasteSlides, deleteSlides, moveSlides,
     selectedSlideIndexes, selectAllSlides, toggleSlideSelection, selectSlideRange,
     boxes, selectedBox, selectedBoxId, selectedBoxIds, selectedBoxes, editingBoxId, setEditingBoxId,
-    selectBox: selectBoxWithAnimation, toggleBoxSelection, selectBoxes,
-    designCurrent, setBoxes, updateBox, updateBoxes, addTextBox, pasteBoxes, arrangeBoxes, removeBoxes, duplicateBoxes,
+    selectBox: selectBoxWithAnimation, toggleBoxSelection, selectBoxes, plainSelectedFontSize, selectPlainText, styleSelection, styleBoxes, formatBox, slideFocusRun,
+    textSelection: liveSelection, setTextSelection, setEditedText, pendingStyle: shownPending, charFormat, paragraphFormat,
+    formatCharacters, toggleFormat, clearFormatting, formatParagraphs, alignText, changeTextCase,
+    designCurrent, setBoxes, updateBox, updateBoxes, addTextBox, addShape, addPicture, addTable, tableBox, tableCell, setActiveCell, changeTable, tableRange, setCellRange, tableTool, setTableTool, pasteBoxes, arrangeBoxes, removeBoxes, duplicateBoxes,
     animations, timeline, selectedAnimation, selectAnimation, setAnimations,
     painterSourceId, setPainterSourceId, pasteAnimations,
     preview, startPreview, stepPreview, stopPreview, transitionRun, previewTransition, addImportedPageIds,
   };
 }
 
-export type SermonEditor = ReturnType<typeof useSermonEditor>;
+export type SermonEditor = ReturnType<typeof useSlideEditor>;

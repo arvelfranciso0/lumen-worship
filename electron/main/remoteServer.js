@@ -59,6 +59,12 @@ function sendJson(response, status, body) {
 // Reads a JSON request body up to maxBytes; resolves null when it is too large or malformed.
 function readJsonBody(request, maxBytes = MAX_BODY_BYTES) {
   return new Promise((resolve) => {
+    // Only JSON posts are read, which a page on another site can't send without asking first.
+    if (!/^application\/json\b/i.test(String(request.headers["content-type"] ?? ""))) {
+      resolve(null);
+      request.resume();
+      return;
+    }
     let size = 0;
     const chunks = [];
     request.on("data", (chunk) => {
@@ -222,8 +228,10 @@ function createRemoteServer({ getOperatorWindow }) {
   function takeQueued(itemId) {
     const item = control.removeQueued(itemId);
     if (!item) return false;
-    sendToOperator("remote:command", { command: item.command, args: item.args });
     const fromPairing = pairings.get(item.pairingId);
+    // An item whose sender has since lost the permission is dropped, not played.
+    if (!fromPairing || checkCommand(item.command, fromPairing.permissions, item.args) !== "ok") return false;
+    sendToOperator("remote:command", { command: item.command, args: item.args });
     if (fromPairing?.sessionToken && !fromPairing.paused) control.giveTo(item.pairingId);
     else control.releaseScreen();
     return true;
@@ -330,6 +338,8 @@ function createRemoteServer({ getOperatorWindow }) {
     if (pairing.clients.size >= MAX_CLIENTS_PER_PAIRING) {
       const oldest = pairing.clients.values().next().value;
       pairing.clients.delete(oldest);
+      // Tells the replaced tab why, so it doesn't reconnect and push out another one.
+      writeEvent(oldest, "ended", { reason: "replaced" });
       oldest.end();
     }
     response.writeHead(200, {
@@ -416,7 +426,10 @@ function createRemoteServer({ getOperatorWindow }) {
         break;
       case "take":
         if (!youControl) return sendJson(response, 403, { error: "not-in-control" });
-        if (!takeQueued(body.itemId)) return sendJson(response, 404, { error: "gone" });
+        if (!takeQueued(body.itemId)) {
+          controlChanged();
+          return sendJson(response, 404, { error: "gone" });
+        }
         break;
       case "dismiss": {
         const item = control.getUpNext().find((entry) => entry.id === body.itemId);
@@ -450,7 +463,7 @@ function createRemoteServer({ getOperatorWindow }) {
     const auth = authenticate(body.key, body.token);
     if (auth.error) return sendJson(response, auth.status, { error: auth.error });
     if (auth.pairing.paused) return sendJson(response, 423, { error: "paused" });
-    const verdict = checkQuery(body.kind, auth.pairing.permissions);
+    const verdict = checkQuery(body.kind, auth.pairing.permissions, body.params);
     if (verdict === "unknown") return sendJson(response, 400, { error: "unknown-query" });
     if (verdict === "forbidden") return sendJson(response, 403, { error: "forbidden" });
     const params = cleanQueryParams(body.kind, body.params);
@@ -467,9 +480,10 @@ function createRemoteServer({ getOperatorWindow }) {
     if (!body) return sendJson(response, 400, { error: "bad-request" });
     const auth = authenticate(body.key, body.token);
     if (auth.error) return sendJson(response, auth.status, { error: auth.error });
+    // A paused phone can't log out and back in to unlock itself; only the operator ends a pause.
+    if (auth.pairing.paused) return sendJson(response, 423, { error: "paused" });
     auth.pairing.sessionToken = null;
     auth.pairing.deviceName = null;
-    auth.pairing.paused = false;
     closeClients(auth.pairing, "logged-out");
     if (control.forgetPhone(auth.pairing.id)) controlChanged();
     sendJson(response, 200, { ok: true });
@@ -521,7 +535,16 @@ function createRemoteServer({ getOperatorWindow }) {
     return getStatus();
   }
 
+  // Answers a request that a route failed on, so the phone isn't left waiting.
   function handleRequest(request, response) {
+    Promise.resolve().then(() => routeRequest(request, response)).catch((error) => {
+      console.error("Phone remote request failed:", error);
+      if (response.headersSent) response.end();
+      else sendJson(response, 500, { error: "server-error" });
+    });
+  }
+
+  function routeRequest(request, response) {
     if (!isPrivateAddress(request.socket.remoteAddress)) {
       response.writeHead(403);
       response.end();
@@ -663,7 +686,13 @@ function createRemoteServer({ getOperatorWindow }) {
     const pairing = pairings.get(pairingId);
     if (!pairing) return getStatus();
     if (typeof label === "string") pairing.label = label.trim().slice(0, 40) || pairing.label;
-    if (permissions) pairing.permissions = sanitizePermissions(permissions);
+    if (permissions) {
+      pairing.permissions = sanitizePermissions(permissions);
+      // Drops what this phone queued and may no longer play.
+      const disallowed = control.getUpNext().filter((item) => item.pairingId === pairing.id && checkCommand(item.command, pairing.permissions, item.args) !== "ok");
+      for (const item of disallowed) control.removeQueued(item.id);
+      if (disallowed.length > 0) controlChanged();
+    }
     sendAccess(pairing);
     await broadcastStatus();
     return getStatus();

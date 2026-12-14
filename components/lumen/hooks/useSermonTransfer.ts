@@ -3,6 +3,7 @@
 import { useCallback } from "react";
 import { decodeLineupFile, encodeLineupFile, SERMON_FILE_EXTENSION, type LineupFileBackground, type LineupFileContents } from "../lineups/lineupFile";
 import type { LumenState } from "../lumenState";
+import { holdClose } from "./closeHold";
 import { planSermonImport, type SermonImportMode } from "../sermons/sermonTransfer";
 import { lookIdsOf } from "../sermons/slideMedia";
 import { addVideoPosters, downloadBlob, readBackground, storeFileBackgrounds } from "./useLineupTransfer";
@@ -32,7 +33,8 @@ export function useSermonTransfer(state: LumenState, patch: PatchFn<LumenState>,
   // Saves the file's sermon and any backgrounds missing here; returns the saved sermon's id.
   const importSermon = useCallback(async (contents: LineupFileContents, mode: SermonImportMode): Promise<string> => {
     const plan = planSermonImport(contents, { sermons, backgroundIds: customBackgrounds.map((background) => background.id) }, mode);
-    const { addedBackgrounds, addedFraming, addedDim } = await storeFileBackgrounds(plan.addedBackgrounds);
+    const release = holdClose();
+    const { addedBackgrounds, addedFraming, addedDim } = await storeFileBackgrounds(plan.addedBackgrounds).finally(release);
     const usedIds = new Set(lookIdsOf(plan.sermon.sections));
     patch((previousState) => ({
       customBackgrounds: [...addedBackgrounds, ...previousState.customBackgrounds],

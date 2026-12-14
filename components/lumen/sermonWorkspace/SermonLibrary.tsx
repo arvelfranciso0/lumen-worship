@@ -6,7 +6,7 @@ import { slideFromLayout } from "../sermons/slideDesign";
 import { InteractiveInput } from "../ui/Interactive";
 import { SermonInfoDialog, todayIsoDate } from "./SermonInfoDialog";
 import { useSermonImportFlow } from "./SermonImportFlow";
-import { SlidePicture } from "./SlidePicture";
+import { SlidePicture, useSermonDisplay } from "./SlidePicture";
 import type { UseLumen } from "../useLumen";
 
 // Makes a sermon with one title slide and opens it in the editor.
@@ -24,7 +24,7 @@ export function useNewSermon(lumen: UseLumen) {
         }));
         titleSlide.lines = [details.title, details.preacher].filter(Boolean);
         const sermonId = lumen.saveSermon(null, { ...details, sections: [titleSlide], slideFit: "fit" }, [null]);
-        lumen.patch({ openSermonId: sermonId, sermonSlideIndex: 0, sermonRibbonTab: "home" });
+        lumen.patch({ openSermonId: sermonId, sermonSlideIndex: 0, sermonRibbonTab: "home", sidebarDrawerOpen: false });
         setAsking(false);
       }}
     />
@@ -35,6 +35,7 @@ export function useNewSermon(lumen: UseLumen) {
 // The Sermons tab with no sermon open: make a new one, import one, or open one to edit.
 export function SermonLibrary({ lumen }: { lumen: UseLumen }) {
   const { state, patch } = lumen;
+  const display = useSermonDisplay(lumen);
   const newSermon = useNewSermon(lumen);
   const importFlow = useSermonImportFlow(lumen);
   const visibleSermons = useMemo(() => filterSermons(sortSermons(state.sermons), state.sermonQuery), [state.sermons, state.sermonQuery]);
@@ -93,7 +94,7 @@ export function SermonLibrary({ lumen }: { lumen: UseLumen }) {
                   className="group flex flex-col gap-2 p-2 rounded-3 border border-border bg-panel text-left cursor-pointer hover:border-accent hover:shadow-app"
                 >
                   <div className="relative rounded-1.5 overflow-hidden">
-                    {sermon.sections[0] && <SlidePicture lumen={lumen} section={sermon.sections[0]} slideFit={sermon.slideFit ?? "fit"} className="w-full" />}
+                    {sermon.sections[0] && <SlidePicture lumen={lumen} display={display} section={sermon.sections[0]} slideFit={sermon.slideFit ?? "fit"} className="w-full" />}
                     {live && <span className="absolute top-1.5 right-1.5 px-1.5 rounded-1 bg-danger text-white text-[9.5px] font-bold uppercase tracking-[.06em] leading-4">Live</span>}
                   </div>
                   <div className="px-1 min-w-0">

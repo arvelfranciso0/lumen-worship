@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { cx } from "../../cx";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { cx } from "../cx";
 
 // A labelled group of ribbon commands, divided from the next by a line.
 export function RibbonGroup({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
@@ -60,42 +60,75 @@ export function RibbonButton({ icon, label, onClick, disabled, active = false, l
   );
 }
 
-// A ribbon command that opens a menu; the menu is placed on the page so the scrolling ribbon never clips it.
-export function RibbonMenu({ icon, label, large = false, disabled, title, panelClassName, children, onMainClick }: {
-  icon?: ReactNode;
-  label: string;
-  large?: boolean;
-  disabled?: boolean;
-  title?: string;
-  panelClassName?: string;
-  children: (close: () => void) => ReactNode;
-  // A split button: the top half runs this and the arrow opens the menu.
-  onMainClick?: () => void;
+// A menu panel placed on the page below its anchor, so the scrolling ribbon never clips it; Esc or a click outside closes it.
+function FloatingMenu({ anchorRef, className, close, keepFocus = false, children }: {
+  anchorRef: RefObject<HTMLDivElement | null>;
+  className?: string;
+  close: () => void;
+  // Leaves the focus, and so the text selection, where it was, except in the menu's own fields.
+  keepFocus?: boolean;
+  children: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
   const [position, setPosition] = useState<CSSProperties>({});
-  const anchorRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const close = () => setOpen(false);
 
   useLayoutEffect(() => {
-    if (!open) return;
     const anchor = anchorRef.current?.getBoundingClientRect();
     const panelWidth = panelRef.current?.offsetWidth ?? 240;
     if (!anchor) return;
     setPosition({ top: anchor.bottom + 4, left: Math.max(8, Math.min(anchor.left, window.innerWidth - panelWidth - 8)) });
-  }, [open]);
+  }, [anchorRef]);
 
   useEffect(() => {
-    if (!open) return;
     const onKeyDown = (keyEvent: KeyboardEvent) => {
       if (keyEvent.key !== "Escape") return;
       keyEvent.stopPropagation();
-      setOpen(false);
+      close();
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [open]);
+  }, [close]);
+
+  return (
+    <>
+      <div onClick={close} onMouseDown={keepFocus ? (mouseEvent) => mouseEvent.preventDefault() : undefined} className="fixed inset-0 z-140" />
+      <div
+        ref={panelRef}
+        role="menu"
+        style={position}
+        onMouseDown={keepFocus ? (mouseEvent) => {
+          if (!(mouseEvent.target as Element).closest("input, select, textarea")) mouseEvent.preventDefault();
+        } : undefined}
+        className={cx("fixed z-150 rounded-xl border border-border2 bg-panel shadow-app p-1.5 flex flex-col gap-0.5", className)}
+      >
+        {children}
+      </div>
+    </>
+  );
+}
+
+// A ribbon command that opens a menu.
+export function RibbonMenu({ icon, label, large = false, iconOnly = false, keepFocus = false, active = false, disabled, title, panelClassName, children, onMainClick }: {
+  icon?: ReactNode;
+  label: string;
+  large?: boolean;
+  // Shows the label only as a tooltip.
+  iconOnly?: boolean;
+  // Keeps the text selection in a box being edited while the menu is used.
+  keepFocus?: boolean;
+  // Shows the main half of a split button as switched on.
+  active?: boolean;
+  disabled?: boolean;
+  title?: string;
+  panelClassName?: string;
+  children: (close: () => void) => ReactNode;
+  // A split button: the top (or, when small, left) half runs this and the arrow opens the menu.
+  onMainClick?: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const anchorRef = useRef<HTMLDivElement>(null);
+  const close = useCallback(() => setOpen(false), []);
+  const holdFocus = keepFocus ? (mouseEvent: React.MouseEvent) => mouseEvent.preventDefault() : undefined;
 
   const arrow = <span className={cx("text-[8px] transition-transform", open && "rotate-180")}>▼</span>;
   return (
@@ -122,32 +155,48 @@ export function RibbonMenu({ icon, label, large = false, disabled, title, panelC
             {label} {arrow}
           </button>
         </div>
+      ) : onMainClick ? (
+        <div className={cx("flex items-center rounded-1.25", open && "bg-raise")}>
+          <button
+            onClick={onMainClick}
+            onMouseDown={holdFocus}
+            disabled={disabled}
+            title={title ?? label}
+            aria-label={label}
+            aria-pressed={active || undefined}
+            className={cx(ribbonButtonClass(false, active, true), "rounded-r-none")}
+          >
+            {icon && <span className="flex-none w-4 h-4 flex items-center justify-center">{icon}</span>}
+          </button>
+          <button
+            onClick={() => setOpen(!open)}
+            onMouseDown={holdFocus}
+            disabled={disabled}
+            aria-expanded={open}
+            aria-haspopup="menu"
+            aria-label={label + " options"}
+            title={label + " options"}
+            className="h-6.5 w-3.5 flex items-center justify-center rounded-r-1.25 border-none bg-transparent text-text cursor-pointer hover:bg-raise disabled:opacity-40 disabled:cursor-default"
+          >
+            {arrow}
+          </button>
+        </div>
       ) : (
         <button
           onClick={() => setOpen(!open)}
+          onMouseDown={holdFocus}
           disabled={disabled}
-          title={title}
+          title={title ?? (iconOnly ? label : undefined)}
+          aria-label={iconOnly ? label : undefined}
           aria-expanded={open}
           aria-haspopup="menu"
-          className={cx(ribbonButtonClass(large, open))}
+          className={cx(ribbonButtonClass(large, open), iconOnly && "px-1 gap-0.5")}
         >
           {icon && <span className={cx("flex-none flex items-center justify-center", large ? "w-7 h-7" : "w-4 h-4")}>{icon}</span>}
-          <span className="flex items-center gap-1">{label} {arrow}</span>
+          <span className="flex items-center gap-1">{iconOnly ? null : label} {arrow}</span>
         </button>
       )}
-      {open && (
-        <>
-          <div onClick={close} className="fixed inset-0 z-140" />
-          <div
-            ref={panelRef}
-            role="menu"
-            style={position}
-            className={cx("fixed z-150 rounded-xl border border-border2 bg-panel shadow-app p-1.5 flex flex-col gap-0.5", panelClassName)}
-          >
-            {children(close)}
-          </div>
-        </>
-      )}
+      {open && <FloatingMenu anchorRef={anchorRef} className={panelClassName} close={close} keepFocus={keepFocus}>{children(close)}</FloatingMenu>}
     </div>
   );
 }
@@ -157,36 +206,59 @@ export const MENU_ITEM_CLASS =
 
 // One row of gallery tiles plus the gap below it, in pixels; tiles are 24px high.
 const GALLERY_ROW_STEP = 27;
+const TALL_GALLERY_ROW_STEP = 54;
 
 // Two rows of choices that page up and down with arrow buttons, like PowerPoint's ribbon galleries.
-export function RibbonGallery({ label, columns, activeIndex, children }: {
+export function RibbonGallery({ label, columns, activeIndex, tall = false, more, children }: {
   label: string;
   columns: number;
   activeIndex: number;
+  // One row of 51px tiles (themes) instead of two rows of 24px tiles.
+  tall?: boolean;
+  // A third arrow that opens every choice in a menu, like PowerPoint's More button.
+  more?: { panelClassName?: string; content: (close: () => void) => ReactNode };
   children: ReactNode;
 }) {
   const listRef = useRef<HTMLDivElement>(null);
+  const galleryRef = useRef<HTMLDivElement>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const closeMore = useCallback(() => setMoreOpen(false), []);
+  const rowStep = tall ? TALL_GALLERY_ROW_STEP : GALLERY_ROW_STEP;
 
   // Keeps the chosen tile's row in view.
   useEffect(() => {
     const list = listRef.current;
     if (!list || activeIndex < 0) return;
-    const rowTop = Math.floor(activeIndex / columns) * GALLERY_ROW_STEP;
-    if (rowTop < list.scrollTop || rowTop + GALLERY_ROW_STEP > list.scrollTop + list.clientHeight) list.scrollTop = rowTop;
-  }, [activeIndex, columns]);
+    const rowTop = Math.floor(activeIndex / columns) * rowStep;
+    if (rowTop < list.scrollTop || rowTop + rowStep > list.scrollTop + list.clientHeight) list.scrollTop = rowTop;
+  }, [activeIndex, columns, rowStep]);
 
-  const scrollRows = (rows: number) => listRef.current?.scrollBy({ top: rows * GALLERY_ROW_STEP, behavior: "smooth" });
+  const rowsPerPage = tall ? 1 : 2;
+  const scrollRows = (rows: number) => listRef.current?.scrollBy({ top: rows * rowStep, behavior: "smooth" });
   const arrowClass = "flex-1 w-4 flex items-center justify-center border-none bg-transparent text-[8px] text-muted cursor-pointer hover:bg-raise hover:text-text";
 
   return (
-    <div className="h-[57px] flex rounded-1.5 border border-border bg-panel overflow-hidden">
+    <div ref={galleryRef} className="h-[57px] flex rounded-1.5 border border-border bg-panel overflow-hidden">
       <div ref={listRef} className="h-full overflow-y-auto overflow-x-hidden p-0.5 snap-y snap-mandatory scroll-p-0.5 [scrollbar-width:none]">
         <div className="grid gap-0.75" style={{ gridTemplateColumns: "repeat(" + columns + ", auto)" }}>{children}</div>
       </div>
       <div className="flex flex-col border-l border-border">
-        <button onClick={() => scrollRows(-2)} aria-label={"Previous " + label.toLowerCase()} title={"Previous " + label.toLowerCase()} className={arrowClass}>▲</button>
-        <button onClick={() => scrollRows(2)} aria-label={"Next " + label.toLowerCase()} title={"Next " + label.toLowerCase()} className={cx(arrowClass, "border-t border-border")}>▼</button>
+        <button onClick={() => scrollRows(-rowsPerPage)} aria-label={"Previous " + label.toLowerCase()} title={"Previous " + label.toLowerCase()} className={arrowClass}>▲</button>
+        <button onClick={() => scrollRows(rowsPerPage)} aria-label={"Next " + label.toLowerCase()} title={"Next " + label.toLowerCase()} className={cx(arrowClass, "border-t border-border")}>▼</button>
+        {more && (
+          <button
+            onClick={() => setMoreOpen(!moreOpen)}
+            aria-label={"More " + label.toLowerCase()}
+            aria-expanded={moreOpen}
+            aria-haspopup="menu"
+            title={"More " + label.toLowerCase()}
+            className={cx(arrowClass, "border-t border-border flex-col gap-0 leading-none", moreOpen && "bg-raise text-text")}
+          >
+            <span className="w-2 h-px bg-current" />▼
+          </button>
+        )}
       </div>
+      {more && moreOpen && <FloatingMenu anchorRef={galleryRef} className={more.panelClassName} close={closeMore}>{more.content(closeMore)}</FloatingMenu>}
     </div>
   );
 }
@@ -224,3 +296,4 @@ export function RibbonNumber({ label, value, onChange, min, max, step, suffix, d
     </label>
   );
 }
+

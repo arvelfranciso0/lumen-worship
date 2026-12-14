@@ -8,7 +8,9 @@ import {
 } from "../lineups/lineupFile";
 import { collectLineups, planLineupImport, usedLookIds, type LineupImportChoices, type LineupLibrary } from "../lineups/lineupTransfer";
 import type { LumenState } from "../lumenState";
+import { holdClose } from "./closeHold";
 import { generateVideoPoster } from "../media/backgroundMedia";
+import { lookIdsOf } from "../sermons/slideMedia";
 import { clampFraming } from "../presentation/backgroundFraming";
 import type { PatchFn } from "./useUndoRedoHistory";
 
@@ -95,6 +97,8 @@ export function useLineupTransfer(
   const collectForExport = useCallback((lineupIds: string[]) => {
     const collected = collectLineups(lineupIds, lineupLibrary, { available: allLooks.map((option) => option.id), fallback: look.id });
     const lookIds = usedLookIds(collected.looks);
+    // Pictures placed on the slides travel with them, as their backgrounds do.
+    for (const item of [...collected.songs, ...collected.sermons]) lookIdsOf(item.sections).forEach((lookId) => lookIds.add(lookId));
     return { collected, backgrounds: customBackgrounds.filter((background) => lookIds.has(background.id)) };
   }, [lineupLibrary, allLooks, look.id, customBackgrounds]);
 
@@ -120,55 +124,60 @@ export function useLineupTransfer(
   }, [patch]);
 
   const importLineups = useCallback(async (contents: LineupFileContents, choices: LineupImportChoices) => {
-    const plan = planLineupImport(contents, lineupLibrary, choices);
-    const repository = getRepository();
+    const release = holdClose();
+    try {
+      const plan = planLineupImport(contents, lineupLibrary, choices);
+      const repository = getRepository();
 
-    const { addedBackgrounds, addedFraming, addedDim } = await storeFileBackgrounds(plan.addedBackgrounds);
-    for (const song of plan.addedSongs) await repository.upsertSong(song);
-    for (const sermon of plan.savedSermons) await repository.upsertSermon(sermon);
-    for (const { songId, sections, meta } of plan.songEdits) {
-      await repository.setSongOverride(songId, sections);
-      await repository.setSongMetaOverride(songId, meta);
+      const { addedBackgrounds, addedFraming, addedDim } = await storeFileBackgrounds(plan.addedBackgrounds);
+      for (const song of plan.addedSongs) await repository.upsertSong(song);
+      for (const sermon of plan.savedSermons) await repository.upsertSermon(sermon);
+      for (const { songId, sections, meta } of plan.songEdits) {
+        await repository.setSongOverride(songId, sections);
+        await repository.setSongMetaOverride(songId, meta);
+      }
+      for (const lineup of plan.lineups) await repository.upsertLineup(lineup);
+
+      const importedById = new Map(plan.lineups.map((lineup) => [lineup.id, lineup]));
+      const savedSermonsById = new Map(plan.savedSermons.map((sermon) => [sermon.id, sermon]));
+      const usedLooks = usedLookIds(plan.looks);
+      patch((previousState) => {
+        const existingIds = new Set(previousState.lineups.map((lineup) => lineup.id));
+        const activeLineup = previousState.activeLineupId ? importedById.get(previousState.activeLineupId) : undefined;
+        return {
+          customBackgrounds: [...addedBackgrounds, ...previousState.customBackgrounds],
+          backgroundFraming: { ...previousState.backgroundFraming, ...addedFraming },
+          backgroundDim: { ...previousState.backgroundDim, ...addedDim },
+          // Brings back built-in backgrounds removed on this computer that the lineups use.
+          deletedLookIds: previousState.deletedLookIds.filter((lookId) => !usedLooks.has(lookId)),
+          customSongs: [...plan.addedSongs.slice().reverse(), ...previousState.customSongs],
+          sermons: [
+            ...plan.savedSermons.filter((sermon) => !previousState.sermons.some((candidate) => candidate.id === sermon.id)),
+            ...previousState.sermons.map((sermon) => savedSermonsById.get(sermon.id) ?? sermon),
+          ],
+          songOverrides: {
+            ...previousState.songOverrides,
+            ...Object.fromEntries(plan.songEdits.map(({ songId, sections }) => [songId, sections])),
+          },
+          songMetaOverrides: {
+            ...previousState.songMetaOverrides,
+            ...Object.fromEntries(plan.songEdits.map(({ songId, meta }) => [songId, meta])),
+          },
+          lineups: [
+            ...plan.lineups.filter((lineup) => !existingIds.has(lineup.id)),
+            ...previousState.lineups.map((lineup) => importedById.get(lineup.id) ?? lineup),
+          ],
+          lineupSongLooks: { ...previousState.lineupSongLooks, ...plan.looks },
+          ...(activeLineup ? { setEntries: activeLineup.entries, setName: activeLineup.name } : {}),
+          viewingLineupId: plan.lineups.length === 1 ? plan.lineups[0].id : null,
+          lineupImport: null,
+        };
+      });
+
+      addVideoPosters(addedBackgrounds, patch);
+    } finally {
+      release();
     }
-    for (const lineup of plan.lineups) await repository.upsertLineup(lineup);
-
-    const importedById = new Map(plan.lineups.map((lineup) => [lineup.id, lineup]));
-    const savedSermonsById = new Map(plan.savedSermons.map((sermon) => [sermon.id, sermon]));
-    const usedLooks = usedLookIds(plan.looks);
-    patch((previousState) => {
-      const existingIds = new Set(previousState.lineups.map((lineup) => lineup.id));
-      const activeLineup = previousState.activeLineupId ? importedById.get(previousState.activeLineupId) : undefined;
-      return {
-        customBackgrounds: [...addedBackgrounds, ...previousState.customBackgrounds],
-        backgroundFraming: { ...previousState.backgroundFraming, ...addedFraming },
-        backgroundDim: { ...previousState.backgroundDim, ...addedDim },
-        // Brings back built-in backgrounds removed on this computer that the lineups use.
-        deletedLookIds: previousState.deletedLookIds.filter((lookId) => !usedLooks.has(lookId)),
-        customSongs: [...plan.addedSongs.slice().reverse(), ...previousState.customSongs],
-        sermons: [
-          ...plan.savedSermons.filter((sermon) => !previousState.sermons.some((candidate) => candidate.id === sermon.id)),
-          ...previousState.sermons.map((sermon) => savedSermonsById.get(sermon.id) ?? sermon),
-        ],
-        songOverrides: {
-          ...previousState.songOverrides,
-          ...Object.fromEntries(plan.songEdits.map(({ songId, sections }) => [songId, sections])),
-        },
-        songMetaOverrides: {
-          ...previousState.songMetaOverrides,
-          ...Object.fromEntries(plan.songEdits.map(({ songId, meta }) => [songId, meta])),
-        },
-        lineups: [
-          ...plan.lineups.filter((lineup) => !existingIds.has(lineup.id)),
-          ...previousState.lineups.map((lineup) => importedById.get(lineup.id) ?? lineup),
-        ],
-        lineupSongLooks: { ...previousState.lineupSongLooks, ...plan.looks },
-        ...(activeLineup ? { setEntries: activeLineup.entries, setName: activeLineup.name } : {}),
-        viewingLineupId: plan.lineups.length === 1 ? plan.lineups[0].id : null,
-        lineupImport: null,
-      };
-    });
-
-    addVideoPosters(addedBackgrounds, patch);
   }, [lineupLibrary, patch]);
 
   return { lineupLibrary, collectForExport, exportLineups, openLineupImport, importLineups };

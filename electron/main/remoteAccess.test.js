@@ -100,3 +100,16 @@ test("sermons need their own permission and a sermon id", () => {
   assert.equal(cleanCommandArgs("playSermon", { sermonId: "custom-abc" }), null);
   assert.deepEqual(sanitizePermissions(["sermons"]), ["slides", "screen", "sermons"]);
 });
+
+test("odd command and query names are unknown, never looked up as object keys", () => {
+  for (const name of [{ toString: 1 }, null, 5, ["next"], "constructor", "__proto__", "toString"]) {
+    assert.equal(checkCommand(name, ["slides"], {}), "unknown");
+    assert.equal(checkQuery(name, ["songs"], {}), "unknown");
+  }
+});
+
+test("reading another Bible version needs the version permission", () => {
+  assert.equal(checkQuery("bibleChapter", ["bible"], { book: "John", chapter: 3 }), "ok");
+  assert.equal(checkQuery("bibleChapter", ["bible"], { book: "John", chapter: 3, translation: "KJV" }), "forbidden");
+  assert.equal(checkQuery("bibleBooks", ["bible", "bibleVersion"], { translation: "KJV" }), "ok");
+});

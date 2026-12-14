@@ -191,7 +191,8 @@ export function syncBlankAnimations(boxes: SlideTextBox[], animations: SlideAnim
 
 // ---- Text split into lines, words and letters ----
 
-export type TextPart = { text: string; blankIndex: number | null; letterStart: number };
+// textStart is where the part's first letter is in the box's text, counting the [[ ]] of blanks.
+export type TextPart = { text: string; blankIndex: number | null; letterStart: number; textStart: number };
 export type TextToken = { space: boolean; wordIndex: number; parts: TextPart[] };
 export type TextLayout = { lines: TextToken[][]; wordCount: number; letterCount: number };
 
@@ -202,7 +203,10 @@ export function textLayout(text: string): TextLayout {
   let letterCount = 0;
   for (const piece of textPieces(text)) {
     let part: TextPart | null = null;
+    let textIndex = piece.start;
     for (const character of Array.from(piece.text)) {
+      const characterStart = textIndex;
+      textIndex += character.length;
       if (character === "\n") {
         lines.push([]);
         part = null;
@@ -218,7 +222,7 @@ export function textLayout(text: string): TextLayout {
         part = null;
       }
       if (!part || token.parts[token.parts.length - 1] !== part) {
-        part = { text: "", blankIndex: piece.blankIndex, letterStart: letterCount };
+        part = { text: "", blankIndex: piece.blankIndex, letterStart: letterCount, textStart: characterStart };
         token.parts.push(part);
       }
       part.text += character;

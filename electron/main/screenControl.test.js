@@ -87,3 +87,16 @@ test("forgetting a phone releases it, clears its request, and can drop its queue
   control.forgetPhone("leader");
   assert.equal(control.getOwner(), null);
 });
+
+test("a waiting take-over request isn't replaced by another phone until it has gone unanswered a while", () => {
+  let time = 0;
+  const control = createScreenControl({ now: () => time });
+  control.claimFor("leader");
+  assert.equal(control.requestControl("reader"), "requested");
+  assert.equal(control.requestControl("singer"), "busy");
+  assert.equal(control.getRequest().pairingId, "reader");
+  assert.equal(control.requestControl("reader"), "requested");
+  time += 31 * 1000;
+  assert.equal(control.requestControl("singer"), "requested");
+  assert.equal(control.getRequest().pairingId, "singer");
+});

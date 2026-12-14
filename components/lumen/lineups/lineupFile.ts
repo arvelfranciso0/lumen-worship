@@ -1,5 +1,5 @@
 import type {
-  HighlightRange, Lineup, LineupEntry, LineupItem, LyricFontId, Section, Sermon, SlideFit, SlideTextBox, SlideTransition, Song,
+  HighlightRange, Lineup, LineupEntry, LineupItem, LyricFontId, Section, Sermon, SlideFit, SlideShape, SlideTextBox, SlideTransition, Song, SongStyle, TableBorders, TableOptions, CellMerge, CellStyle,
 } from "../data";
 import type { BackgroundFraming } from "../presentation/backgroundFraming";
 import type { ChordMark } from "../song/chords";
@@ -7,6 +7,9 @@ import { lineupItemSongId } from "../song/lineupItems.ts";
 import { isSermonSongId } from "../sermons/sermons.ts";
 import { isTextAnimation } from "../sermons/slideDesign.ts";
 import { cleanAnimations } from "../sermons/slideAnimation.ts";
+import { SHAPES } from "../sermons/slideShapes.ts";
+import { cleanParagraphs, cleanRuns } from "../sermons/richText.ts";
+import { cleanSongStyle } from "../song/songStyle.ts";
 
 // A .lumen file: 8-byte marker, 4-byte manifest length, JSON manifest, then each background's bytes in manifest order.
 export const LINEUP_FILE_EXTENSION = ".lumen";
@@ -167,21 +170,129 @@ function cleanTextBox(value: unknown): SlideTextBox[] {
   const record = asRecord(value);
   const id = asId(record.id);
   if (!id) return [];
-  const align = record.align === "left" || record.align === "right" ? record.align : "center";
+  const align = record.align === "left" || record.align === "right" || record.align === "justify" ? record.align : "center";
+  const text = asText(record.text);
+  const runs = cleanRuns(record.runs, text.length);
+  const paragraphs = cleanParagraphs(record.paragraphs, text.split("\n").length);
+  const direction = record.textDirection === "rotate90" || record.textDirection === "rotate270" || record.textDirection === "stacked" ? record.textDirection : undefined;
   // Checked by shape only; a font this version doesn't know falls back to the lyric font when shown.
   const font = /^[a-z]{1,20}$/.test(asText(record.font)) ? (asText(record.font) as LyricFontId) : undefined;
   return [{
-    id, text: asText(record.text),
+    id, text,
     x: clampPercent(record.x, 10), y: clampPercent(record.y, 38), w: clampPercent(record.w, 80), h: clampPercent(record.h, 24),
     fontSize: Math.min(40, Math.max(1, asNumber(record.fontSize, 8))), align,
     color: /^#[0-9a-f]{6}$/i.test(asText(record.color)) ? asText(record.color) : "#ffffff",
     ...(record.bold === true ? { bold: true } : {}),
     ...(record.italic === true ? { italic: true } : {}),
+    ...(record.underline === true ? { underline: true } : {}),
+    ...(record.strike === true ? { strike: true } : {}),
+    ...(record.shadow === true ? { shadow: true } : {}),
+    ...(typeof record.spacing === "number" && Number.isFinite(record.spacing) && record.spacing !== 0 ? { spacing: Math.min(30, Math.max(-10, record.spacing)) } : {}),
+    ...(runs ? { runs } : {}),
+    ...(paragraphs ? { paragraphs } : {}),
+    ...(record.columns === 2 || record.columns === 3 ? { columns: record.columns } : {}),
+    ...(direction ? { textDirection: direction } : {}),
     ...(font ? { font } : {}),
+    ...(record.verticalAlign === "top" || record.verticalAlign === "middle" || record.verticalAlign === "bottom" ? { verticalAlign: record.verticalAlign } : {}),
     ...(asText(record.placeholder) ? { placeholder: asText(record.placeholder).slice(0, 80) } : {}),
     ...(isTextAnimation(record.animation) ? { animation: record.animation } : {}),
     ...(record.appearOnNext === true ? { appearOnNext: true } : {}),
+    ...cleanShape(record),
   }];
+}
+
+const SHAPE_IDS = new Set(SHAPES.map((shape) => shape.id));
+const asColor = (value: unknown) => (typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : undefined);
+
+// A box's shape, fill, outline, effect, flips and table cells, keeping only valid values.
+function cleanShape(record: Record<string, unknown>): Partial<SlideTextBox> {
+  const shape = SHAPE_IDS.has(record.shape as SlideShape) ? (record.shape as SlideShape) : undefined;
+  const fill = asColor(record.fill);
+  const outlineColor = asColor(record.outlineColor);
+  const dash = record.outlineDash === "dash" || record.outlineDash === "dot" ? record.outlineDash : undefined;
+  const effect = record.effect === "shadow" || record.effect === "glow" || record.effect === "soft" ? record.effect : undefined;
+  const table = asArray(record.table).slice(0, 20).map((row) => asArray(row).slice(0, 20).map((cell) => asText(cell).slice(0, 2000)));
+  return {
+    ...(shape ? { shape } : {}),
+    ...(fill ? { fill } : {}),
+    ...(outlineColor ? { outlineColor } : {}),
+    ...(outlineColor || typeof record.outlineWidth === "number" ? { outlineWidth: Math.min(20, Math.max(0.25, asNumber(record.outlineWidth, 1))) } : {}),
+    ...(dash ? { outlineDash: dash } : {}),
+    ...(effect ? { effect } : {}),
+    ...(asId(record.image) ? { image: asId(record.image)! } : {}),
+    ...(record.flipH === true ? { flipH: true } : {}),
+    ...(record.flipV === true ? { flipV: true } : {}),
+    ...(table.length > 0 && table[0].length > 0 ? cleanTable(record, table.map((row) => Array.from({ length: table[0].length }, (_cell, index) => row[index] ?? ""))) : {}),
+    ...(typeof record.rotation === "number" && Number.isFinite(record.rotation) && record.rotation % 360 !== 0
+      ? { rotation: Math.round(((record.rotation % 360) + 360) % 360) } : {}),
+  };
+}
+
+const TABLE_OPTION_IDS: (keyof TableOptions)[] = ["header", "total", "bandedRows", "firstColumn", "lastColumn", "bandedColumns"];
+
+// A table's cells with its style, sizes and shading, each kept only when it fits the table.
+function cleanTable(record: Record<string, unknown>, table: string[][]): Partial<SlideTextBox> {
+  const options = asRecord(record.tableOptions);
+  const shares = (value: unknown, count: number) => {
+    const list = asArray(value).map((share) => asNumber(share, 0));
+    return list.length === count && list.every((share) => share > 0) ? list : undefined;
+  };
+  const columnWidths = shares(record.columnWidths, table[0].length);
+  const rowHeights = shares(record.rowHeights, table.length);
+  const cellFills = table.map((row, rowIndex) => row.map((_cell, columnIndex) => asColor(asArray(asArray(record.cellFills)[rowIndex])[columnIndex]) ?? ""));
+  const cellStyles = table.map((row, rowIndex) => row.map((_cell, columnIndex) => cleanCellStyle(asArray(asArray(record.cellStyles)[rowIndex])[columnIndex])));
+  const cellRuns = table.map((row, rowIndex) => row.map((cell, columnIndex) => cleanRuns(asArray(asArray(record.cellRuns)[rowIndex])[columnIndex], cell.length) ?? []));
+  const look = record.tableLook === "light" || record.tableLook === "medium" || record.tableLook === "dark" ? record.tableLook : undefined;
+  const borders = ["all", "outside", "inside", "horizontal", "none"].includes(asText(record.tableBorders)) ? (record.tableBorders as TableBorders) : undefined;
+  return {
+    table,
+    ...(record.tableOptions ? { tableOptions: Object.fromEntries(TABLE_OPTION_IDS.map((id) => [id, options[id] === true])) as TableOptions } : {}),
+    ...(look ? { tableLook: look } : {}),
+    ...(borders ? { tableBorders: borders } : {}),
+    ...(columnWidths ? { columnWidths } : {}),
+    ...(rowHeights ? { rowHeights } : {}),
+    ...(cellFills.some((row) => row.some(Boolean)) ? { cellFills } : {}),
+    ...(cellStyles.some((row) => row.some((style) => Object.keys(style).length > 0)) ? { cellStyles } : {}),
+    ...(cellRuns.some((row) => row.some((runs) => runs.length > 0)) ? { cellRuns } : {}),
+    ...cleanMerges(record.merges, table.length, table[0].length),
+  };
+}
+
+// One table cell's own text format, keeping only valid values.
+function cleanCellStyle(value: unknown): CellStyle {
+  const record = asRecord(value);
+  const color = asColor(record.color);
+  return {
+    ...(record.align === "left" || record.align === "center" || record.align === "right" || record.align === "justify" ? { align: record.align } : {}),
+    ...(record.verticalAlign === "top" || record.verticalAlign === "middle" || record.verticalAlign === "bottom" ? { verticalAlign: record.verticalAlign } : {}),
+    ...(typeof record.bold === "boolean" ? { bold: record.bold } : {}),
+    ...(typeof record.italic === "boolean" ? { italic: record.italic } : {}),
+    ...(typeof record.underline === "boolean" ? { underline: record.underline } : {}),
+    ...(typeof record.strike === "boolean" ? { strike: record.strike } : {}),
+    ...(typeof record.shadow === "boolean" ? { shadow: record.shadow } : {}),
+    ...(typeof record.spacing === "number" && Number.isFinite(record.spacing) ? { spacing: Math.min(30, Math.max(-10, record.spacing)) } : {}),
+    ...(color ? { color } : {}),
+    ...(typeof record.fontSize === "number" && Number.isFinite(record.fontSize) ? { fontSize: Math.min(40, Math.max(1, record.fontSize)) } : {}),
+    ...(/^[a-z]{1,20}$/.test(asText(record.font)) ? { font: asText(record.font) as LyricFontId } : {}),
+  };
+}
+
+// Merged cells that fit the table and don't overlap one another.
+function cleanMerges(value: unknown, rows: number, columns: number): { merges?: CellMerge[] } {
+  const merges: CellMerge[] = [];
+  for (const entry of asArray(value)) {
+    const record = asRecord(entry);
+    const merge = {
+      row: Math.floor(asNumber(record.row, -1)), column: Math.floor(asNumber(record.column, -1)),
+      rows: Math.floor(asNumber(record.rows, 0)), columns: Math.floor(asNumber(record.columns, 0)),
+    };
+    const fits = merge.row >= 0 && merge.column >= 0 && merge.rows >= 1 && merge.columns >= 1 && merge.rows * merge.columns > 1
+      && merge.row + merge.rows <= rows && merge.column + merge.columns <= columns;
+    const clashes = merges.some((other) => merge.row < other.row + other.rows && other.row < merge.row + merge.rows
+      && merge.column < other.column + other.columns && other.column < merge.column + merge.columns);
+    if (fits && !clashes) merges.push(merge);
+  }
+  return merges.length > 0 ? { merges } : {};
 }
 
 function cleanSection(value: unknown): Section {
@@ -218,6 +329,11 @@ function cleanTransition(value: unknown): { transition?: SlideTransition } {
   return { transition: { type, durationMs: Math.round(Math.min(2000, Math.max(80, asNumber(record.durationMs, 375)))) } };
 }
 
+function withSongStyle(value: unknown): { style?: SongStyle } {
+  const style = cleanSongStyle(value);
+  return style ? { style } : {};
+}
+
 function cleanSong(value: unknown): Song[] {
   const record = asRecord(value);
   const id = asId(record.id);
@@ -226,7 +342,7 @@ function cleanSong(value: unknown): Song[] {
   return [{
     id, title: asText(record.title) || "Untitled", artist: asText(record.artist), key: asText(record.key), bpm: asText(record.bpm),
     cat: asText(record.cat), tags: asArray(record.tags).map(asText).filter(Boolean), ccli: asText(record.ccli),
-    fav: false, when: "Just added", sections,
+    fav: false, when: "Just added", sections, ...withSongStyle(record.style),
   }];
 }
 

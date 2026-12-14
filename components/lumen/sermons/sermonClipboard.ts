@@ -1,15 +1,15 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import type { Section, SlideAnimation, SlideTextBox } from "../data";
+import type { CharStyle, Section, SlideAnimation, SlideTextBox, TextAlign } from "../data";
 import { lookIdsOf } from "./slideMedia";
 
 // What Cut or Copy last took in the Sermons tab: text boxes with their animations, or whole slides.
 export type SermonClip =
   | { id: string; kind: "boxes"; boxes: SlideTextBox[]; animations: SlideAnimation[]; text: string }
   | { id: string; kind: "slides"; sections: Section[]; text: string };
-// The look Copy Formatting takes from a box.
-export type BoxFormat = Pick<SlideTextBox, "fontSize" | "align" | "color" | "bold" | "italic" | "font">;
+// The look Copy Formatting takes from a box or from the text selected in it.
+export type BoxFormat = { style: CharStyle; align?: TextAlign; verticalAlign?: SlideTextBox["verticalAlign"] };
 
 type ClipboardStore = { clip: SermonClip | null; format: BoxFormat | null };
 
@@ -50,17 +50,19 @@ export function clipSlides(sections: Section[]): SermonClip {
   return clip;
 }
 
-export function copyBoxFormat(box: SlideTextBox) {
-  update({ format: { fontSize: box.fontSize, align: box.align, color: box.color, bold: box.bold, italic: box.italic, font: box.font } });
+export function copyBoxFormat(format: BoxFormat) {
+  update({ format });
 }
 
 export function sermonClipboard(): ClipboardStore {
   return store;
 }
 
-// Imported pages a cut or copied slide shows, kept until something else is copied so pasting it still works.
+// Imported pages and pictures a cut or copied slide or box shows, kept until something else is copied so pasting it still works.
 export function clipboardPageIds(): string[] {
-  return store.clip?.kind === "slides" ? lookIdsOf(store.clip.sections) : [];
+  const clip = store.clip;
+  if (!clip) return [];
+  return clip.kind === "slides" ? lookIdsOf(clip.sections) : clip.boxes.flatMap((box) => (box.image ? [box.image] : []));
 }
 
 export function useSermonClipboard(): ClipboardStore {

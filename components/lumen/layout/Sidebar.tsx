@@ -18,10 +18,18 @@ import { ScreensSidebar } from "../screens/ScreensSidebar";
 import { getElectronDisplay } from "../electron-bridges/electronDisplay";
 import { getElectronRemote } from "../electron-bridges/electronRemote";
 import { PhonesSidebar } from "../phones/PhonesSidebar";
+import { leaveSongEditor } from "../songWorkspace/songEditorLeave";
 
 // Songs / Bible / Sermons / Lineups / Media / Screens / Phones; wide above the sidebar and slides on desktop.
 export function SidebarTabs({ lumen, wide = false }: { lumen: UseLumen; wide?: boolean }) {
-  const { state, patch } = lumen;
+  const { state } = lumen;
+  // While a song is being edited, a tab click closes the editor (asking first if it has unsaved changes).
+  const patch: UseLumen["patch"] = (change) => {
+    if (!state.songEditorOpen) { lumen.patch(change); return; }
+    leaveSongEditor(lumen, () => lumen.patch((previousState) => ({
+      ...(typeof change === "function" ? change(previousState) : change), songEditorOpen: false,
+    })));
+  };
   return (
     <SidebarTabSwitcher
       sidebarTab={state.sidebarTab}

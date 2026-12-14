@@ -67,7 +67,7 @@ export function useLineupActions(patch: PatchFn<LumenState>) {
         lineups: previousState.lineups.filter((lineup) => lineup.id !== lineupId),
         lineupSongLooks: remainingLineupSongLooks,
         // Clears the header's set name/count when the active lineup is deleted.
-        ...(previousState.activeLineupId === lineupId ? { setName: "Untitled set", activeLineupId: null } : {}),
+        ...(previousState.activeLineupId === lineupId ? { setName: "Untitled set", setEntries: [], activeLineupId: null } : {}),
       };
     });
   }, [patch]);

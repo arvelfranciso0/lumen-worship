@@ -3,6 +3,8 @@
 const crypto = require("node:crypto");
 
 const DEFAULT_IDLE_RELEASE_MS = 5 * 60 * 1000;
+// How long an unanswered take-over request keeps other phones from asking.
+const REQUEST_HOLD_MS = 30 * 1000;
 const MAX_UP_NEXT = 20;
 
 // Commands a phone may queue in Up next instead of sending them live.
@@ -73,7 +75,7 @@ function createScreenControl({ idleReleaseMs = DEFAULT_IDLE_RELEASE_MS, now = Da
     request = null;
   }
 
-  // Asks for the screen; returns "granted" when nobody controls it, otherwise "requested".
+  // Asks for the screen: "granted" when nobody controls it, "busy" while another phone's request waits, otherwise "requested".
   function requestControl(pairingId) {
     expireIfIdle();
     if (owner === null) {
@@ -81,6 +83,8 @@ function createScreenControl({ idleReleaseMs = DEFAULT_IDLE_RELEASE_MS, now = Da
       return "granted";
     }
     if (isPhoneOwner(pairingId)) return "granted";
+    // A request still waiting for its answer isn't pushed aside by another phone.
+    if (request && request.pairingId !== pairingId && now() - request.requestedAt < REQUEST_HOLD_MS) return "busy";
     request = { pairingId, requestedAt: now() };
     return "requested";
   }

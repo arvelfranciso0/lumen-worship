@@ -214,6 +214,7 @@
 
   // Stop disconnects this phone from Lumen, after asking; the slides on screen stay as they are.
   function stop() {
+    if (session.paused) return showToast("Paused by the operator");
     if (!window.confirm("Disconnect this phone from Lumen? The slides on screen stay as they are.")) return;
     logout();
   }
@@ -404,7 +405,11 @@
   }
 
   async function logout() {
-    try { await postJson("/remote/logout", {}); } catch { /* the server may already be gone */ }
+    try {
+      const { status } = await postJson("/remote/logout", {});
+      // The operator paused this phone; it stays connected until they resume or disconnect it.
+      if (status === 423) return showToast("Paused by the operator");
+    } catch { /* the server may already be gone */ }
     closeEvents();
     storeToken(null);
     session.token = null;
@@ -443,6 +448,11 @@
     eventSource.addEventListener("ended", (event) => {
       const { reason } = JSON.parse(event.data);
       closeEvents();
+      // Another tab took this one's place; the phone is still connected, so the token is kept.
+      if (reason === "replaced") {
+        showMessage("Open in another tab", "This phone has Lumen open in too many tabs. Close the others, or use it here.", { label: "Use here", run: openEvents });
+        return;
+      }
       storeToken(null);
       session.token = null;
       if (reason === "deleted") showMessage("QR code removed", "The operator removed this QR code.");
@@ -469,6 +479,7 @@
     session.paused = paused === true;
     document.body.classList.toggle("paused", session.paused);
     elements.pausedBanner.hidden = !session.paused;
+    elements.stopButton.disabled = session.paused;
     if (session.paused) session.versionListOpen = false;
     elements.deviceLabel.textContent = label;
     elements.messageView.hidden = true;
@@ -1036,6 +1047,7 @@
     const result = await controlAction(action);
     if (action === "request" && result === "granted") showToast("You control the screen");
     else if (action === "request" && result === "requested") showToast("Asked — waiting for an answer");
+    else if (action === "request" && result === "busy") showToast("Someone else already asked — try again in a moment");
   });
   elements.requestAllow.addEventListener("click", () => controlAction("answer", { allow: true }));
   elements.requestDeny.addEventListener("click", () => controlAction("answer", { allow: false }));

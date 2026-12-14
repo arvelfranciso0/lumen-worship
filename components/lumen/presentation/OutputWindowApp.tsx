@@ -1,5 +1,6 @@
 "use client";
 
+import { SlideImagesContext } from "./slideImages";
 import { useEffect, useState } from "react";
 import { cx } from "../cx";
 import { DEFAULT_LYRIC_STYLE, LOOKS } from "../data";
@@ -9,9 +10,11 @@ import { LookBackground } from "./LookBackground";
 import { SlideCaption } from "./SlideCaption";
 import { SlideTextBoxes } from "./SlideTextBoxes";
 import {
+  lyricStyleOn,
   stageFontSize, stageLineStyle,
   STAGE_CANVAS_SCREEN, STAGE_CAPTION_BOTTOM_SCREEN, STAGE_CAPTION_RATIO, STAGE_LINE_GAP_SCREEN,
 } from "./stage";
+import { BLANK_LOOK } from "../sampleLooks";
 import { DEFAULT_TRANSITION_MS, useSlideTransition } from "../hooks/useSlideTransition";
 
 const DEFAULT_OUTPUT_STATE: OutputState = {
@@ -21,6 +24,8 @@ const DEFAULT_OUTPUT_STATE: OutputState = {
 };
 
 // Renders whatever state the operator window last pushed over IPC.
+const NO_IMAGES: Record<string, string> = {};
+
 export function OutputWindowApp() {
   const [outputState, setOutputState] = useState<OutputState>(DEFAULT_OUTPUT_STATE);
 
@@ -39,7 +44,7 @@ export function OutputWindowApp() {
 
   const {
     lines, lineHighlights, look, black, hidden, lyricStyle, fontClassName, scale, fit, caption,
-    slideKey, transitionType, transitionDurationMs, performanceMode, compare, layers, videoPlayback, textBoxes, animations, revealStep,
+    slideKey, transitionType, transitionDurationMs, performanceMode, compare, layers, videoPlayback, textBoxes, animations, revealStep, imageUrls,
   } = outputState;
   const showTextBoxes = !hidden && layers?.text !== false && !!textBoxes && textBoxes.length > 0;
   const showText = layers?.text !== false;
@@ -50,12 +55,17 @@ export function OutputWindowApp() {
   const stageCaption = hidden || !showText || layers?.caption === false || !captionLines.some((line) => line.trim().length > 0)
     ? ""
     : compare ? compare.caption : caption;
-  const lineStyle = stageLineStyle(lyricStyle, scale, fit, "vw");
+  const shownLyricStyle = lyricStyleOn(lyricStyle, layers?.background === false ? BLANK_LOOK : look);
+  const lineStyle = stageLineStyle(shownLyricStyle, scale, fit, "vw");
 
   return (
     <div className="fixed inset-0 bg-black overflow-hidden">
       {layers?.background === false ? <div className="absolute inset-0 bg-black" /> : <LookBackground look={look} black={black} playback={videoPlayback} audible restartKey={slideKey} />}
-      {showTextBoxes && <SlideTextBoxes key={slideKey} boxes={textBoxes} animations={animations} revealStep={revealStep ?? 0} animate style={slideTransitionStyle} className={fontClassName} />}
+      {showTextBoxes && (
+        <SlideImagesContext.Provider value={imageUrls ?? NO_IMAGES}>
+          <SlideTextBoxes key={slideKey} boxes={textBoxes} animations={animations} revealStep={revealStep ?? 0} animate style={slideTransitionStyle} className={fontClassName} />
+        </SlideImagesContext.Provider>
+      )}
       <div className={cx(STAGE_CANVAS_SCREEN, fontClassName)}>
         <div key={slideKey} style={slideTransitionStyle} className={cx("flex flex-col items-center", STAGE_LINE_GAP_SCREEN)}>
           {compare && !hidden && showText ? (
@@ -76,7 +86,7 @@ export function OutputWindowApp() {
       </div>
       <SlideCaption
         caption={stageCaption}
-        lyricStyle={lyricStyle}
+        lyricStyle={shownLyricStyle}
         fontClassName={fontClassName}
         baseFontSize={stageFontSize(scale, fit, "vw")}
         ratio={STAGE_CAPTION_RATIO}

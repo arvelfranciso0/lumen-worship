@@ -27,7 +27,7 @@ packaged Electron desktop app from the same Next.js static export (`output: "exp
 effectively one route (`app/page.tsx`) that renders `<LumenApp />`; everything else is client
 components under `components/lumen/`.
 
-`components/lumen/` groups by feature: `bible/`, `tour/`, `presentation/`, `layout/`, `modals/`,
+`components/lumen/` groups by feature: `bible/`, `tour/`, `presentation/`, `layout/`, `modals/`, `workspace/`,
 `electron-bridges/`, `search/`, `song/`, `hooks/`, `ui/`. `LumenApp.tsx`, `useLumen.ts`, `data.ts`,
 and `cx.ts` stay at the top level — the app entry, its one state hook, shared domain types, and a
 shared utility, none of which belong to a single feature.
@@ -63,11 +63,17 @@ cross-boundary by `lib/repository/indexeddb.ts` and `components/lumen/useLumen.t
 worth knowing before touching this:
 - Persistence uses Node's built-in `node:sqlite` (`DatabaseSync`), not `better-sqlite3` — chosen
   deliberately to avoid native-module rebuild issues; it works out of the box in the bundled
-  Electron/Node runtime.
+  Electron/Node runtime. Startup opens it through `electron/db/openDatabase.js`, which renames a damaged
+  `lumen.db` to `lumen.db.damaged-<time>`, starts an empty one and tells the operator. It closes on `will-quit`,
+  not `before-quit`, so what a window saves as it closes (`beforeunload`) still reaches it.
 - In production, `main/index.js` serves the static export (`out/`) via a small hand-rolled local
   HTTP server rather than `win.loadFile()` / raw `file://`, because Next's static export emits
   absolute asset paths (`/_next/...`) that break under `file://`. Don't "simplify" this back to
   `loadFile`.
+- Uploaded backgrounds are served by the `lumen-media://` protocol (`main/mediaProtocol.js`) with byte-range
+  support (`main/byteRange.js`); videos need it to seek and loop. Output and stage windows set
+  `backgroundThrottling: false` and native window occlusion is turned off, so an unfocused output keeps playing;
+  `BackgroundVideo` in `presentation/LookBackground.tsx` also restarts a looping video that stops on its own.
 
 ### Tailwind v4 — CSS-first config, and a cascade-layer gotcha
 
@@ -99,7 +105,9 @@ that phones on the same Wi-Fi reach by scanning a QR code made in the sidebar's 
 - Phone → app: `POST /remote/command` and `/remote/query`; app → phone: Server-Sent Events. No
   WebSocket dependency. Allowed commands and permission checks live in `remoteAccess.js`.
 - Only one phone controls the screen at a time (`screenControl.js`); other phones' play commands
-  go to an Up next queue. To stop one phone, the laptop pauses it (locks its controls) from the device list.
+  go to an Up next queue. To stop one phone, the laptop pauses it (locks its controls) from the device list;
+  a paused phone can't log out, so it can't unlock itself by reconnecting.
+- A page pushed out by the stream limit (3 per phone, 24 per stage screen) gets `ended: replaced` and stops reconnecting.
 - Stage screens (`stageScreens.js`, page in `electron/stage/`) ride on the same server under `/stage`:
   read-only pages for the worship team, one secret key per screen in the URL hash. Stage windows on
   this computer instead load from a second, loopback-only server in `remoteServer.js` (random port), so
@@ -123,12 +131,58 @@ that phones on the same Wi-Fi reach by scanning a QR code made in the sidebar's 
 - Commands are carried out by `hooks/useRemoteControl.ts` with the same `go()`/`patch()` calls the
   UI uses. Pairings live only in memory, so restarting Lumen disconnects every phone.
 
+### Editor workspaces (shared pieces)
+
+The Sermons and song editors are built from the same parts in `workspace/`: `Ribbon` (tab row + 88px command panel, with an
+optional actions slot), `RibbonParts` (groups, buttons, galleries, menus, number boxes), `ribbonIcons`, `BackgroundTile`,
+and `SlideRail` / `SlideRailItem` / `SlideRailHeader` (the slide list on the left). Build new editor UI from these rather
+than copying their markup, so both editors look and behave the same.
+
+### Song workspace and per-song design
+
+On desktop and tablet, Upload song and Song ▾ → Edit song / Design open `songWorkspace/SongWorkspace.tsx` in place of
+the library and slides (`state.songEditorOpen`, tab in `state.songEditorTab`); phones keep `modals/SongEditorModal.tsx`.
+Both use `useSongEditorForm`, which holds the draft (slides with their designs + the song's style) and its own undo/redo.
+The workspace runs the Sermons slide editor on that draft (`useSlideEditor` with a `SlideSource` whose `save` writes the
+draft) and reuses the Sermons ribbon tabs: Lyrics (details and lyrics; .txt import, section names), Home (the same Font and
+Paragraph groups as sermons; a plain slide's clicked lyrics become a box when formatted), Insert (backgrounds live here in both
+editors, `ribbon/BackgroundGroup.tsx`: a gallery and a More menu, `workspace/BackgroundMenu.tsx`, with no apply
+buttons), Design, Transitions, Animations,
+Playback for video slides, and Chords (`song/chordSheet.ts`). Design in both editors is PowerPoint-style themes
+(`SLIDE_THEMES` in `song/slideThemes.ts`, tiles in `workspace/ThemeTile.tsx`): in a song a theme is its `Song.style`,
+in a sermon `themedSections` gives every slide the theme's background and its boxes the theme's font and color
+(imported pages keep theirs; the sermon's first tile, Plain, removes the theme). In a song the Lumen theme is "no design
+of its own" (`style: null`). There is no user-set default design.
+Typing lyrics merges into the slides with `mergeLyricsIntoSlides`, keeping designs of matching slides. Nothing saves until
+Save, which calls `saveEditedSlides` (edit) or `addSong` (new); Ctrl+Z in the workspace undoes the draft, not the app.
+A song's own design is `Song.style` (`SongStyle`: font, lyricStyle, scale, lookId), stored only in `songMetaOverrides`
+(so no migration). Without it the song uses `defaultSongStyle`: Lumen's design (`SYSTEM_SONG_STYLE` in
+`song/songStyle.ts`) on `sermonDefaultLook`, so black or white by the app theme. Its lyrics have no color of their own:
+every renderer passes them through `lyricStyleOn(lyricStyle, look)` (`presentation/stage.ts`), dark only on the white
+background and white on any other, like PowerPoint's automatic text color, so a slide's own background keeps light text.
+A lyric outline comes from `lyricOutlineStyle` (same file): sized in em and drawn behind the letters, so small previews stay readable.
+Its text boxes swap only on the default background (`boxesOnDefaultBackground`, `SlideDisplay.boxTextColor`).
+The old `look`/`font`/`lyricStyle`/`scale` prefs are no longer read. The Media tab only shows, uploads and deletes
+backgrounds; they're applied from the editors' Insert tab or the toolbar's Background ▾ (`layout/BackgroundDropdown.tsx`).
+In a song it sets the current slide (`setSlideLooks`, lineup-scoped like other slide edits) and has Apply to All and
+Apply to Remaining; in the Bible it sets `state.bibleLookId` (persisted pref; null is the default) for every verse. On the canvas a plain slide's lyrics select like a box; dragging or resizing them turns them into a
+box the same size (`designFromPlain` with a font size, `PLAIN_TEXT_AREA`). `useLumen` resolves the live song's `songStyle` and exposes `lyricStyle`, `lyricScale`, `lyricFamily` and
+`look` for it; use those when drawing the live song. The main toolbar has no style controls (only Song details, Group and
+Song ▾); the app's tab bar stays above the song workspace and asks before discarding unsaved changes
+(`songWorkspace/songEditorLeave.ts`); closing the window asks too, and waits for a running import (`hooks/useCloseGuard.ts`, `hooks/closeHold.ts`).
+Global search (`search/globalSearch.ts`) covers songs, sermons, Bible verses, lineups and backgrounds; its background results open the Media tab. Sermon slides and Bible verses (unless `bibleLookId` is set) use `defaultSongStyle` /
+`defaultLyricFamily`.
+`setSongMetaOverride` saves the whole merged patch, because both backends replace the stored patch.
+
 ### Sermons
 
 Sermons (`state.sermons`, own `sermons` table/store) are shown as read-only songs through
 `sermonAsSong()` in `sermons/sermons.ts`, so slides, lineups, stage screens and the phone remote
 reuse the song paths; `isSermonSongId()` tells them apart. Slide edits on a loaded sermon save into
-the sermon, never `songOverrides`.
+the sermon, never `songOverrides`. A sermon on screen stays on the same slide when its slides are added, moved or
+removed (`slideIndexAfterSave` in `song/navigation.ts`, called by `saveSermon`). Deleting the song or sermon on
+screen loads the first built-in song at `PAST_START_INDEX`, so nothing shows until Next; Next and Previous in a
+lineup pass over entries whose song was deleted.
 The Sermons tab (desktop and tablet) is a PowerPoint-style editor in `sermonWorkspace/`, shown by `LumenApp` in place of the
 sidebar and slides: a ribbon (`SermonRibbon.tsx`, tabs in `ribbon/`), slide thumbnails with the Sermon ▾ menu, the canvas
 (`SlideCanvas.tsx`, type in place, 8 resize handles) and speaker notes; with no sermon open (`state.openSermonId`) it shows
@@ -146,11 +200,51 @@ The slide list selects several slides the same way (`selectedSlideIndexes`, alwa
 Imported Canva/PowerPoint pages (`sermons/slideImport.ts`, zips via
 `fflate`) are stored as custom backgrounds with `forSlide: true` and set as the slide's `lookId`; they're
 hidden from the Media library (`pickableLooks`), kept last in `allLooks` so they're never a default, and
-deleted as soon as a sermon save or delete leaves them unused, with a startup sweep as backup (`sermons/slideMedia.ts`). `Sermon.slideFit` (Fit by default, Fill, Stretch) sets
+deleted when a sermon save or delete leaves them unused, unless undo, redo or the clipboard could bring them back; those
+wait for the startup sweep (`sermons/slideMedia.ts`, `deleteUnusedSlidePages`). `Sermon.slideFit` (Fit by default, Fill, Stretch) sets
 how its pages fill a screen of another shape; `allLooks` copies it onto each page as `slideFit` for `LookBackground`. `Section.videoPlayback` makes a
 slide's video play once or loop and with sound; only the audience output plays sound, and only its
 first window when several monitors are used. `Section.transition` overrides the global transition for that slide
 (`liveTransition` in `useLumen`).
+A box can also be a shape (`shape`, `fill`, `outline*`, `effect`, flips; catalog and Quick Styles in `sermons/slideShapes.ts`, drawn by
+`presentation/SlideShapeLayer.tsx`; a plain box with a fill or outline draws as a rectangle) or a table (`table` cells, whose
+text mirrors into `text` with `tableText`). They're added from the Sermons ribbon only: Home → Drawing (`ribbon/DrawingGroup.tsx`,
+`HomeTab drawing`) and Insert → Table (`ribbon/TableMenu.tsx`, `InsertTab tables`); the song editor keeps its Arrange group.
+Selecting a table adds the Table Design and Table Layout tabs (`ribbon/TableDesignTab.tsx`, `ribbon/TableLayoutTab.tsx`);
+table styles, row/column edits and inner resizing live in `sermons/slideTables.ts` (`tableCellLook`, `columnWidths`/`rowHeights`
+shares, `merges` with `mergeTableCells`/`splitTableCell`, which never cut a merged cell), the cell last typed in is `editor.tableCell`,
+cells picked by dragging or Shift-click are `editor.tableRange`, and Table Design's Eraser (`editor.tableEraser`) merges the cells
+on either side of a clicked line; its Draw Table pen (`tableTool: "draw"`) splits a cell with `splitColumnAt`/`splitRowAt`, which add
+a track and merge the other cells across it (Split Cells uses `splitTableCellInto`).
+A cell's own text format is `cellStyles` (alignment, bold, italic, underline, strike, shadow, spacing, color, size, font); Table
+Layout's Alignment goes through `editor.styleSelection`/`styleBoxes` (`styleTableCells`): to the cells picked or being typed in,
+otherwise to the whole table, which clears the cells' own values. Home → Paragraph and Table Layout → Alignment share the
+buttons in `ribbon/TextAlignment.tsx`: left/center/right/justify, and top/middle/bottom (`SlideTextBox.verticalAlign`, unset is the middle).
+Text is formatted per letter and per line, as in PowerPoint and Word. A box's own fields (`bold`, `fontSize`, `color`, ...) are
+the format of all its text; `SlideTextBox.runs` (`TextRun`: start/end offsets into the raw text, `[[ ]]` included) hold only
+what differs from them, and `paragraphs` (`ParagraphFormat` per line: align, bullet or numbering, list level, line spacing)
+override the box per line. Shift+Enter is a line break inside a paragraph (`LINE_BREAK`, U+000B, as PowerPoint stores it;
+`lines` split on it too). Table cells have `cellRuns` and no line formats. The pure logic is `sermons/richText.ts` (runs,
+lists, Change Case, sizes in points: a slide is 540pt tall, so pt = size × 5.4) and `sermons/textFormat.ts` (applying a
+change to a range, a whole box or table cells). Boxes and cells are typed in `sermonWorkspace/RichTextEditable.tsx`: one
+element per line and one span per run; the browser types letters itself, and the editor does Enter, joining lines, Tab
+list levels, paste and its own undo (the browser's left a letter behind). It reports its selection to `editor.textSelection`.
+Home → Font (`ribbon/FontGroup.tsx`) and Paragraph (`ribbon/ParagraphGroup.tsx`), used by both editors, and the Ctrl
+keys (`runBoxShortcut`, including U, J and Space to clear) go through `editor.formatCharacters`/`toggleFormat`/
+`formatParagraphs`/`alignText`/`changeTextCase`: the selected text; with the caret inside a word, that word; between words,
+the next letters typed (`pendingStyle`); and with no text being typed in, the whole of every selected box (in a table, the
+cells picked or typed in). Formatting all of a box's text changes the box's own fields and drops runs that now match.
+`editor.charFormat`/`paragraphFormat` are what the ribbon shows. Columns and Text Direction are box fields (`textFlowCss`).
+There is no SmartArt.
+The table on the canvas is `sermonWorkspace/SlideTableEditor.tsx`. A table can't be squeezed past its longest words
+(`columnContentWidths`, `tableMinSize`), and rows grow to fit their words (`rowContentHeights`, `fitTableRows`, run by `SlideCanvas`).
+In both editors, Insert → Bible Verses (`ribbon/BibleVersesMenu.tsx`, logic in `bible/versePicker.ts`) lists what
+the typed reference matches (books, then chapters, then verses with a checkbox each); Copy (or Enter) puts the ticked
+verses on the clipboard to paste on any slide. It adds no slides itself.
+In both editors, Insert → Picture places a picture box (`SlideTextBox.image`, a `forSlide` background's id; `lookIdsOf` counts it
+so cleanup and lineup and `.lumensermon` export keep it); its ▾ menu still offers Picture as Background. Picture addresses come from
+`SlideImagesContext` (`presentation/slideImages.ts`): `LumenApp` provides it from `allLooks`, the output window from `imageUrls`.
+`SlideTextBox.rotation` turns any box, by the rotate handle above the selected box in both editors.
 `Section.textBoxes` (drawn by `presentation/SlideTextBoxes.tsx`) replaces `lines` on screen; `lines` still mirror the box
 text (`linesFromTextBoxes`) for stage screens, search and phones. New slides come from `SLIDE_LAYOUTS` (empty boxes show
 their `placeholder` in the editor only); a plain slide becomes boxes when its text is first edited (`designFromPlain`).

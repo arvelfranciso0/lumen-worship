@@ -49,6 +49,8 @@ export type OutputState = {
   animations?: SlideAnimation[];
   // How far Next has revealed the text boxes; unset shows them all.
   revealStep?: number;
+  // Where the pictures placed on the slide are, by media id.
+  imageUrls?: Record<string, string>;
 };
 
 export type PresentationKeyPress = { key: string; code: string; shiftKey: boolean; ctrlKey: boolean; metaKey: boolean; altKey: boolean };

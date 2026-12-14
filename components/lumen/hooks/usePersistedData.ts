@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getRepository } from "@/lib/repository";
 import { normalizeBibleLanguage } from "../../../electron/bibleXml.js";
 import { DEFAULT_LAYOUT_SIZES } from "../data";
@@ -15,6 +15,14 @@ import type { PatchFn } from "./useUndoRedoHistory";
 export function usePersistedData(state: LumenState, patch: PatchFn<LumenState>, markAsHydration: () => void) {
   // Gates WelcomeModal until loadAll() resolves.
   const [prefsLoaded, setPrefsLoaded] = useState(false);
+  // The preference save still waiting on its delay, so closing the window can run it at once.
+  const pendingPrefsSaveRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    const saveNow = () => pendingPrefsSaveRef.current?.();
+    window.addEventListener("beforeunload", saveNow);
+    return () => window.removeEventListener("beforeunload", saveNow);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -85,9 +93,10 @@ export function usePersistedData(state: LumenState, patch: PatchFn<LumenState>, 
   useEffect(() => {
     // Waits for loadAll() to finish before persisting, so it never clobbers saved prefs with defaults.
     if (!prefsLoaded) return;
-    const persistTimeout = setTimeout(() => {
+    const savePrefs = () => {
+      pendingPrefsSaveRef.current = null;
       getRepository().setPrefs({
-        favs: state.favs, look: state.look, scale: state.scale, theme: state.theme,
+        favs: state.favs, look: state.look, bibleLookId: state.bibleLookId, scale: state.scale, theme: state.theme,
         font: state.font, setEntries: state.setEntries, setName: state.setName,
         layoutSizes: state.layoutSizes, layoutVisibility: state.layoutVisibility, lyricStyle: state.lyricStyle,
         // outputEnabled is not persisted; only the chosen monitors are saved.
@@ -100,11 +109,13 @@ export function usePersistedData(state: LumenState, patch: PatchFn<LumenState>, 
         deletedLookIds: state.deletedLookIds, backgroundFraming: state.backgroundFraming, backgroundDim: state.backgroundDim,
         lineupSongLooks: state.lineupSongLooks,
       });
-    }, 400);
+    };
+    pendingPrefsSaveRef.current = savePrefs;
+    const persistTimeout = setTimeout(savePrefs, 400);
     return () => clearTimeout(persistTimeout);
   }, [
     prefsLoaded, patch,
-    state.favs, state.look, state.scale, state.theme, state.font, state.setEntries, state.setName,
+    state.favs, state.look, state.bibleLookId, state.scale, state.theme, state.font, state.setEntries, state.setName,
     state.layoutSizes, state.layoutVisibility, state.lyricStyle, state.bibleHighlights,
     state.outputDisplayIds, state.audienceLayers, state.audienceName, state.autoUpdateEnabled, state.betaUpdatesEnabled, state.hasSeenOnboarding, state.remotePermissions,
     state.performanceMode, state.showChords, state.stageScreens, state.uiScale, state.transitionType, state.transitionDurationMs,

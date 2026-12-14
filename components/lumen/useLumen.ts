@@ -2,17 +2,20 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  bibleHighlightKey, bookAbbreviation, isCustomBackground, LOOKS, LYRIC_FONTS, SONGS, type LyricFontId, type Sermon, type Song,
+  bibleHighlightKey, bookAbbreviation, fontClassOf, isCustomBackground, LOOKS, SONGS, type Sermon, type Song,
+  type SongStyle,
 } from "./data";
+import { SYSTEM_SONG_STYLE } from "./song/songStyle";
 import { getRepository } from "@/lib/repository";
 import { saveReplayedContent } from "@/lib/repository/saveReplayedContent";
 import { lineupItemSong } from "./song/lineupItems";
 import { isSermonSongId, sermonAsSong, slideFitsByLookId } from "./sermons/sermons";
 import { revealStepCount } from "./sermons/slideAnimation";
 import { audienceChoicesOf, audienceDisplayIdsOf } from "./screens/presentPlan";
-import { slideDesignsToDelete } from "./sermons/slideMedia";
+import { lookIdsOf, slideDesignsToDelete } from "./sermons/slideMedia";
+import { slideImageUrls, usedImageUrls } from "./presentation/slideImages";
 import { BLANK_LOOK, WHITE_LOOK } from "./sampleLooks";
-import { onDefaultBackground } from "./sermons/slideDesign";
+import { boxesOnDefaultBackground, onDefaultBackground } from "./sermons/slideDesign";
 import { clipboardPageIds } from "./sermons/sermonClipboard";
 import {
   findSetEntryIndex, formatVerseLabel, PAST_START_INDEX, resolveAdjacentSetSong, resolveDeckStep, resolveNextVerse,
@@ -22,7 +25,8 @@ import { getElectronDisplay, type OutputState } from "./electron-bridges/electro
 import { fitForLines } from "./presentation/stage";
 import { chipBase, pill, toolBtn } from "./styles/lumenStyles";
 import {
-  BLANK_SLIDE, HISTORY_TRACKED_KEYS, INITIAL_STATE, UNDO_STACK_CAP, type ConfirmDialogState, type LineupScope, type LumenState, type Slide,
+  BLANK_SLIDE, HISTORY_TRACKED_KEYS, INITIAL_STATE, revealKeyOf, UNDO_STACK_CAP, type ConfirmDialogState, type LineupScope, type LumenState,
+  type Slide,
 } from "./lumenState";
 import { normalizeSearchText, songSearchTextOf } from "./search/songSearch";
 import { useUndoRedoHistory } from "./hooks/useUndoRedoHistory";
@@ -54,8 +58,6 @@ export type { ConfirmDialogState, LineupScope } from "./lumenState";
 const shortTransLabel = (code: string) => code.replace(/^(English|Cebuano)/, "") || code;
 
 // Keeps undone and redone song and lineup changes after a restart.
-const revealKeyOf = (songId: string, slideIndex: number) => songId + "|" + slideIndex;
-
 const saveReplay = (stateBefore: LumenState, replayed: Partial<LumenState>) => {
   saveReplayedContent(getRepository(), stateBefore, replayed).catch((error) => console.error("Failed to save undo/redo:", error));
 };
@@ -63,7 +65,6 @@ const saveReplay = (stateBefore: LumenState, replayed: Partial<LumenState>) => {
 export type LumenProps = {
   accent?: string;
   theme?: "dark" | "light";
-  lyricFont?: LyricFontId;
 };
 
 export function useLumen(props: LumenProps = {}) {
@@ -74,7 +75,7 @@ export function useLumen(props: LumenProps = {}) {
   }, []);
 
   // ---- Undo/redo (content edits only — see HISTORY_TRACKED_KEYS) ----
-  const { undo, redo, canUndo, canRedo, markAsHydration } = useUndoRedoHistory(state, patch, HISTORY_TRACKED_KEYS, UNDO_STACK_CAP, saveReplay);
+  const { undo, redo, canUndo, canRedo, markAsHydration, snapshots: undoSnapshots } = useUndoRedoHistory(state, patch, HISTORY_TRACKED_KEYS, UNDO_STACK_CAP, saveReplay);
 
   const theme = state.theme || props.theme || "dark";
   const accent = props.accent || "#8b5cf6";
@@ -173,18 +174,33 @@ export function useLumen(props: LumenProps = {}) {
     const isSermon = isSermonSongId(baseSong.id);
     const baseSections = isSermon
       ? ownSections.map((section) => (section.lookId ? section : { ...onDefaultBackground(section, sermonTextColor), lookId: sermonDefaultLook.id }))
-      : ownSections;
+      : baseSong.style ? ownSections : ownSections.map((section) => boxesOnDefaultBackground(section, sermonTextColor));
     if (!lineupScope) return override || baseSections !== ownSections ? { ...baseSong, sections: baseSections } : baseSong;
     // Lineup-scoped backgrounds layer on top of, but never overwrite, songOverrides.
     const lineupLookIds = state.lineupSongLooks[lineupScope.lineupId]?.[lineupScope.entryId];
     const sections = baseSections.map((section, sectionIndex) => {
       const lineupLookId = lineupLookIds?.[sectionIndex];
       if (lineupLookId != null) return { ...(isSermon ? ownSections[sectionIndex] : section), lookId: lineupLookId };
-      return { ...section, lookId: section.lookId ?? allLooks[0]?.id };
+      return { ...section, lookId: section.lookId ?? baseSong.style?.lookId ?? sermonDefaultLook.id };
     });
     return { ...baseSong, sections };
-  }, [state.songId, state.songOverrides, findSong, allSongs, lineupScope, state.lineupSongLooks, allLooks, sermonDefaultLook, sermonTextColor]);
-  const look = useMemo(() => allLooks.find((lookEntry) => lookEntry.id === state.look) || allLooks[0] || LOOKS[0], [allLooks, state.look]);
+  }, [state.songId, state.songOverrides, findSong, allSongs, lineupScope, state.lineupSongLooks, sermonDefaultLook, sermonTextColor]);
+  const defaultLook = sermonDefaultLook;
+
+  // The live song's own design, else Lumen's design on black (white in the light theme), its words colored to suit each
+  // slide's background (`lyricStyleOn`); Bible verses use the latter unless a Bible background is picked.
+  const defaultSongStyle = useMemo<SongStyle>(() => ({ ...SYSTEM_SONG_STYLE, lookId: sermonDefaultLook.id }), [sermonDefaultLook.id]);
+  const ownSongStyle = state.mode !== "bible" && song.style ? song.style : null;
+  // Bible verses show the background picked for them, with Lumen's white text, else the default.
+  const bibleLook = state.mode === "bible" && state.bibleLookId
+    ? allLooks.find((lookEntry) => lookEntry.id === state.bibleLookId)
+    : undefined;
+  const bibleSongStyle = useMemo<SongStyle | null>(() => (bibleLook ? { ...SYSTEM_SONG_STYLE, lookId: bibleLook.id } : null), [bibleLook]);
+  const songStyle = ownSongStyle ?? bibleSongStyle ?? defaultSongStyle;
+  const look = useMemo(
+    () => (ownSongStyle && allLooks.find((lookEntry) => lookEntry.id === ownSongStyle.lookId)) || bibleLook || defaultLook,
+    [ownSongStyle, allLooks, bibleLook, defaultLook]
+  );
 
   // The looks offered in the Media library and search: everything except imported slide designs.
   const pickableLooks = useMemo(
@@ -198,29 +214,31 @@ export function useLumen(props: LumenProps = {}) {
   } = useLineupActions(patch);
 
   const { lineupLibrary, collectForExport, exportLineups, openLineupImport, importLineups } = useLineupTransfer(
-    state, patch, allSongs, allLooks, look
+    state, patch, allSongs, allLooks, defaultLook
   );
 
   const { adjustLayoutSize, toggleLayoutPanel, resetLayout } = useLayoutPanels(patch);
 
   const { addBackground, addSlideDesign, deleteBackground, setBackgroundFraming, previewBackgroundFraming, setBackgroundDim } = useBackgroundLibrary(patch);
 
-  const { addSong, toggleFavorite, deleteSong, setSongMetaOverride, duplicateSongAsReprise } = useSongActions(patch, allSongs, state.songOverrides);
+  const { addSong, toggleFavorite, deleteSong, setSongMetaOverride, duplicateSongAsReprise } = useSongActions(patch, allSongs, state.songOverrides, state.songMetaOverrides);
 
+  // Changes the background on screen: in the live song's own design if it has one, otherwise the one picked in Media.
   const deleteUnusedSlidePages = useCallback((candidateIds: string[], sermonsAfter: Sermon[]) => {
-    const heldIds = new Set(clipboardPageIds());
+    // Pages and pictures an undo or redo could bring back stay; the startup sweep removes them later.
+    const undoable = [state.sermons, ...undoSnapshots.flatMap((snapshot) => (snapshot.sermons ? [snapshot.sermons] : []))];
+    const heldIds = new Set([...clipboardPageIds(), ...undoable.flatMap((sermons) => sermons.flatMap((sermon) => lookIdsOf(sermon.sections)))]);
     const pageIds = slideDesignsToDelete(candidateIds.filter((candidateId) => !heldIds.has(candidateId)), {
       customBackgrounds: state.customBackgrounds, sermons: sermonsAfter, customSongs: state.customSongs,
       songOverrides: state.songOverrides, lineupSongLooks: state.lineupSongLooks, look: state.look,
     });
     pageIds.forEach(deleteBackground);
-  }, [state.customBackgrounds, state.customSongs, state.songOverrides, state.lineupSongLooks, state.look, deleteBackground]);
+  }, [state.customBackgrounds, state.sermons, undoSnapshots, state.customSongs, state.songOverrides, state.lineupSongLooks, state.look, deleteBackground]);
   const { saveSermon, saveSermonSections, deleteSermon } = useSermonActions(patch, state.sermons, deleteUnusedSlidePages);
   const { exportSermon, readSermonFile, importSermon } = useSermonTransfer(state, patch, saveSermon);
 
   const {
-    saveLyrics, saveEditedLyrics, duplicateSlide, mergeSlideWithNext, splitSlide, reorderSlides, setSlideLook,
-    applySlideLookToLabel, applyLookToAllSlides, setSlideNote,
+    saveLyrics, saveEditedLyrics, saveEditedSlides, duplicateSlide, mergeSlideWithNext, splitSlide, reorderSlides, setSlideLooks, setSlideNote,
   } = useSlideEditing(song, songBaseSections, patch, lineupScope, saveSermonSections);
 
   const askConfirm = useCallback((options: ConfirmDialogState) => {
@@ -268,9 +286,10 @@ export function useLumen(props: LumenProps = {}) {
 
   // Effective slide count for a song, override included.
   const sectionCountOf = useCallback((songId: string) => {
-    const override = state.songOverrides[songId];
-    if (override) return override.length;
-    return findSong(songId)?.sections.length ?? 0;
+    const found = findSong(songId);
+    // A deleted song has no slides, even when its old edits are still stored.
+    if (!found) return 0;
+    return state.songOverrides[songId]?.length ?? found.sections.length;
   }, [state.songOverrides, findSong]);
 
   // Steps one slide/verse in either direction, crossing chapter/book/set boundaries where applicable.
@@ -330,7 +349,10 @@ export function useLumen(props: LumenProps = {}) {
     }
   }, [passage.length, song.sections, bibleBooks, sectionCountOf]);
 
-  const lyricFamily = (LYRIC_FONTS.find((font) => font.id === (state.font || props.lyricFont)) ?? LYRIC_FONTS[0]).className;
+  const lyricFamily = fontClassOf(songStyle.font);
+  const defaultLyricFamily = fontClassOf(defaultSongStyle.font);
+  const lyricStyle = songStyle.lyricStyle;
+  const lyricScale = songStyle.scale;
 
   const bible = state.mode === "bible";
 
@@ -397,16 +419,17 @@ export function useLumen(props: LumenProps = {}) {
       ? state.lineupSongLooks[state.activeLineupId]?.[neighbour.entryId]?.[neighbour.idx]
       : undefined;
     const onSermonDefault = lineupLookId == null && !ownSection.lookId && isSermonSongId(neighbour.songId);
-    const section = onSermonDefault ? onDefaultBackground(ownSection, sermonTextColor) : ownSection;
-    const lookId = lineupLookId != null
-      ? lineupLookId
-      : section.lookId ?? (onSermonDefault ? sermonDefaultLook.id : state.activeLineupId ? allLooks[0]?.id : undefined);
+    const onSongDefault = lineupLookId == null && !baseSong.style && !onSermonDefault;
+    const section = onSermonDefault
+      ? onDefaultBackground(ownSection, sermonTextColor)
+      : onSongDefault ? boxesOnDefaultBackground(ownSection, sermonTextColor) : ownSection;
+    const lookId = lineupLookId ?? section.lookId ?? baseSong.style?.lookId ?? sermonDefaultLook.id;
     return {
       label: section.label, lines: section.lines, lineHighlights: section.lineHighlights,
       slideNumber: neighbour.idx + 1, caption: section.caption ?? "", lookId, note: section.note, lineChords: section.lineChords,
       videoPlayback: section.videoPlayback, textBoxes: section.textBoxes, animations: section.animations, transition: section.transition,
     };
-  }, [findSong, state.songOverrides, state.activeLineupId, state.lineupSongLooks, allLooks, sermonDefaultLook, sermonTextColor]);
+  }, [findSong, state.songOverrides, state.activeLineupId, state.lineupSongLooks, sermonDefaultLook, sermonTextColor]);
 
   // Previous/Next up previews mirror whatever go() would actually land on.
   const lineups = state.mode === "lineups";
@@ -525,8 +548,8 @@ export function useLumen(props: LumenProps = {}) {
       lines: hidden ? [] : cur.lines,
       lineHighlights: cur.lineHighlights,
       look: effectiveLook, black: state.black, hidden,
-      lyricStyle: state.lyricStyle, fontClassName: lyricFamily,
-      scale: state.scale, fit, caption: !hidden ? cur.caption : "",
+      lyricStyle, fontClassName: lyricFamily,
+      scale: lyricScale, fit, caption: !hidden ? cur.caption : "",
       slideKey: state.mode + "|" + (bible ? state.book + "|" + state.chapter : song.id) + "|" + idx,
       transitionType: liveTransition.type, transitionDurationMs: liveTransition.durationMs, performanceMode: state.performanceMode,
       compare: liveCompare ?? undefined,
@@ -535,11 +558,12 @@ export function useLumen(props: LumenProps = {}) {
       textBoxes: hidden ? undefined : cur.textBoxes,
       animations: cur.animations,
       revealStep,
+      imageUrls: hidden ? undefined : usedImageUrls(cur.textBoxes, slideImageUrls(allLooks)),
     };
     electronDisplay.sendState(payload);
   }, [
     state.audienceLayers,
-    outputStatus.active, cur, look, allLooks, state.black, hidden, state.lyricStyle, lyricFamily, state.scale, fit,
+    outputStatus.active, cur, look, allLooks, state.black, hidden, lyricStyle, lyricFamily, lyricScale, fit,
     state.mode, bible, state.book, state.chapter, song.id, idx, liveTransition, state.performanceMode,
     liveCompare, revealStep,
   ]);
@@ -561,7 +585,8 @@ export function useLumen(props: LumenProps = {}) {
   return {
     state, patch, theme, accent, ref, passage, vnum, vlabel, song, look, allLooks, pickableLooks, slides, go, idx, cur, nxt, prv, hidden,
     bible, list, chipBase, pill, toolBtn, lyricFamily, fit,
-    lineupScope, saveLyrics, saveEditedLyrics, applyLiveHighlight, removeLiveHighlight, addSong, deleteSong, allSongs, toggleFavorite,
+    lyricStyle, lyricScale, songStyle, ownSongStyle, defaultSongStyle, defaultLook, defaultLyricFamily,
+    lineupScope, songBaseSections, saveLyrics, saveEditedLyrics, saveEditedSlides, applyLiveHighlight, removeLiveHighlight, addSong, deleteSong, allSongs, toggleFavorite,
     createLineup, updateLineup, deleteLineup, reorderLineupSongs,
     addSongToLineup, addLineupItem, updateLineupItem, removeSongFromLineup, renameLineup, findSong,
     addStandbySlide, removeStandbySlide, renameStandbySlide,
@@ -575,8 +600,7 @@ export function useLumen(props: LumenProps = {}) {
     setSongMetaOverride, duplicateSongAsReprise,
     sermonSongs, sermonDefaultLook, sermonTextColor, saveSermon, deleteSermon, exportSermon, readSermonFile, importSermon,
     askConfirm, closeConfirm,
-    duplicateSlide, mergeSlideWithNext, splitSlide, reorderSlides, setSlideLook,
-    applySlideLookToLabel, applyLookToAllSlides, setSlideNote,
+    duplicateSlide, mergeSlideWithNext, splitSlide, reorderSlides, setSlideLooks, setSlideNote,
     liveCompare, boundaryNextLabel, boundaryPrevLabel, canGoNext, canGoPrev,
     atStartOverflow, atEndOverflow, slideCount, compareTranslationBCode, revealStep, revealTotal, liveTransition,
   };

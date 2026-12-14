@@ -210,6 +210,18 @@
     }, 3000);
   }
 
+  // A refused stream gives no reason, so asks once: a link Lumen no longer accepts stops here instead of retrying forever.
+  function checkLinkThenReconnect() {
+    const probe = new AbortController();
+    const query = "id=" + encodeURIComponent(screenId || "") + "&key=" + encodeURIComponent(screenKey || "");
+    fetch("/stage/events?" + query, { signal: probe.signal }).then((response) => {
+      probe.abort();
+      if (response.status !== 401) return scheduleReconnect();
+      stopped = true;
+      showStatus("This link no longer works. Copy it again from Lumen.");
+    }).catch(scheduleReconnect);
+  }
+
   function connect() {
     if (source) source.close();
     const query = "id=" + encodeURIComponent(screenId || "") + "&key=" + encodeURIComponent(screenKey || "");
@@ -235,12 +247,18 @@
         showStatus("This stage screen was deleted in Lumen.");
         return;
       }
+      if (reason === "replaced") {
+        stopped = true;
+        source.close();
+        showStatus("Too many devices are showing this stage screen. Reload this page to show it here.");
+        return;
+      }
       showStatus("Lumen stopped sharing. Waiting for it to come back…");
     });
     source.addEventListener("error", () => {
       if (stopped) return;
       showStatus("Can't reach Lumen. Retrying…");
-      if (source.readyState === EventSource.CLOSED) scheduleReconnect();
+      if (source.readyState === EventSource.CLOSED) checkLinkThenReconnect();
     });
   }
 

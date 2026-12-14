@@ -83,6 +83,8 @@ function createOutputWindowManager({ getOperatorWindow, resolveAppUrl }) {
         nodeIntegration: false,
         // Kept consistent with the operator window's sandbox setting.
         sandbox: false,
+        // Keeps videos and timers running when the window is behind others or never focused.
+        backgroundThrottling: false,
       },
     });
     outputWindows.set(display.id, win);

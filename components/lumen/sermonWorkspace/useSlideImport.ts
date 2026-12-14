@@ -1,9 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { buildScriptureItem } from "../song/lineupItems";
-import { scriptureSlides } from "../sermons/sermons";
-import { designFromPlain } from "../sermons/slideDesign";
 import { pageLabelOf, readImportedPages } from "../sermons/slideImport";
 import type { Section } from "../data";
 import type { SermonEditor } from "./useSermonEditor";
@@ -11,9 +8,9 @@ import type { UseLumen } from "../useLumen";
 
 export type SlideImport = ReturnType<typeof useSlideImport>;
 
-// Brings pictures, videos, designed pages and Bible verses into the sermon being edited.
+// Brings pictures, videos and designed pages into the sermon being edited.
 export function useSlideImport(lumen: UseLumen, editor: SermonEditor) {
-  const { addSlideDesign, bibleBooks, shortTransLabel, state, theme, sermonTextColor } = lumen;
+  const { addSlideDesign, bibleBooks, outputAspectRatio, state } = lumen;
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [message, setMessage] = useState("");
 
@@ -78,18 +75,26 @@ export function useSlideImport(lumen: UseLumen, editor: SermonEditor) {
     });
   };
 
-  const hasBible = state.downloadedTranslations.length > 0 && bibleBooks.length > 0;
-
-  // One plain slide per verse, after the selected slide; returns an error to show, or "".
-  const addVerses = (reference: string): string => {
-    const result = buildScriptureItem(bibleBooks, reference, shortTransLabel(state.trans));
-    if ("error" in result) return result.error;
-    if (result.item.type !== "scripture") return "";
-    // On the white light-mode background the verses become dark text boxes, since lyric-style text is white.
-    const verses = scriptureSlides(result.item);
-    editor.insertSlides(theme === "light" ? verses.map((verse) => ({ ...verse, textBoxes: designFromPlain(verse, sermonTextColor) })) : verses);
-    return "";
+  // Places a picture on the selected slide as an object to move and resize, as PowerPoint's Insert Picture does.
+  const insertPicture = async (files: File[]) => {
+    const file = files[0];
+    if (!file || progress) return;
+    setMessage("");
+    let ratio = 16 / 9;
+    try {
+      const bitmap = await createImageBitmap(file);
+      ratio = bitmap.width / Math.max(1, bitmap.height);
+      bitmap.close();
+    } catch {
+      // Keeps the default shape when the browser can't measure the picture.
+    }
+    const stored = await storePages([file]);
+    const page = stored?.sections[0];
+    if (!stored || !page?.lookId) { if (stored) reportFailures(stored.failed, stored.total); return; }
+    editor.addPicture(page.lookId, ratio / outputAspectRatio);
   };
 
-  return { progress, message, clearMessage: () => setMessage(""), importDesignedSlides, setSlidePicture, hasBible, addVerses };
+  const hasBible = state.downloadedTranslations.length > 0 && bibleBooks.length > 0;
+
+  return { progress, message, clearMessage: () => setMessage(""), importDesignedSlides, setSlidePicture, insertPicture, hasBible };
 }

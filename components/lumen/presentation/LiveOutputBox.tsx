@@ -6,6 +6,7 @@ import type { AudienceLayers } from "../electron-bridges/electronDisplay";
 import { cx } from "../cx";
 import { LookBackground } from "./LookBackground";
 import { SlideStage } from "./SlideStage";
+import { lyricStyleOn } from "./stage";
 import type { UseLumen } from "../useLumen";
 
 // Minimum caption font size for the live output box.
@@ -82,7 +83,7 @@ export function LiveOutputBox({
           lineHighlights={cur.lineHighlights}
           compareVerseNumber={cur.compare?.verseNumber}
           caption={audienceLayers.caption ? cur.caption : ""}
-          lyricStyle={lyricStyle}
+          lyricStyle={lyricStyleOn(lyricStyle, curLook)}
           fontClassName={fontClassName}
           scale={scale}
           hidden={hidden}

@@ -8,7 +8,7 @@ import type { UseLumen } from "../useLumen";
 // Panel for importing and managing downloaded Bible translations.
 export function BibleTranslationsPanel({ lumen }: { lumen: UseLumen }) {
   const {
-    state, patch, importBibleTranslation, removeBibleTranslation, openBibleDownloadsPage, bibleImportError,
+    state, patch, importBibleTranslation, removeBibleTranslation, openBibleDownloadsPage, bibleImportError, askConfirm,
   } = lumen;
   const bibleFileInputRef = useRef<HTMLInputElement>(null);
   const close = () => patch({ bibleTranslationsPanelOpen: false });
@@ -83,7 +83,12 @@ export function BibleTranslationsPanel({ lumen }: { lumen: UseLumen }) {
                     <div className="text-[12px] text-muted mt-0.5">{(translation.sizeBytes / (1024 * 1024)).toFixed(1)} MB</div>
                   </div>
                   <button
-                    onClick={() => removeBibleTranslation(translation.code)}
+                    onClick={() => askConfirm({
+                      title: "Remove this translation?",
+                      body: translation.name + (translation.code === state.trans ? " is the version in use now." : "") + " You can import it again later.",
+                      confirmLabel: "Remove", danger: true,
+                      onConfirm: () => removeBibleTranslation(translation.code),
+                    })}
                     className="w-7 h-7 flex-none flex items-center justify-center border-none bg-transparent p-0 cursor-pointer transition-colors text-muted text-[13px] hover:text-text"
                     title="Remove translation"
                   >

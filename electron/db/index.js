@@ -11,10 +11,16 @@ const { resolveWithinDir, sanitizeFileNameSegment } = require("../fsSecurity.js"
 
 function createDb(dbPath) {
   const db = new DatabaseSync(dbPath);
-  // Enables WAL mode for cheaper commits on frequent writes.
-  db.exec("PRAGMA journal_mode = WAL");
-  db.exec(SCHEMA);
-  migrateSchema(db);
+  try {
+    // Enables WAL mode for cheaper commits on frequent writes.
+    db.exec("PRAGMA journal_mode = WAL");
+    db.exec(SCHEMA);
+    migrateSchema(db);
+  } catch (error) {
+    // Releases the file so a damaged one can be moved aside.
+    db.close();
+    throw error;
+  }
   const backgroundsDir = path.join(path.dirname(dbPath), "backgrounds");
   fs.mkdirSync(backgroundsDir, { recursive: true });
   const bibleTranslationsDir = path.join(path.dirname(dbPath), "bibleTranslations");

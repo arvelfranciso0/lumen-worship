@@ -1,0 +1,276 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { cx } from "../cx";
+import { fontClassOf, isCustomBackground } from "../data";
+import type { SongEditorTab } from "../lumenState";
+import { SongEditorLyricsField } from "../modals/SongEditorLyricsField";
+import { SongEditorMetadataFields } from "../modals/SongEditorMetadataFields";
+import { useSongEditorForm } from "../modals/useSongEditorForm";
+import { AnimationPane } from "../sermonWorkspace/AnimationPane";
+import { NotesBar } from "../sermonWorkspace/NotesBar";
+import { AnimationsTab } from "../sermonWorkspace/ribbon/AnimationsTab";
+import { DesignTab, type ThemeChoice } from "../sermonWorkspace/ribbon/DesignTab";
+import { HomeTab } from "../sermonWorkspace/ribbon/HomeTab";
+import { InsertTab } from "../sermonWorkspace/ribbon/InsertTab";
+import { PlaybackTab } from "../sermonWorkspace/ribbon/SlideShowTab";
+import { TransitionsTab } from "../sermonWorkspace/ribbon/TransitionsTab";
+import { SlideImportStatus } from "../sermonWorkspace/SermonRibbon";
+import { SlideCanvas } from "../sermonWorkspace/SlideCanvas";
+import { slideLookOf } from "../sermonWorkspace/SlidePicture";
+import { SlideThumbnails } from "../sermonWorkspace/SlideThumbnails";
+import { useSlideEditor, type SermonInfo, type SlideDisplay, type SlideSource } from "../sermonWorkspace/useSermonEditor";
+import { useSermonShortcuts } from "../sermonWorkspace/useSermonShortcuts";
+import { useSlideImport } from "../sermonWorkspace/useSlideImport";
+import { useTextFieldMenu } from "../sermonWorkspace/useTextFieldMenu";
+import { themedSections, themeIdOf } from "../song/slideThemes";
+import { sameSongStyle, SYSTEM_SONG_STYLE } from "../song/songStyle";
+import type { UseLumen } from "../useLumen";
+import { Ribbon, type RibbonTab } from "../workspace/Ribbon";
+import { RibbonButton } from "../workspace/RibbonParts";
+import { SlideRailHeader } from "../workspace/SlideRail";
+import { SongChordSheet, SongChordsRibbon } from "./SongChords";
+import { SongLyricsRibbon } from "./SongLyricsRibbon";
+import { leaveSongEditor, setSongEditorChangesCheck } from "./songEditorLeave";
+
+const TABS: RibbonTab<SongEditorTab>[] = [
+  { id: "lyrics", label: "Lyrics" },
+  { id: "home", label: "Home" },
+  { id: "insert", label: "Insert" },
+  { id: "design", label: "Design" },
+  { id: "transitions", label: "Transitions" },
+  { id: "animations", label: "Animations" },
+  { id: "chords", label: "Chords" },
+];
+const PLAYBACK_TAB: RibbonTab<SongEditorTab> = { id: "playback", label: "Playback", contextual: true };
+
+// Songs have no sermon details; imported pages fit the screen.
+const SONG_SLIDE_INFO: SermonInfo = { title: "", preacher: "", date: "", series: "", slideFit: "fit" };
+
+const SECTION_HEADING_CLASS = "mb-2.5 text-[11px] font-semibold tracking-[.06em] uppercase text-faint";
+
+// Adding or editing a song with the Sermons slide editor: Lyrics fills in the slides, the other tabs design them. Nothing saves until Save.
+export function SongWorkspace({ lumen }: { lumen: UseLumen }) {
+  const { state, patch, allLooks, sermonDefaultLook, sermonTextColor } = lumen;
+  const form = useSongEditorForm(lumen, { closeAfterAdding: true });
+  const [slideIndex, setSlideIndex] = useState(0);
+  const [paneOpen, setPaneOpen] = useState(false);
+  const lyricsRef = useRef<HTMLTextAreaElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const fieldMenu = useTextFieldMenu();
+  const { setSlides } = form;
+
+  // Slides show the song's own design, or with none Lumen's words on a plain black (light theme: white) background.
+  const ownStyle = form.style;
+  const display = useMemo<SlideDisplay>(() => {
+    if (!ownStyle) {
+      return {
+        defaultLook: sermonDefaultLook,
+        lyricStyle: SYSTEM_SONG_STYLE.lyricStyle, fontClassName: fontClassOf(SYSTEM_SONG_STYLE.font),
+        scale: SYSTEM_SONG_STYLE.scale, textColor: "#ffffff", adaptTextToTheme: true, boxTextColor: sermonTextColor, canPresent: false,
+      };
+    }
+    return {
+      defaultLook: allLooks.find((lookOption) => lookOption.id === ownStyle.lookId) ?? sermonDefaultLook,
+      lyricStyle: ownStyle.lyricStyle, fontClassName: fontClassOf(ownStyle.font), scale: ownStyle.scale,
+      textColor: ownStyle.lyricStyle.color || "#ffffff", adaptTextToTheme: false, canPresent: false,
+    };
+  }, [allLooks, ownStyle, sermonDefaultLook, sermonTextColor]);
+
+  const source = useMemo<SlideSource>(() => ({
+    id: form.isEdit ? form.song.id : "new-song", version: form.sections, info: SONG_SLIDE_INFO, sections: form.sections,
+    save: (fields) => setSlides(fields.sections), slideIndex, setSlideIndex,
+    openTab: (tab) => patch({ songEditorTab: tab === "slideShow" || tab === "tableDesign" || tab === "tableLayout" ? "home" : tab }), display,
+  }), [form.isEdit, form.song.id, form.sections, setSlides, slideIndex, patch, display]);
+  const editor = useSlideEditor(source);
+  const slideImport = useSlideImport(lumen, editor);
+  const history = { undo: form.undo, redo: form.redo };
+  useSermonShortcuts(lumen, editor, slideImport, rootRef, history);
+
+  // Lets the app's tab bar ask before leaving with unsaved changes.
+  useEffect(() => {
+    setSongEditorChangesCheck(() => { editor.flush(); return form.hasChanges(); });
+    return () => setSongEditorChangesCheck(null);
+  });
+
+  const look = slideLookOf(lumen, display, editor.section);
+  const hasVideo = !!editor.section?.lookId && isCustomBackground(look) && look.mediaType === "video";
+  const tabs = hasVideo ? [...TABS.slice(0, -1), PLAYBACK_TAB, TABS[TABS.length - 1]] : TABS;
+  const tab = tabs.some((candidate) => candidate.id === state.songEditorTab) ? state.songEditorTab : "home";
+  const editingSlides = tab !== "lyrics" && tab !== "chords";
+
+  const selectTab = (tabId: SongEditorTab) => { editor.flush(); patch({ songEditorTab: tabId }); };
+  const save = () => { editor.flush(); form.submit(); };
+  const cancel = () => leaveSongEditor(lumen, () => { editor.discard(); form.close(); });
+
+  // Themes set the song's design (Lumen's is no design of its own); slides drop their own backgrounds (imported pages stay)
+  // and text boxes take the theme's text.
+  const themes: ThemeChoice = {
+    activeId: form.style ? themeIdOf(form.style) : "lumen",
+    previewOf: (themeId) => (themeId === "lumen" ? {
+      style: { ...SYSTEM_SONG_STYLE, lyricStyle: { ...SYSTEM_SONG_STYLE.lyricStyle, color: sermonTextColor } },
+      look: sermonDefaultLook,
+    } : undefined),
+    pick: (themeStyle) => {
+      const style = themeStyle && !sameSongStyle(themeStyle, SYSTEM_SONG_STYLE) ? themeStyle : null;
+      const isPage = (lookId: string) => {
+        const lookOption = allLooks.find((candidate) => candidate.id === lookId);
+        return !!lookOption && isCustomBackground(lookOption) && !!lookOption.forSlide;
+      };
+      const textColor = (style ?? SYSTEM_SONG_STYLE).lyricStyle.color || "#ffffff";
+      const sections = editor.slides.map((slide) => slide.section);
+      const themed = themedSections(sections, style, { isPage, defaultTextColor: textColor, forSong: true });
+      form.setStyle(style);
+      editor.updateSlides((previous) => previous.map((slide, slideIndex) => ({ ...slide, section: themed[slideIndex] ?? slide.section })));
+    },
+  };
+
+  const title = form.title.trim() || (form.isEdit ? form.song.title : "New song");
+  const slideCount = editor.slides.length;
+  const status = form.error || form.notice;
+
+  return (
+    <div
+      ref={rootRef}
+      className="flex-1 flex flex-col min-w-0 min-h-0"
+      onKeyDown={(keyEvent) => {
+        if (keyEvent.key === "Escape" && editor.painterSourceId) { keyEvent.stopPropagation(); editor.setPainterSourceId(null); }
+      }}
+      onContextMenu={fieldMenu.onContextMenu}
+    >
+      <Ribbon
+        label="Song editor"
+        tabs={tabs}
+        activeTab={tab}
+        onSelect={selectTab}
+        actions={(
+          <>
+            <RibbonButton iconOnly label="Undo" icon={<span className="text-[15px] leading-none">↶</span>} disabled={!form.canUndo} onClick={() => { editor.flush(); form.undo(); }} title="Undo (Ctrl+Z)" />
+            <RibbonButton iconOnly label="Redo" icon={<span className="text-[15px] leading-none">↷</span>} disabled={!form.canRedo} onClick={() => { editor.flush(); form.redo(); }} title="Redo (Ctrl+Y)" />
+            <button
+              onClick={cancel}
+              className="h-7 px-3 rounded-2 border border-border bg-panel text-[12px] text-muted cursor-pointer hover:text-text"
+            >
+              {form.notice ? "Close" : "Cancel"}
+            </button>
+            <button
+              data-tour="song-editor-save"
+              onClick={save}
+              className="h-7 px-3.5 rounded-2 border-none bg-accent text-white text-[12px] font-semibold cursor-pointer"
+            >
+              {form.isEdit ? "Save changes" : "Add song"}
+            </button>
+          </>
+        )}
+      >
+        {tab === "lyrics" && (
+          <SongLyricsRibbon
+            fileRef={form.fileRef}
+            onFile={form.onFile}
+            lyricsText={form.lyricsText}
+            setLyricsText={form.setLyricsText}
+            textareaRef={lyricsRef}
+          />
+        )}
+        {tab === "home" && <HomeTab editor={editor} />}
+        {tab === "insert" && <InsertTab lumen={lumen} editor={editor} slideImport={slideImport} />}
+        {tab === "design" && (
+          <DesignTab
+            lumen={lumen}
+            editor={editor}
+            slideSize={false}
+            themes={themes}
+          />
+        )}
+        {tab === "transitions" && <TransitionsTab lumen={lumen} editor={editor} />}
+        {tab === "animations" && <AnimationsTab editor={editor} paneOpen={paneOpen} onTogglePane={() => setPaneOpen(!paneOpen)} />}
+        {tab === "playback" && <PlaybackTab editor={editor} />}
+        {tab === "chords" && (
+          <SongChordsRibbon
+            lumen={lumen}
+            edits={{ title: form.title, songKey: form.key, sections: form.sections, setSongKey: form.setKey, setLyricsText: form.setLyricsText }}
+          />
+        )}
+        {status ? (
+          <div
+            role={form.error ? "alert" : "status"}
+            className={cx("ml-auto flex-none self-center max-w-72 pl-3 text-[11.5px] line-clamp-3", form.error ? "text-danger" : "text-ok")}
+          >
+            {status}
+          </div>
+        ) : <SlideImportStatus slideImport={slideImport} />}
+      </Ribbon>
+
+      <div className="flex-1 flex min-h-0">
+        <SlideThumbnails
+          lumen={lumen}
+          editor={editor}
+          header={(
+            <SlideRailHeader
+              title={title}
+              subtitle={(form.style ? "Own design" : "Lumen design") + " · " + slideCount + (slideCount === 1 ? " slide" : " slides")}
+            />
+          )}
+          onDropFiles={(files, atIndex) => slideImport.importDesignedSlides(files, atIndex)}
+        />
+        <div
+          className="flex-1 flex flex-col min-w-0 min-h-0 bg-bg"
+          onDragOver={(dragEvent) => { if (editingSlides && dragEvent.dataTransfer.types.includes("Files")) dragEvent.preventDefault(); }}
+          onDrop={(dropEvent) => {
+            const files = [...dropEvent.dataTransfer.files];
+            if (!editingSlides || files.length === 0) return;
+            dropEvent.preventDefault();
+            slideImport.importDesignedSlides(files);
+          }}
+        >
+          {tab === "lyrics" && (
+            <div className="flex-1 min-h-0 overflow-y-auto">
+              <div className="max-w-245 mx-auto p-[24px_28px] flex gap-4 items-start max-[900px]:flex-col">
+                <div className="w-80 flex-none max-[900px]:w-full p-4 rounded-xl border border-border bg-panel">
+                  <div className={SECTION_HEADING_CLASS}>Details</div>
+                  <SongEditorMetadataFields
+                    title={form.title}
+                    onTitleChange={(value) => { form.setTitle(value); form.setError(""); }}
+                    artist={form.artist}
+                    onArtistChange={form.setArtist}
+                    songKey={form.key}
+                    onKeyChange={form.setKey}
+                    bpm={form.bpm}
+                    onBpmChange={form.setBpm}
+                    cat={form.cat}
+                    onCatChange={form.setCat}
+                    tagsText={form.tagsText}
+                    onTagsTextChange={form.setTagsText}
+                    ccli={form.ccli}
+                    onCcliChange={form.setCcli}
+                  />
+                </div>
+                <div className="flex-1 min-w-0 max-[900px]:w-full p-4 rounded-xl border border-border bg-panel">
+                  <div className={SECTION_HEADING_CLASS}>Lyrics</div>
+                  <SongEditorLyricsField
+                    lyricsText={form.lyricsText}
+                    onLyricsTextChange={form.setLyricsText}
+                    error=""
+                    rows={22}
+                    textareaRef={lyricsRef}
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {tab === "chords" && <SongChordSheet sections={form.sections} onGoToLyrics={() => selectTab("lyrics")} />}
+
+          {editingSlides && (
+            <>
+              <SlideCanvas lumen={lumen} editor={editor} showStepBadges={tab === "animations" || paneOpen} />
+              <NotesBar editor={editor} />
+            </>
+          )}
+        </div>
+        {editingSlides && paneOpen && <AnimationPane editor={editor} onClose={() => setPaneOpen(false)} />}
+      </div>
+      {fieldMenu.element}
+    </div>
+  );
+}

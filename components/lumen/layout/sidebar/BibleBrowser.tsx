@@ -128,7 +128,7 @@ export function BibleBrowser({ lumen, hasBibleTranslations, visibleBibleBooks }:
                   {vlabel(verseIndex)}
                 </button>
               ))
-              : Array.from({ length: currentBook?.chapters.length || 1 }, (_entry, chapterOffset) => chapterOffset + 1).map((chapterNumber) => (
+              : (currentBook?.chapters.length ? currentBook.chapters.map((chapter) => chapter.number) : [1]).map((chapterNumber) => (
                 <button
                   key={chapterNumber}
                   onClick={() => { patch({ chapter: chapterNumber, ...resetLiveVerse }); setPickingVerse(true); }}

@@ -53,10 +53,11 @@ export function LineupDetail({
     const entrySong = findSong(entry.songId);
     return entrySong ? [{ entry, entryIndex, song: entrySong }] : [];
   });
-  const itemCount = lineup.entries.filter((entry) => entry.item).length;
-  const sermonCount = lineup.entries.filter((entry) => isSermonSongId(entry.songId)).length;
-  const songCount = lineup.entries.length - itemCount - sermonCount;
-  const entryCount = lineup.entries.length;
+  // Counts only what the list shows, so an entry whose song was deleted isn't counted.
+  const itemCount = lineupSongs.filter(({ entry }) => entry.item).length;
+  const sermonCount = lineupSongs.filter(({ entry }) => isSermonSongId(entry.songId)).length;
+  const songCount = lineupSongs.length - itemCount - sermonCount;
+  const entryCount = lineupSongs.length;
   const countLabel = [
     // "0 songs" only shows when the lineup is empty.
     ...(songCount > 0 || entryCount === 0 ? [songCount === 1 ? "1 song" : songCount + " songs"] : []),
@@ -296,7 +297,7 @@ export function LineupDetail({
           </button>
           {/* Creates a new song directly from the lineup library. */}
           <InteractiveButton
-            onClick={() => patch({ songEditorOpen: true, songEditorMode: "create" })}
+            onClick={() => patch({ songEditorOpen: true, songEditorMode: "create", songEditorTab: "lyrics" })}
             title="Create a new song"
             className="flex-none border-none bg-transparent cursor-pointer p-[6px_2px] text-[11px] font-semibold tracking-[.02em] text-accent hover:text-text"
           >

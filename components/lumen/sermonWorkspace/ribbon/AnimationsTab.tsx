@@ -5,8 +5,8 @@ import type { SlideAnimation } from "../../data";
 import { EFFECTS, START_OPTIONS, newAnimation, withEffect } from "../../sermons/slideAnimation";
 import { EffectOptionsFields, KIND_GROUPS, millisecondsOf, secondsOf, setField, type EffectKind } from "../animationParts";
 import type { SermonEditor } from "../useSermonEditor";
-import { RibbonButton, RibbonGallery, RibbonGroup, RibbonMenu, RibbonNumber, RibbonStack } from "./RibbonParts";
-import { PainterIcon, PaneIcon, PreviewIcon, StarAddIcon } from "./ribbonIcons";
+import { RibbonButton, RibbonGallery, RibbonGroup, RibbonMenu, RibbonNumber, RibbonStack } from "../../workspace/RibbonParts";
+import { PainterIcon, PaneIcon, PreviewIcon, StarAddIcon } from "../../workspace/ribbonIcons";
 
 type EffectPick = (kind: EffectKind, effectId: string) => void;
 

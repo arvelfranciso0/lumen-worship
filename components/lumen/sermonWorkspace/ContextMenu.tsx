@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cx } from "../cx";
-import { MENU_ITEM_CLASS } from "./ribbon/RibbonParts";
+import { MENU_ITEM_CLASS } from "../workspace/RibbonParts";
 
 export type MenuEntry =
   | { label: string; onSelect: () => void; shortcut?: string; disabled?: boolean; danger?: boolean }

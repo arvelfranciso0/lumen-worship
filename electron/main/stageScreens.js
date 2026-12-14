@@ -12,7 +12,7 @@ const STAGE_FILES = {
 };
 
 const MAX_SCREENS = 8;
-const MAX_CLIENTS_PER_SCREEN = 6;
+const MAX_CLIENTS_PER_SCREEN = 24;
 const ELEMENT_KINDS = new Set([
   "currentLyrics", "nextLyrics", "section", "nextSection", "songInfo", "nextSong", "clock", "timer", "message", "notes",
 ]);
@@ -66,9 +66,27 @@ function sanitizeScreens(input) {
   return screens;
 }
 
-// Adds this computer's time so pages on other devices can count down correctly with their own clocks.
-function statePayload(state) {
-  return { ...state, serverNow: Date.now() };
+// A slide for one screen: nothing when no piece shows it, and no chords unless its lyrics piece shows them.
+function slideForScreen(slide, lyricsPiece, sectionShown) {
+  if (!slide || (!lyricsPiece && !sectionShown)) return null;
+  if (lyricsPiece?.chords || !Array.isArray(slide.lines)) return slide;
+  return { ...slide, lines: slide.lines.map((line) => ({ ...line, chords: [] })) };
+}
+
+// The state for one screen, holding only what its pieces show, plus this computer's time for pages whose clock is off.
+function statePayload(state, screen) {
+  const pieces = new Map(screen.elements.map((element) => [element.kind, element]));
+  return {
+    ...state,
+    current: slideForScreen(state.current, pieces.get("currentLyrics"), pieces.has("section")),
+    next: slideForScreen(state.next, pieces.get("nextLyrics"), pieces.has("nextSection")),
+    songTitle: pieces.has("songInfo") ? state.songTitle : "",
+    songKey: pieces.has("songInfo") ? state.songKey : "",
+    nextSong: pieces.has("nextSong") ? state.nextSong : "",
+    notes: pieces.has("notes") ? state.notes : "",
+    message: pieces.has("message") ? state.message : "",
+    serverNow: Date.now(),
+  };
 }
 
 function layoutPayload(screen) {
@@ -107,7 +125,10 @@ function createStageHub({ pageHeaders, sendJson, writeEvent, onClientsChanged })
         const layoutChanged = JSON.stringify(entry.screen) !== JSON.stringify(screen);
         entry.screen = screen;
         if (!layoutChanged) continue;
-        for (const client of entry.clients) writeEvent(client, "layout", layoutPayload(screen));
+        for (const client of entry.clients) {
+          writeEvent(client, "layout", layoutPayload(screen));
+          if (lastState) writeEvent(client, "state", statePayload(lastState, screen));
+        }
       } else {
         entries.set(screen.id, { screen, clients: new Set() });
         listChanged = true;
@@ -119,7 +140,7 @@ function createStageHub({ pageHeaders, sendJson, writeEvent, onClientsChanged })
   function pushState(state) {
     lastState = state;
     for (const entry of entries.values()) {
-      for (const client of entry.clients) writeEvent(client, "state", statePayload(state));
+      for (const client of entry.clients) writeEvent(client, "state", statePayload(state, entry.screen));
     }
   }
 
@@ -144,6 +165,8 @@ function createStageHub({ pageHeaders, sendJson, writeEvent, onClientsChanged })
     if (entry.clients.size >= MAX_CLIENTS_PER_SCREEN) {
       const oldest = entry.clients.values().next().value;
       entry.clients.delete(oldest);
+      // Tells the replaced page why, so it doesn't reconnect and push out another one.
+      writeEvent(oldest, "ended", { reason: "replaced" });
       oldest.end();
     }
     response.writeHead(200, { ...pageHeaders, "Content-Type": "text/event-stream; charset=utf-8", Connection: "keep-alive" });
@@ -151,7 +174,7 @@ function createStageHub({ pageHeaders, sendJson, writeEvent, onClientsChanged })
     response.stageLocal = local;
     entry.clients.add(response);
     writeEvent(response, "layout", layoutPayload(entry.screen));
-    if (lastState) writeEvent(response, "state", statePayload(lastState));
+    if (lastState) writeEvent(response, "state", statePayload(lastState, entry.screen));
     response.on("close", () => {
       entry.clients.delete(response);
       onClientsChanged();

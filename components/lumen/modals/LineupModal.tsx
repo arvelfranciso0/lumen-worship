@@ -7,7 +7,7 @@ import { ResizeHandle } from "../layout/ResizeHandle";
 import { UploadIcon } from "../ui/icons";
 import type { UseLumen } from "../useLumen";
 
-// Docked side panel for creating/editing a lineup; closes only via Cancel or ✕.
+// Docked side panel for creating/editing a lineup; closes via Cancel or ✕, and Esc while nothing has been changed.
 export function LineupModal({ lumen }: { lumen: UseLumen }) {
   const { state, patch, allSongs, createLineup, updateLineup } = lumen;
   const [name, setName] = useState("");
@@ -42,9 +42,13 @@ export function LineupModal({ lumen }: { lumen: UseLumen }) {
     ? allSongs.filter((song) => (song.title + " " + song.artist + " " + song.tags.join(" ")).toLowerCase().includes(normalizedQuery))
     : allSongs;
 
+  const songIds = Object.keys(selected).filter((songId) => selected[songId]);
+  const savedSongIds = editingLineup ? editingLineup.entries.map((entry) => entry.songId) : [];
+  const changed = name !== (editingLineup?.name ?? "")
+    || songIds.length !== new Set(savedSongIds).size || songIds.some((songId) => !savedSongIds.includes(songId));
+
   const submit = () => {
     if (!name.trim()) { setError("Give this lineup a name."); return; }
-    const songIds = Object.keys(selected).filter((songId) => selected[songId]);
     if (editingLineup) updateLineup(editingLineup.id, name.trim(), songIds);
     else createLineup(name.trim(), songIds);
   };
@@ -53,6 +57,11 @@ export function LineupModal({ lumen }: { lumen: UseLumen }) {
     <aside
       style={{ width: state.layoutSizes.lineupEditorWidth }}
       className="fixed top-0 right-0 bottom-0 z-110 max-w-full flex"
+      onKeyDown={(keyEvent) => {
+        if (keyEvent.key !== "Escape" || changed) return;
+        keyEvent.stopPropagation();
+        close();
+      }}
     >
       <ResizeHandle
         axis="horizontal"
@@ -76,7 +85,9 @@ export function LineupModal({ lumen }: { lumen: UseLumen }) {
 
         <div className="p-[18px_20px] flex flex-col gap-3 flex-1 min-h-0">
           <input
+            autoFocus
             data-tour="lineup-name"
+            aria-label="Lineup name"
             value={name}
             onChange={(changeEvent) => { setName(changeEvent.target.value); setError(""); }}
             placeholder="Lineup name — e.g. Sunday AM"

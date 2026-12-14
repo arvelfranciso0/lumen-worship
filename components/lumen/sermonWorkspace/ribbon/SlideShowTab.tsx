@@ -4,14 +4,14 @@ import { getElectronDisplay } from "../../electron-bridges/electronDisplay";
 import type { VideoPlayback } from "../../data";
 import type { SermonEditor } from "../useSermonEditor";
 import type { UseLumen } from "../../useLumen";
-import { RibbonButton, RibbonGroup, RibbonStack } from "./RibbonParts";
-import { LoopIcon, PresentHereIcon, PresentIcon, ScreenIcon, ScreenOffIcon, SoundIcon, StageIcon } from "./ribbonIcons";
+import { RibbonButton, RibbonGroup, RibbonStack } from "../../workspace/RibbonParts";
+import { LoopIcon, PresentHereIcon, PresentIcon, ScreenIcon, ScreenOffIcon, SoundIcon, StageIcon } from "../../workspace/ribbonIcons";
 
 // Puts the sermon on the live output at a slide, saving any edits first.
 export function showSermonLive(lumen: UseLumen, editor: SermonEditor, slideIndex: number) {
   editor.flush();
   lumen.patch({
-    mode: "songs", songId: editor.sermonId, liveEntryId: null, liveLineupId: null, idx: slideIndex, reveal: { key: "", step: 0 },
+    mode: "songs", songId: editor.documentId, liveEntryId: null, liveLineupId: null, idx: slideIndex, reveal: { key: "", step: 0 },
   });
 }
 

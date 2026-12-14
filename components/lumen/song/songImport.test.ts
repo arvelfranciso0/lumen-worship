@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseLyricsBlock, sectionLabelOf } from "./songImport.ts";
+import { longSlideNotice, MAX_SLIDE_LINES, parseLyricsBlock, sectionLabelOf } from "./songImport.ts";
 
 test("section names are read bare, in brackets, in parentheses or with a colon", () => {
   assert.equal(sectionLabelOf("Chorus"), "Chorus");
@@ -29,4 +29,11 @@ test("a chord sheet with bracketed section names splits into sections", () => {
   assert.deepEqual(sections[0].lines, ["Amazing grace"]);
   assert.deepEqual(sections[0].lineChords, [[{ at: 0, chord: "G" }, { at: 8, chord: "C" }]]);
   assert.deepEqual(sections[1].lines, ["My chains are gone"]);
+});
+
+test("a slide with too many lines is named, and slides that fit say nothing", () => {
+  const longLyrics = Array.from({ length: MAX_SLIDE_LINES + 1 }, (_line, lineIndex) => "Line " + lineIndex).join("\n");
+  assert.equal(longSlideNotice(parseLyricsBlock("Verse 1\nOne\nTwo\n\nChorus\nThree")), "");
+  assert.match(longSlideNotice(parseLyricsBlock("Chorus\n" + longLyrics)), /^Chorus has 13 lines on one slide/);
+  assert.match(longSlideNotice(parseLyricsBlock(longLyrics + "\n\n" + longLyrics)), /^2 slides have more than 12 lines/);
 });

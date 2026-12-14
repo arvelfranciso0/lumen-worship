@@ -69,9 +69,9 @@ export function PreviewPanel({ lumen, breakpoint }: { lumen: UseLumen; breakpoin
           black={state.black}
           presentingPreview={state.presenting}
           hidden={hidden}
-          lyricStyle={state.lyricStyle}
+          lyricStyle={lumen.lyricStyle}
           fontClassName={lyricFamily}
-          scale={state.scale}
+          scale={lumen.lyricScale}
           transitionStyle={slideTransitionStyle}
           transitionKey={idx}
           outputAspectRatio={outputAspectRatio}
@@ -91,9 +91,9 @@ export function PreviewPanel({ lumen, breakpoint }: { lumen: UseLumen; breakpoin
             slide={prv}
             look={prvLook}
             outputAspectRatio={outputAspectRatio}
-            lyricStyle={state.lyricStyle}
+            lyricStyle={lumen.lyricStyle}
             fontClassName={lyricFamily}
-            scale={state.scale}
+            scale={lumen.lyricScale}
           />
           <PreviewThumbnail
             variant="next"
@@ -103,9 +103,9 @@ export function PreviewPanel({ lumen, breakpoint }: { lumen: UseLumen; breakpoin
             look={nxtLook}
             black={state.black}
             outputAspectRatio={outputAspectRatio}
-            lyricStyle={state.lyricStyle}
+            lyricStyle={lumen.lyricStyle}
             fontClassName={lyricFamily}
-            scale={state.scale}
+            scale={lumen.lyricScale}
           />
         </div>
 

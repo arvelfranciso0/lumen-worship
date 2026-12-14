@@ -22,5 +22,5 @@ export default function Home() {
 
   if (route === "pending") return <div className="fixed inset-0 bg-black" />;
   if (route === "output") return <OutputWindowApp />;
-  return <LumenApp accent="#8b5cf6" theme="dark" lyricFont="sans" />;
+  return <LumenApp accent="#8b5cf6" theme="dark" />;
 }

@@ -68,7 +68,7 @@ function createStageWindowManager({ getOperatorWindow }) {
       show: false,
       backgroundColor: "#000000",
       autoHideMenuBar: true,
-      webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+      webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false },
     });
     stageWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     stageWindow.webContents.on("will-navigate", (navigationEvent) => navigationEvent.preventDefault());

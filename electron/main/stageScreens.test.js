@@ -6,7 +6,10 @@ const { createStageHub, sanitizeScreens } = require("./stageScreens.js");
 const KEY = "0123456789abcdef0123456789abcdef";
 const screen = (overrides = {}) => ({
   id: "abc123", key: KEY, name: "Band", background: "#000000",
-  elements: [{ kind: "currentLyrics", x: 3, y: 10, w: 94, h: 50, fontSize: 9, align: "left", color: "#ffffff", chords: true }],
+  elements: [
+    { kind: "currentLyrics", x: 3, y: 10, w: 94, h: 50, fontSize: 9, align: "left", color: "#ffffff", chords: true },
+    { kind: "message", x: 51, y: 79, w: 46, h: 10, fontSize: 5, align: "center", color: "#f87171" },
+  ],
   ...overrides,
 });
 
@@ -140,4 +143,50 @@ test("only pages whose layout changed are told, and only list changes are announ
 
   hub.setScreens([second]);
   assert.equal(announcements, 1);
+});
+
+test("one page over the limit replaces the oldest, which is told why", () => {
+  const hub = makeHub();
+  hub.setScreens([screen()]);
+  const open = () => {
+    const client = fakeResponse();
+    hub.handleRequest({ method: "GET" }, eventsUrl("abc123", KEY), "/stage/events", client);
+    return client;
+  };
+  const clients = Array.from({ length: 24 }, open);
+  assert.equal(clients.some((client) => client.ended), false);
+
+  const extra = open();
+  assert.equal(clients[0].ended, true);
+  assert.deepEqual(clients[0].events.at(-1), { eventName: "ended", data: { reason: "replaced" } });
+  assert.equal(clients.slice(1).some((client) => client.ended), false);
+  assert.equal(extra.ended, false);
+  assert.equal(hub.connectedCounts().abc123, 24);
+});
+
+test("a screen is sent only what its pieces show", () => {
+  const hub = makeHub();
+  const lyricsOnly = [{ kind: "currentLyrics", x: 3, y: 10, w: 94, h: 50, fontSize: 9, align: "left", color: "#ffffff", chords: false }];
+  hub.setScreens([screen({ elements: lyricsOnly })]);
+  const line = { text: "Amazing grace", chords: [{ at: 0, chord: "G" }] };
+  const full = {
+    current: { label: "Verse 1", lines: [line] }, next: { label: "Chorus", lines: [line] },
+    songTitle: "Amazing Grace", songKey: "G", nextSong: "Next", notes: "Drums build", message: "Repeat", timer: { endsAt: null, remainingMs: 0 },
+  };
+  hub.pushState(full);
+  const client = fakeResponse();
+  hub.handleRequest({ method: "GET" }, eventsUrl("abc123", KEY), "/stage/events", client);
+  const sent = client.events.at(-1).data;
+  assert.deepEqual(sent.current, { label: "Verse 1", lines: [{ text: "Amazing grace", chords: [] }] });
+  assert.equal(sent.next, null);
+  assert.deepEqual([sent.songTitle, sent.songKey, sent.nextSong, sent.notes, sent.message], ["", "", "", "", ""]);
+  assert.deepEqual(sent.timer, full.timer);
+
+  const everything = ["currentLyrics", "nextLyrics", "songInfo", "nextSong", "notes", "message"]
+    .map((kind) => ({ kind, x: 1, y: 1, w: 10, h: 10, fontSize: 4, align: "left", color: "#ffffff", chords: true }));
+  hub.setScreens([screen({ elements: everything })]);
+  const { serverNow, ...resent } = client.events.at(-1).data;
+  assert.equal(client.events.at(-1).eventName, "state");
+  assert.equal(typeof serverNow, "number");
+  assert.deepEqual(resent, full);
 });

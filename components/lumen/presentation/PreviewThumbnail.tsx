@@ -4,6 +4,7 @@ import { cx } from "../cx";
 import type { LookOption, LyricStyle } from "../data";
 import { LookBackground } from "./LookBackground";
 import { SlideStage } from "./SlideStage";
+import { lyricStyleOn } from "./stage";
 import type { UseLumen } from "../useLumen";
 
 const PREVIEW_CAPTION_MIN_SIZE = "6px";
@@ -84,7 +85,7 @@ export function PreviewThumbnail({
           lineHighlights={slide?.lineHighlights}
           compareVerseNumber={slide?.compare?.verseNumber}
           caption={slide?.caption ?? ""}
-          lyricStyle={lyricStyle}
+          lyricStyle={lyricStyleOn(lyricStyle, look)}
           fontClassName={fontClassName}
           scale={scale}
           captionMinFontSize={PREVIEW_CAPTION_MIN_SIZE}

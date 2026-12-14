@@ -1,13 +1,13 @@
 "use client";
 
-import { cx } from "../../cx";
-import { isCustomBackground, MAX_BACKGROUND_DIM, type LookOption, type SlideFit } from "../../data";
-import { LookBackground } from "../../presentation/LookBackground";
+import { isCustomBackground, MAX_BACKGROUND_DIM, type LookOption, type SlideFit, type SongStyle } from "../../data";
+import { sermonThemeIdOf, SLIDE_THEMES, themedSections } from "../../song/slideThemes";
 import { slideLookOf } from "../SlidePicture";
 import type { SermonEditor } from "../useSermonEditor";
 import type { UseLumen } from "../../useLumen";
-import { RibbonButton, RibbonGallery, RibbonGroup, RibbonMenu, RibbonNumber, RibbonStack } from "./RibbonParts";
-import { ApplyAllIcon, BackgroundIcon } from "./ribbonIcons";
+import { RibbonButton, RibbonGallery, RibbonGroup, RibbonMenu, RibbonNumber, RibbonStack } from "../../workspace/RibbonParts";
+import { ThemeIcon } from "../../workspace/ribbonIcons";
+import { ThemeTile } from "../../workspace/ThemeTile";
 
 const SLIDE_FIT_OPTIONS: { fit: SlideFit; label: string; hint: string }[] = [
   { fit: "fit", label: "Fit", hint: "Shows the whole page; black bars fill any leftover space." },
@@ -15,91 +15,90 @@ const SLIDE_FIT_OPTIONS: { fit: SlideFit; label: string; hint: string }[] = [
   { fit: "stretch", label: "Stretch", hint: "Fills the screen by stretching the page to its shape." },
 ];
 
-function BackgroundTile({ lookOption, active, onPick, size, defaultLook }: {
-  lookOption: LookOption | null; active: boolean; onPick: () => void; size: "small" | "large"; defaultLook: LookOption;
-}) {
-  return (
-    <button
-      onClick={onPick}
-      aria-pressed={active}
-      aria-label={lookOption ? "Background " + lookOption.name : "Default background"}
-      title={lookOption ? lookOption.name : "Default: black in dark mode, white in light mode"}
-      className={cx(
-        "relative flex-none aspect-video rounded-1 overflow-hidden border cursor-pointer p-0 bg-panel2",
-        size === "small" ? "h-6 snap-start" : "w-full",
-        active ? "border-accent ring-2 ring-accent" : "border-border hover:border-border2"
-      )}
-    >
-      {lookOption ? <LookBackground look={lookOption} preview /> : (
-        <>
-          <LookBackground look={defaultLook} preview />
-          <span className="relative text-[9.5px] text-[#888]">Default</span>
-        </>
-      )}
-    </button>
-  );
+// What the Themes gallery applies to: a song's design, or every slide of a sermon.
+export type ThemeChoice = {
+  // "plain", a theme's id, or null when the design matches no theme.
+  activeId: string | null;
+  // A first tile for going back to no theme (the sermon's plain slides).
+  plainTile?: { style: SongStyle; look: LookOption; hint: string };
+  // Applies a theme's design, or null for plain.
+  pick: (style: SongStyle | null) => void;
+  // A different preview for a theme's tile (the song editor's Lumen tile shows the editor's plain background).
+  previewOf?: (themeId: string) => { style: SongStyle; look: LookOption } | undefined;
+};
+
+// The Sermons editor's themes: a theme gives every slide its background and its text the theme's font and color.
+export function sermonThemeChoice(lumen: UseLumen, editor: SermonEditor): ThemeChoice {
+  const { allLooks, defaultSongStyle, sermonDefaultLook, sermonTextColor } = lumen;
+  const isPage = (lookId: string) => {
+    const lookOption = allLooks.find((candidate) => candidate.id === lookId);
+    return !!lookOption && isCustomBackground(lookOption) && !!lookOption.forSlide;
+  };
+  const sections = editor.slides.map((slide) => slide.section);
+  const activeId = sermonThemeIdOf(sections, { isPage });
+  return {
+    activeId: activeId === "default" ? "plain" : activeId,
+    plainTile: {
+      style: { ...defaultSongStyle, lyricStyle: { ...defaultSongStyle.lyricStyle, color: sermonTextColor } },
+      look: sermonDefaultLook,
+      hint: "Plain: black slides (white in the light theme) and text in Lumen's font",
+    },
+    pick: (style) => {
+      const themed = themedSections(sections, style, { isPage, defaultTextColor: sermonTextColor });
+      editor.updateSlides((previous) => previous.map((slide, slideIndex) => ({ ...slide, section: themed[slideIndex] ?? slide.section })));
+    },
+  };
 }
 
-// Design: the slide's background, applying it to every slide, darkening it, and how imported pages fill the screen.
-export function DesignTab({ lumen, editor }: { lumen: UseLumen; editor: SermonEditor }) {
-  const { pickableLooks, allLooks, setBackgroundDim, askConfirm } = lumen;
-  const section = editor.section;
-  const lookId = section?.lookId;
-  const ownPage = lookId ? allLooks.find((lookOption) => lookOption.id === lookId) : undefined;
-  const choices: LookOption[] = [
-    ...(ownPage && isCustomBackground(ownPage) && ownPage.forSlide ? [ownPage] : []),
-    ...pickableLooks,
-  ];
-  const shownLook = slideLookOf(lumen, section);
+// Design: themes, darkening the background, and how imported pages fill the screen.
+export function DesignTab({ lumen, editor, themes, slideSize = true }: {
+  lumen: UseLumen;
+  editor: SermonEditor;
+  themes: ThemeChoice;
+  slideSize?: boolean;
+}) {
+  const { allLooks, setBackgroundDim } = lumen;
+  const shownLook = slideLookOf(lumen, editor.display, editor.section);
   const darkenPct = Math.round((shownLook.dim ?? 0) * 100);
-  const pick = (nextLookId: string | undefined) => editor.updateSection((previous) => {
-    const next = { ...previous };
-    if (nextLookId) next.lookId = nextLookId;
-    else delete next.lookId;
-    if (nextLookId !== previous.lookId) delete next.videoPlayback;
-    return next;
-  });
+  const lookOf = (style: SongStyle) => allLooks.find((lookOption) => lookOption.id === style.lookId) ?? editor.display.defaultLook;
+  const { plainTile } = themes;
+  const activeIndex = (themes.activeId === "plain" ? -1 : SLIDE_THEMES.findIndex((theme) => theme.id === themes.activeId)) + (plainTile ? 1 : 0);
 
-  const applyToAll = () => {
-    const apply = () => editor.updateSlides((previous) => previous.map((slide) => {
-      const next = { ...slide.section };
-      if (lookId) next.lookId = lookId;
-      else delete next.lookId;
-      if (slide.section.lookId !== lookId) delete next.videoPlayback;
-      return { ...slide, section: next };
-    }));
-    const replacesPages = editor.slides.some((slide) => {
-      const page = slide.section.lookId && slide.section.lookId !== lookId ? allLooks.find((lookOption) => lookOption.id === slide.section.lookId) : undefined;
-      return !!page && isCustomBackground(page) && !!page.forSlide;
-    });
-    if (!replacesPages) { apply(); return; }
-    askConfirm({
-      title: "Replace imported pages?",
-      body: "Some slides show pages imported from Canva or PowerPoint. Applying this background to every slide removes those pages.",
-      confirmLabel: "Apply to all", danger: true, onConfirm: apply,
-    });
-  };
+  const tiles = (size: "small" | "large", close?: () => void) => [
+    ...(plainTile ? [
+      <ThemeTile
+        key="plain"
+        name="Plain"
+        hint={plainTile.hint}
+        look={plainTile.look}
+        style={plainTile.style}
+        active={themes.activeId === "plain"}
+        onPick={() => { themes.pick(null); close?.(); }}
+        size={size}
+      />,
+    ] : []),
+    ...SLIDE_THEMES.map((theme) => (
+      <ThemeTile
+        key={theme.id}
+        name={theme.name}
+        look={themes.previewOf?.(theme.id)?.look ?? lookOf(theme.style)}
+        style={themes.previewOf?.(theme.id)?.style ?? theme.style}
+        active={themes.activeId === theme.id}
+        onPick={() => { themes.pick(theme.style); close?.(); }}
+        size={size}
+      />
+    )),
+  ];
 
   return (
     <>
-      <RibbonGroup label="Background">
-        <RibbonGallery label="Backgrounds" columns={8} activeIndex={lookId ? choices.findIndex((lookOption) => lookOption.id === lookId) + 1 : 0}>
-          <BackgroundTile lookOption={null} active={!lookId} onPick={() => pick(undefined)} size="small" defaultLook={lumen.sermonDefaultLook} />
-          {choices.map((lookOption) => (
-            <BackgroundTile key={lookOption.id} lookOption={lookOption} active={lookId === lookOption.id} onPick={() => pick(lookOption.id)} size="small" defaultLook={lumen.sermonDefaultLook} />
-          ))}
+      <RibbonGroup label="Themes">
+        <RibbonGallery label="Themes" columns={5} activeIndex={activeIndex} tall>
+          {tiles("small")}
         </RibbonGallery>
-        <RibbonMenu large icon={<BackgroundIcon />} label="More" panelClassName="w-[420px] max-h-[60vh] overflow-y-auto p-2.5">
-          {(close) => (
-            <div className="grid grid-cols-4 gap-1.5">
-              <BackgroundTile lookOption={null} active={!lookId} onPick={() => { pick(undefined); close(); }} size="large" defaultLook={lumen.sermonDefaultLook} />
-              {choices.map((lookOption) => (
-                <BackgroundTile key={lookOption.id} lookOption={lookOption} active={lookId === lookOption.id} onPick={() => { pick(lookOption.id); close(); }} size="large" defaultLook={lumen.sermonDefaultLook} />
-              ))}
-            </div>
-          )}
+        <RibbonMenu large icon={<ThemeIcon />} label="More" panelClassName="w-[460px] max-h-[60vh] overflow-y-auto p-2.5">
+          {(close) => <div className="grid grid-cols-4 gap-1.5">{tiles("large", close)}</div>}
         </RibbonMenu>
-        <RibbonButton large icon={<ApplyAllIcon />} label="Apply to All" onClick={applyToAll} title="Give every slide this slide's background" />
       </RibbonGroup>
 
       <RibbonGroup label="Customize">
@@ -115,22 +114,24 @@ export function DesignTab({ lumen, editor }: { lumen: UseLumen; editor: SermonEd
         />
       </RibbonGroup>
 
-      <RibbonGroup label="Slide Size">
-        <RibbonStack>
-          <div role="radiogroup" aria-label="Slide size" className="flex gap-0.5">
-            {SLIDE_FIT_OPTIONS.map((option) => (
-              <RibbonButton
-                key={option.fit}
-                label={option.label}
-                active={editor.info.slideFit === option.fit}
-                title={option.hint + " For imported pages whose shape differs from the screen."}
-                onClick={() => editor.updateInfo({ slideFit: option.fit })}
-              />
-            ))}
-          </div>
-          <span className="text-[10.5px] text-faint whitespace-nowrap">For imported pages</span>
-        </RibbonStack>
-      </RibbonGroup>
+      {slideSize && (
+        <RibbonGroup label="Slide Size">
+          <RibbonStack>
+            <div role="radiogroup" aria-label="Slide size" className="flex gap-0.5">
+              {SLIDE_FIT_OPTIONS.map((option) => (
+                <RibbonButton
+                  key={option.fit}
+                  label={option.label}
+                  active={editor.info.slideFit === option.fit}
+                  title={option.hint + " For imported pages whose shape differs from the screen."}
+                  onClick={() => editor.updateInfo({ slideFit: option.fit })}
+                />
+              ))}
+            </div>
+            <span className="text-[10.5px] text-faint whitespace-nowrap">For imported pages</span>
+          </RibbonStack>
+        </RibbonGroup>
+      )}
     </>
   );
 }

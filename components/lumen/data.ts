@@ -17,13 +17,12 @@ export const DEFAULT_LYRIC_STYLE: LyricStyle = {
   bold: false, italic: false, outlineWidth: 0,
 };
 
-// Converts the global lyric style into CSS properties.
+// Converts a lyric style's weight, slant and color into CSS; the outline is added by lyricOutlineStyle.
 export function lyricStyleCss(style: LyricStyle): CSSProperties {
   return {
     fontWeight: style.bold ? 700 : undefined,
     fontStyle: style.italic ? "italic" : undefined,
     color: style.color || undefined,
-    WebkitTextStroke: style.outlineWidth ? style.outlineWidth + "px " + (style.outlineColor || "rgba(0,0,0,.55)") : undefined,
   };
 }
 
@@ -80,6 +79,10 @@ export const LYRIC_FONT_GROUPS: LyricFontOption["group"][] = ["Theme fonts", "Sy
 
 export const DEFAULT_LYRIC_FONT: LyricFontId = "sans";
 
+export function fontClassOf(fontId: LyricFontId): string {
+  return (LYRIC_FONTS.find((font) => font.id === fontId) ?? LYRIC_FONTS[0]).className;
+}
+
 export type Section = {
   label: string;
   lines: string[];
@@ -105,6 +108,43 @@ export type Section = {
 export type SlideTransition = { type: TransitionType; durationMs: number };
 
 // A text box on a designed slide; position and size are percentages of the slide, fontSize of its height.
+export type TextAlign = "left" | "center" | "right" | "justify";
+
+// Character formatting; on a box it's the default for its text, on a run it overrides that for part of it.
+export type CharStyle = {
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  strike?: boolean;
+  shadow?: boolean;
+  color?: string;
+  // Share of the slide's height, like the box's own size.
+  fontSize?: number;
+  font?: LyricFontId;
+  // Extra space between letters, in points on a slide 7.5 inches tall.
+  spacing?: number;
+};
+
+// A stretch of text with its own character formatting; start and end count characters of the text, end excluded.
+export type TextRun = CharStyle & { start: number; end: number };
+
+export type BulletStyle =
+  | "disc" | "circle" | "square" | "hollowSquare" | "star" | "arrow" | "check"
+  | "number" | "numberParen" | "upperRoman" | "upperLetter" | "lowerLetterParen" | "lowerLetter" | "lowerRoman";
+
+// One paragraph's format; a box's paragraphs are its lines.
+export type ParagraphFormat = {
+  // Unset follows the box.
+  align?: TextAlign;
+  bullet?: BulletStyle;
+  // List level, 0 to 8; each level indents further.
+  level?: number;
+  // Line spacing as a multiple of single spacing.
+  lineSpacing?: number;
+};
+
+export type TextDirection = "horizontal" | "rotate90" | "rotate270" | "stacked";
+
 export type SlideTextBox = {
   id: string;
   text: string;
@@ -113,19 +153,88 @@ export type SlideTextBox = {
   w: number;
   h: number;
   fontSize: number;
-  align: "left" | "center" | "right";
+  align: TextAlign;
   color: string;
   bold?: boolean;
   italic?: boolean;
+  underline?: boolean;
+  strike?: boolean;
+  shadow?: boolean;
+  spacing?: number;
   // Unset uses the lyric font chosen in Settings.
   font?: LyricFontId;
+  // Parts of the text formatted differently from the box, sorted and never overlapping.
+  runs?: TextRun[];
+  // Each line's paragraph format, by line; missing entries are plain.
+  paragraphs?: ParagraphFormat[];
+  // Text set in columns, 1 to 3; unset is one.
+  columns?: number;
+  textDirection?: TextDirection;
   // Hint shown in the editor while the box is empty, like "Click to add title"; never shown to the audience.
   placeholder?: string;
   // Older single entrance, read only when the slide has no `animations`.
   animation?: TextAnimation;
   // Older "wait for Next", read only when the slide has no `animations`.
   appearOnNext?: boolean;
+  // A shape drawn behind the text, stretched to the box; lines run corner to corner.
+  shape?: SlideShape;
+  // Inside color; unset is no fill.
+  fill?: string;
+  // Edge color; unset is no outline.
+  outlineColor?: string;
+  // Edge thickness in points, on a slide 7.5 inches tall.
+  outlineWidth?: number;
+  outlineDash?: "solid" | "dash" | "dot";
+  effect?: ShapeEffect;
+  flipH?: boolean;
+  flipV?: boolean;
+  // A table's cells, row by row; text mirrors them for stage screens, search and phones.
+  table?: string[][];
+  // Degrees turned clockwise around the box's middle.
+  rotation?: number;
+  // Which rows and columns a table's style marks out; unset is a header row and banded rows.
+  tableOptions?: TableOptions;
+  tableLook?: TableLook;
+  tableBorders?: TableBorders;
+  // Each column's and row's share of the table; unset shares it equally.
+  columnWidths?: number[];
+  rowHeights?: number[];
+  // Each cell's own shading, row by row; "" uses the table style.
+  cellFills?: string[][];
+  // Each cell's own text format, row by row; what a cell leaves out follows the table.
+  cellStyles?: CellStyle[][];
+  // Where the text sits in its box, or in a table's cells; unset is the middle.
+  verticalAlign?: "top" | "middle" | "bottom";
+  // A picture placed on the slide: the id of its stored image, stretched to the box.
+  image?: string;
+  // Merged table cells: each spans rows × columns from its top-left cell, which holds the text.
+  merges?: CellMerge[];
+  // Each cell's runs, row by row, as runs are for a box's text.
+  cellRuns?: TextRun[][][];
 };
+
+export type CellMerge = { row: number; column: number; rows: number; columns: number };
+
+export type CellStyle = Partial<Pick<SlideTextBox,
+  "align" | "verticalAlign" | "bold" | "italic" | "underline" | "strike" | "shadow" | "spacing" | "color" | "fontSize" | "font">>;
+
+export type TableOptions = {
+  header: boolean;
+  total: boolean;
+  bandedRows: boolean;
+  firstColumn: boolean;
+  lastColumn: boolean;
+  bandedColumns: boolean;
+};
+export type TableLook = "light" | "medium" | "dark";
+export type TableBorders = "all" | "outside" | "inside" | "horizontal" | "none";
+
+export type SlideShape =
+  | "rect" | "roundRect" | "ellipse" | "triangle" | "rightTriangle" | "diamond" | "parallelogram" | "trapezoid"
+  | "pentagon" | "hexagon" | "octagon" | "star" | "heart" | "arrowRight" | "arrowLeft" | "arrowUp" | "arrowDown"
+  | "chevron" | "line" | "arrowLine";
+
+export type ShapeEffect = "shadow" | "glow" | "soft";
 
 export type TextAnimation = "fade" | "rise" | "drop" | "zoom" | "wipe";
 
@@ -174,7 +283,17 @@ export type Song = {
   when: string;
   // CCLI licence number, editable on any song via songMetaOverrides.
   ccli?: string;
+  // The song's own design, kept in songMetaOverrides; unset or null uses the default design.
+  style?: SongStyle | null;
   sections: Section[];
+};
+
+// How a song's words look: font, text style, size, and the background for slides without their own.
+export type SongStyle = {
+  font: LyricFontId;
+  lyricStyle: LyricStyle;
+  scale: number;
+  lookId: string;
 };
 
 // Non-song lineup steps; scripture stores its verse text so it shows without loading a translation.

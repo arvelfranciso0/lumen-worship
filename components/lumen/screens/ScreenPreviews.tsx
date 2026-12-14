@@ -1,6 +1,7 @@
 "use client";
 
 import { memo } from "react";
+import { lyricStyleOn } from "../presentation/stage";
 import { LookBackground } from "../presentation/LookBackground";
 import { SlideStage } from "../presentation/SlideStage";
 import { StageElementView } from "../stage/StageElementView";
@@ -35,9 +36,9 @@ export function AudiencePreview({ lumen, children }: { lumen: UseLumen; children
         lineHighlights={cur.lineHighlights}
         compareVerseNumber={cur.compare?.verseNumber}
         caption={layers.caption ? cur.caption : ""}
-        lyricStyle={state.lyricStyle}
+        lyricStyle={lyricStyleOn(lumen.lyricStyle, curLook)}
         fontClassName={lyricFamily}
-        scale={state.scale}
+        scale={lumen.lyricScale}
         hidden={hidden}
         captionMinFontSize="5px"
       />

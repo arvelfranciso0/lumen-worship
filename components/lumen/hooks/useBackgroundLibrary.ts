@@ -29,7 +29,6 @@ export function useBackgroundLibrary(patch: PatchFn<LumenState>) {
       getRepository().addBackground({ id: backgroundId, name: file.name, mediaType, mimeType, data: fileData });
       patch((previousState) => ({
         customBackgrounds: [{ id: backgroundId, name: file.name, mediaType, url: objectUrl }, ...previousState.customBackgrounds],
-        look: backgroundId,
       }));
       return;
     }
@@ -40,7 +39,6 @@ export function useBackgroundLibrary(patch: PatchFn<LumenState>) {
     getRepository().addBackground({ id: backgroundId, name: file.name, mediaType, mimeType: file.type, data: fileData });
     patch((previousState) => ({
       customBackgrounds: [{ id: backgroundId, name: file.name, mediaType, url: objectUrl }, ...previousState.customBackgrounds],
-      look: backgroundId,
     }));
     // Not awaited, so a large upload isn't stalled by seeking the clip.
     generateVideoPoster(objectUrl).then((posterUrl) => {

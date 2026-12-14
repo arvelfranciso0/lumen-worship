@@ -20,6 +20,7 @@ test("a designed slide's words read top to bottom, then left to right", () => {
   ]);
   assert.deepEqual(lines, ["Left", "second line", "Right", "Footer"]);
   assert.deepEqual(linesFromTextBoxes([]), [""]);
+  assert.deepEqual(linesFromTextBoxes([newTextBox({ text: "Words" }), newTextBox({ text: "" }), newTextBox({ text: "\u200b" })]), ["Words"]);
 });
 
 test("new boxes get their own ids", () => {
@@ -28,17 +29,20 @@ test("new boxes get their own ids", () => {
 
 test("words in double brackets are blanks, numbered in order", () => {
   assert.deepEqual(textPieces("Saved by [[grace]] through [[faith]]"), [
-    { text: "Saved by ", blankIndex: null },
-    { text: "grace", blankIndex: 0 },
-    { text: " through ", blankIndex: null },
-    { text: "faith", blankIndex: 1 },
+    { text: "Saved by ", blankIndex: null, start: 0 },
+    { text: "grace", blankIndex: 0, start: 11 },
+    { text: " through ", blankIndex: null, start: 18 },
+    { text: "faith", blankIndex: 1, start: 29 },
   ]);
-  assert.deepEqual(textPieces("[Chorus] [[ ]]x"), [{ text: "[Chorus] ", blankIndex: null }, { text: " ", blankIndex: 0 }, { text: "x", blankIndex: null }]);
+  assert.deepEqual(textPieces("[Chorus] [[ ]]x"), [
+    { text: "[Chorus] ", blankIndex: null, start: 0 }, { text: " ", blankIndex: 0, start: 11 }, { text: "x", blankIndex: null, start: 14 },
+  ]);
   assert.deepEqual(textPieces(""), []);
 });
 
 test("stage screens and search get blanks filled in", () => {
   assert.deepEqual(linesFromTextBoxes([newTextBox({ text: "Saved by [[grace]]" })]), ["Saved by grace"]);
+  assert.deepEqual(linesFromTextBoxes([newTextBox({ text: "one\u000btwo\nthree" })]), ["one", "two", "three"]);
 });
 
 test("a plain slide's box hugs its text, and new boxes go underneath", () => {

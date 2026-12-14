@@ -78,7 +78,8 @@ function sectionsFingerprint(sections: Section[]): unknown[] {
     section.videoPlayback ? [section.videoPlayback.loop, section.videoPlayback.sound] : null,
     (section.textBoxes ?? []).map((box) => [
       box.id, box.text, box.x, box.y, box.w, box.h, box.fontSize, box.align, box.color, !!box.bold, !!box.italic, box.font ?? "", box.placeholder ?? "",
-      box.animation ?? "", !!box.appearOnNext,
+      box.animation ?? "", !!box.appearOnNext, !!box.underline, !!box.strike, !!box.shadow, box.spacing ?? 0, box.runs ?? null,
+      box.paragraphs ?? null, box.columns ?? 1, box.textDirection ?? "", box.cellRuns ?? null,
     ]),
     section.animations ?? null,
     section.transition ? [section.transition.type, section.transition.durationMs] : null,
@@ -184,12 +185,12 @@ export function planLineupImport(
   });
 
   // A new song also needs its edits saved when a deleted song left old edits under the same id.
-  const songsToEdit = [...updatedSongs, ...summary.newSongs.filter((song) => library.editedSongIds.includes(song.id))];
+  const songsToEdit = [...updatedSongs, ...summary.newSongs.filter((song) => song.style || library.editedSongIds.includes(song.id))];
   return {
     addedSongs: summary.newSongs,
     savedSermons: [...summary.newSermons, ...updatedSermons],
-    songEdits: songsToEdit.map(({ id, sections, title, artist, key, bpm, cat, tags, ccli }) => ({
-      songId: id, sections, meta: { title, artist, key, bpm, cat, tags, ccli },
+    songEdits: songsToEdit.map(({ id, sections, title, artist, key, bpm, cat, tags, ccli, style }) => ({
+      songId: id, sections, meta: { title, artist, key, bpm, cat, tags, ccli, style: style ?? null },
     })),
     lineups, looks, addedBackgrounds: summary.newBackgrounds,
   };

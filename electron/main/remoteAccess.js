@@ -125,17 +125,19 @@ function cleanSongSubmission(input) {
 // "ok", "unknown" or "forbidden" for a command under the given permissions.
 // A verse sent with its translation also switches the Bible version, so it needs that permission too.
 function checkCommand(command, permissions, args) {
+  if (typeof command !== "string" || !Object.hasOwn(COMMAND_PERMISSIONS, command)) return "unknown";
   const required = COMMAND_PERMISSIONS[command];
-  if (!required) return "unknown";
   if (!permissions.includes(required)) return "forbidden";
   const switchesTranslation = command === "playVerse" && args && typeof args === "object" && args.translation !== undefined;
   return switchesTranslation && !permissions.includes(COMMAND_PERMISSIONS.setTranslation) ? "forbidden" : "ok";
 }
 
-function checkQuery(kind, permissions) {
-  const required = QUERY_PERMISSIONS[kind];
-  if (!required) return "unknown";
-  return permissions.includes(required) ? "ok" : "forbidden";
+// Reading another Bible version than the one on screen needs the version permission, like switching to it.
+function checkQuery(kind, permissions, params) {
+  if (typeof kind !== "string" || !Object.hasOwn(QUERY_PERMISSIONS, kind)) return "unknown";
+  if (!permissions.includes(QUERY_PERMISSIONS[kind])) return "forbidden";
+  const namesTranslation = params && typeof params === "object" && params.translation !== undefined;
+  return namesTranslation && !permissions.includes(COMMAND_PERMISSIONS.setTranslation) ? "forbidden" : "ok";
 }
 
 // True for loopback and private-network (RFC 1918 / link-local / IPv6 ULA) addresses.

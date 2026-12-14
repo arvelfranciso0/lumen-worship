@@ -1,6 +1,9 @@
 "use client";
 
+import { useState } from "react";
 import { cx } from "../../cx";
+import { ContextMenu, menuPositionOf, type MenuPosition } from "../../sermonWorkspace/ContextMenu";
+import { songMenuEntries } from "../SongDetailsControls";
 import { InteractiveButton } from "../../ui/Interactive";
 import { NewLineupIcon, UploadIcon } from "../../ui/icons";
 import type { UseLumen } from "../../useLumen";
@@ -8,9 +11,10 @@ import type { UseLumen } from "../../useLumen";
 const HEADER_ICON_BUTTON_CLASS =
   "w-7 h-7 flex items-center justify-center border-none bg-transparent p-0 cursor-pointer text-accent transition-colors hover:text-text";
 
-// Song library list with search results and a favorite marker.
+// Song library list with search results and a favorite marker; right-click a song for its commands.
 export function SongList({ lumen }: { lumen: UseLumen }) {
   const { state, patch, list } = lumen;
+  const [menu, setMenu] = useState<{ songId: string; title: string; position: MenuPosition } | null>(null);
 
   return (
     <div className="flex-1 overflow-y-auto p-[10px_10px_20px]">
@@ -29,7 +33,7 @@ export function SongList({ lumen }: { lumen: UseLumen }) {
           </InteractiveButton>
           <InteractiveButton
             data-tour="upload"
-            onClick={() => patch({ songEditorOpen: true, songEditorMode: "create" })}
+            onClick={() => patch({ songEditorOpen: true, songEditorMode: "create", songEditorTab: "lyrics" })}
             title="Upload song"
             aria-label="Upload song"
             className={HEADER_ICON_BUTTON_CLASS}
@@ -59,6 +63,10 @@ export function SongList({ lumen }: { lumen: UseLumen }) {
             <div
               key={songEntry.id}
               onClick={() => patch({ mode: "songs", songId: songEntry.id, liveEntryId: null, liveLineupId: null, idx: 0 })}
+              onContextMenu={(mouseEvent) => {
+                mouseEvent.preventDefault();
+                setMenu({ songId: songEntry.id, title: songEntry.title, position: menuPositionOf(mouseEvent) });
+              }}
               title={[songEntry.title, songEntry.artist, songEntry.bpm, songEntry.tags.join(", ")].filter(Boolean).join(" · ")}
               className={cx(
                 "p-[8px_10px] rounded-xl cursor-pointer border",
@@ -81,6 +89,14 @@ export function SongList({ lumen }: { lumen: UseLumen }) {
           );
         })}
       </div>
+      )}
+      {menu && (
+        <ContextMenu
+          position={menu.position}
+          entries={songMenuEntries(lumen, menu.songId)}
+          label={"Actions for " + menu.title}
+          onClose={() => setMenu(null)}
+        />
       )}
     </div>
   );
