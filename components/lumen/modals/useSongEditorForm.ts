@@ -160,7 +160,7 @@ export function useSongEditorForm(lumen: UseLumen, { closeAfterAdding = false } 
     }
     if (!title.trim()) { setError("Add a title before uploading."); return; }
     // A song added during a service waits in the library instead of replacing what's on screen.
-    const goLive = !isPresenting && state.presentCountdown === null;
+    const goLive = !isPresenting;
     addSong({
       title: title.trim(), artist: artist.trim(), key: key.trim(), bpm: bpm.trim(),
       cat: cat.trim() || "Contemporary", tags, ccli: ccli.trim(), sections: slides,

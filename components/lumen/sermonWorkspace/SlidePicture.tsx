@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { cx } from "../cx";
-import type { LookOption, Section, SlideFit } from "../data";
+import { isCustomBackground, type LookOption, type Section, type SlideFit } from "../data";
 import { LookBackground } from "../presentation/LookBackground";
 import { SlideStage } from "../presentation/SlideStage";
 import { lyricStyleOn } from "../presentation/stage";
@@ -15,13 +15,19 @@ export function slideLookOf(lumen: UseLumen, display: SlideDisplay, section: Sec
   return (section?.lookId && lumen.allLooks.find((lookOption) => lookOption.id === section.lookId)) || display.defaultLook;
 }
 
+// Whether a background is an imported page or a slide's own picture rather than a shared background.
+export const isPageOf = (allLooks: LookOption[]) => (lookId: string) => {
+  const lookOption = allLooks.find((candidate) => candidate.id === lookId);
+  return !!lookOption && isCustomBackground(lookOption) && !!lookOption.forSlide;
+};
+
 // How sermon slides are drawn: black or white by theme, the default lyric style, and text that contrasts with it.
 export function useSermonDisplay(lumen: UseLumen): SlideDisplay {
-  const { sermonDefaultLook, defaultSongStyle, defaultLyricFamily, sermonTextColor } = lumen;
+  const { sermonDefaultLook, defaultSongStyle, defaultLyricFamily, sermonTextColor, allLooks } = lumen;
   return useMemo(() => ({
     defaultLook: sermonDefaultLook, lyricStyle: defaultSongStyle.lyricStyle, fontClassName: defaultLyricFamily,
-    scale: defaultSongStyle.scale, textColor: sermonTextColor, adaptTextToTheme: true, canPresent: true,
-  }), [sermonDefaultLook, defaultSongStyle, defaultLyricFamily, sermonTextColor]);
+    scale: defaultSongStyle.scale, textColor: sermonTextColor, adaptTextToTheme: true, canPresent: true, isPage: isPageOf(allLooks),
+  }), [sermonDefaultLook, defaultSongStyle, defaultLyricFamily, sermonTextColor, allLooks]);
 }
 
 // The slide as drawn, with text swapped to contrast with the theme's default background where the display asks for it.

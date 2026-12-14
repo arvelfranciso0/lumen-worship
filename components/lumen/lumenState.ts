@@ -19,7 +19,7 @@ export type Mode = "songs" | "bible" | "lineups";
 // Sidebar tabs: every mode, plus the sermon library (whose sermons go live in "songs" mode).
 export type SidebarTab = Mode | "sermons";
 
-export type SermonRibbonTab = "home" | "insert" | "design" | "transitions" | "animations" | "slideShow" | "playback" | "tableDesign" | "tableLayout";
+export type SermonRibbonTab = "file" | "home" | "insert" | "design" | "transitions" | "animations" | "slideShow" | "playback" | "tableDesign" | "tableLayout";
 
 export type ConfirmDialogState = {
   title: string;
@@ -53,8 +53,6 @@ export type LumenState = {
   bibleLookId: string | null;
   scale: number;
   presenting: boolean;
-  // 3/2/1 countdown shown on the Present button; null when not running. Not persisted.
-  presentCountdown: number | null;
   blank: boolean;
   black: boolean;
   // How far Next has revealed the live designed slide, keyed by song id and slide index. Not persisted.
@@ -217,7 +215,7 @@ export const HISTORY_TRACKED_KEYS: (keyof LumenState)[] = [
 export const INITIAL_STATE: LumenState = {
   query: "", chip: "All", sort: "Recent", songId: "s3", idx: 2,
   favs: { s1: true, s3: true, s6: true },
-  look: "aurora", bibleLookId: null, scale: 1, presenting: false, presentCountdown: null, blank: false, black: false, reveal: { key: "", step: 0 },
+  look: "aurora", bibleLookId: null, scale: 1, presenting: false, blank: false, black: false, reveal: { key: "", step: 0 },
   settingsOpen: false, font: DEFAULT_LYRIC_FONT, theme: null,
   mode: "songs", book: "Genesis", chapter: 1, trans: DEFAULT_TRANSLATION,
   setEntries: ["s1", "s3", "s4", "s6"].map((songId) => ({ id: "entry-" + songId, songId })), liveEntryId: null, liveLineupId: null,

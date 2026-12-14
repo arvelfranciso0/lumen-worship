@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { cx } from "../../cx";
 import type { SlideShape, SlideTextBox } from "../../data";
 import {
-  GALLERY_SHAPES, isLineShape, OUTLINE_DASHES, OUTLINE_WEIGHTS, QUICK_STYLES, SHAPE_COLORS, SHAPE_EFFECTS, SHAPE_GROUPS, SHAPES,
+  GALLERY_SHAPES, isLineShape, OUTLINE_DASHES, OUTLINE_WEIGHTS, quickStylesFor, SHAPE_EFFECTS, SHAPE_GROUPS, SHAPES,
   shapeInfo, STANDARD_COLORS, type BoxAlignment, alignBoxes,
 } from "../../sermons/slideShapes";
 import type { SermonEditor } from "../useSermonEditor";
@@ -59,8 +59,9 @@ function Swatch({ color, name, onPick }: { color: string; name: string; onPick: 
   );
 }
 
-// Theme and standard colors, a "no color" choice and a picker for any other color.
-export function ColorChoices({ noneLabel, current, onPick, close }: {
+// The slide's theme colors and the standard colors, a "no color" choice and a picker for any other color.
+export function ColorChoices({ themeColors, noneLabel, current, onPick, close }: {
+  themeColors: string[];
   noneLabel: string;
   current: string | undefined;
   onPick: (color: string | undefined) => void;
@@ -71,7 +72,7 @@ export function ColorChoices({ noneLabel, current, onPick, close }: {
     <>
       <div className={MENU_HEADING_CLASS}>Theme Colors</div>
       <div className="flex gap-1 px-2.5">
-        {SHAPE_COLORS.map((swatch) => <Swatch key={swatch.color} color={swatch.color} name={swatch.name} onPick={() => pick(swatch.color)} />)}
+        {themeColors.map((color) => <Swatch key={color} color={color} name={color} onPick={() => pick(color)} />)}
       </div>
       <div className={MENU_HEADING_CLASS}>Standard Colors</div>
       <div className="grid grid-cols-6 gap-1 px-2.5 pb-1">
@@ -129,7 +130,8 @@ export function DrawingGroup({ editor }: { editor: SermonEditor }) {
   const style = (change: (box: SlideTextBox) => SlideTextBox) => editor.updateBoxes(selectedIds, change);
   const align = (alignment: BoxAlignment) => editor.setBoxes((boxes) => alignBoxes(boxes, selectedIds, alignment));
   const sample: SlideTextBox = { id: "", text: "", x: 0, y: 0, w: 0, h: 0, fontSize: 5, align: "center", color: "#ffffff" };
-  const styleRows = [0, 1, 2, 3].map((styleIndex) => SHAPE_COLORS.map((_color, colorIndex) => QUICK_STYLES[colorIndex * 4 + styleIndex]));
+  const quickStyles = quickStylesFor(editor.shapeColors);
+  const styleRows = [0, 1, 2, 3].map((styleIndex) => editor.shapeColors.map((_color, colorIndex) => quickStyles[colorIndex * 4 + styleIndex]));
 
   return (
     <RibbonGroup label="Drawing">
@@ -167,6 +169,10 @@ export function DrawingGroup({ editor }: { editor: SermonEditor }) {
                 <button role="menuitem" className={MENU_ITEM_CLASS} onClick={() => run(() => editor.arrangeBoxes(selectedIds, "backward"))}>Send Backward</button>
               </MenuSection>
               <div className="h-px bg-border my-1" />
+              <MenuSection title="Group Objects">
+                <GroupMenuItems editor={editor} run={run} />
+              </MenuSection>
+              <div className="h-px bg-border my-1" />
               <MenuSection title={selected.length > 1 ? "Align Selected Objects" : "Align to Slide"}>
                 <div className="grid grid-cols-2">
                   {([["left", "Align Left"], ["top", "Align Top"], ["center", "Align Center"], ["middle", "Align Middle"], ["right", "Align Right"], ["bottom", "Align Bottom"]] as const).map(([alignment, label]) => (
@@ -192,7 +198,7 @@ export function DrawingGroup({ editor }: { editor: SermonEditor }) {
 
       <RibbonMenu large icon={<QuickStylesIcon />} label="Quick Styles" disabled={none} title={hint ?? "Pick a ready-made fill, outline and effect"} panelClassName="p-2">
         {(close) => (
-          <div className="grid gap-1.5" style={{ gridTemplateColumns: "repeat(" + SHAPE_COLORS.length + ", auto)" }}>
+          <div className="grid gap-1.5" style={{ gridTemplateColumns: "repeat(" + editor.shapeColors.length + ", auto)" }}>
             {styleRows.flat().map((quickStyle) => (
               <button
                 key={quickStyle.id}
@@ -211,12 +217,13 @@ export function DrawingGroup({ editor }: { editor: SermonEditor }) {
 
       <RibbonStack className={cx("gap-0 [&_button]:h-5.75", none && "opacity-45")}>
         <RibbonMenu icon={<ShapeFillIcon />} label="Shape Fill" disabled={none} title={hint ?? "Color inside the selected shapes"} panelClassName="w-52">
-          {(close) => <ColorChoices noneLabel="No Fill" current={box?.fill} onPick={(fill) => style((current) => ({ ...current, fill }))} close={close} />}
+          {(close) => <ColorChoices themeColors={editor.themeColors} noneLabel="No Fill" current={box?.fill} onPick={(fill) => style((current) => ({ ...current, fill }))} close={close} />}
         </RibbonMenu>
         <RibbonMenu icon={<ShapeOutlineIcon />} label="Shape Outline" disabled={none} title={hint ?? "Color, weight and dashes of the selected shapes' edges"} panelClassName="w-52 max-h-[70vh] overflow-y-auto">
           {(close) => (
             <>
               <ColorChoices
+                themeColors={editor.themeColors}
                 noneLabel="No Outline"
                 current={box?.outlineColor}
                 onPick={(outlineColor) => style((current) => ({ ...current, outlineColor, outlineWidth: outlineColor ? current.outlineWidth ?? 1 : undefined }))}
@@ -273,5 +280,16 @@ export function DrawingGroup({ editor }: { editor: SermonEditor }) {
         </RibbonMenu>
       </RibbonStack>
     </RibbonGroup>
+  );
+}
+
+// Group, Ungroup and Regroup, as in PowerPoint's Arrange menu.
+function GroupMenuItems({ editor, run }: { editor: SermonEditor; run: (action: () => void) => void }) {
+  return (
+    <>
+      <button role="menuitem" className={MENU_ITEM_CLASS} disabled={!editor.canGroupSelection} onClick={() => run(editor.groupSelection)}>Group <span className="ml-auto text-faint">Ctrl+G</span></button>
+      <button role="menuitem" className={MENU_ITEM_CLASS} disabled={!editor.canUngroupSelection} onClick={() => run(editor.ungroupSelection)}>Ungroup <span className="ml-auto text-faint">Ctrl+Shift+G</span></button>
+      <button role="menuitem" className={MENU_ITEM_CLASS} disabled={!editor.canRegroup} onClick={() => run(editor.regroup)}>Regroup</button>
+    </>
   );
 }

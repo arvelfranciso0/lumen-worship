@@ -21,9 +21,10 @@ export const STAGE_CANVAS_SCREEN =
 export const STAGE_LINE_GAP_SCREEN = "gap-[2.2vh]";
 export const STAGE_CAPTION_BOTTOM_SCREEN = "4vh";
 
-// Lyrics with no color of their own, like Lumen's design: dark on the white background, white on any other.
+// Lyrics with no color of their own, like Lumen's design: dark on a light background, white on any other.
 export function lyricStyleOn(lyricStyle: LyricStyle, look: LookOption): LyricStyle {
-  return lyricStyle.color ? lyricStyle : { ...lyricStyle, color: look.id === WHITE_LOOK.id ? "#1a1a1a" : "#ffffff" };
+  const light = look.id === WHITE_LOOK.id || ("light" in look && !!look.light);
+  return lyricStyle.color ? lyricStyle : { ...lyricStyle, color: light ? "#1a1a1a" : "#ffffff" };
 }
 
 // Lyric size in pixels on a 1920-wide screen, which is what an outline's pixel width is meant for.

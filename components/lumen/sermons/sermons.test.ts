@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Sermon } from "../data";
 import {
-  createSermonId, filterSermons, isEmptySermonSlide, isSermonSongId, scriptureSlides, sermonAsSong, slideFitsByLookId, slideTextToLines, sortSermons,
+  createSermonId, filterSermons, isEmptySermonSlide, isSermonSongId, modifiedLabel, recentSermons, scriptureSlides, sermonAsSong, slideFitsByLookId, slideTextToLines, sortSermons,
 } from "./sermons.ts";
 
 function makeSermon(id: string, title: string, date: string, updatedAt = 0): Sermon {
@@ -64,4 +64,16 @@ test("each imported page takes its sermon's slide size, fit when not set", () =>
   assert.equal(fits.get("bg-page-1"), "fill");
   assert.equal(fits.get("bg-page-2"), "fit");
   assert.equal(fits.has("bg-unused"), false);
+});
+
+test("recent sermons are the last edited, newest first", () => {
+  const sermons = [makeSermon("sermon-a", "A", "2026-12-01", 10), makeSermon("sermon-b", "B", "", 30), makeSermon("sermon-c", "C", "2026-12-20", 20)];
+  assert.deepEqual(recentSermons(sermons, 2).map((sermon) => sermon.id), ["sermon-b", "sermon-c"]);
+});
+
+test("date modified reads today, yesterday, or the date", () => {
+  const now = new Date(2026, 11, 14, 15, 0).getTime();
+  assert.match(modifiedLabel(new Date(2026, 11, 14, 9, 5).getTime(), now), /^Today, 9:05\sAM$/);
+  assert.match(modifiedLabel(new Date(2026, 11, 13, 23, 30).getTime(), now), /^Yesterday, 11:30\sPM$/);
+  assert.equal(modifiedLabel(new Date(2026, 11, 9, 12, 0).getTime(), now), "Dec 9, 2026");
 });

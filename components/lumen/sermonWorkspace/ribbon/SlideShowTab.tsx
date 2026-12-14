@@ -18,7 +18,7 @@ export function showSermonLive(lumen: UseLumen, editor: SermonEditor, slideIndex
 // Starts the show at a slide, like F5 and Shift+F5 in PowerPoint.
 export function presentSermon(lumen: UseLumen, editor: SermonEditor, slideIndex: number) {
   showSermonLive(lumen, editor, slideIndex);
-  if (!lumen.isPresenting && lumen.state.presentCountdown === null) lumen.startPresenting();
+  if (!lumen.isPresenting) lumen.startPresenting();
 }
 
 // Slide Show: present from the start or from this slide, send a slide live, set up screens, and blank the screen.

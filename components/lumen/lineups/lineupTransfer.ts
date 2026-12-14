@@ -79,10 +79,11 @@ function sectionsFingerprint(sections: Section[]): unknown[] {
     (section.textBoxes ?? []).map((box) => [
       box.id, box.text, box.x, box.y, box.w, box.h, box.fontSize, box.align, box.color, !!box.bold, !!box.italic, box.font ?? "", box.placeholder ?? "",
       box.animation ?? "", !!box.appearOnNext, !!box.underline, !!box.strike, !!box.shadow, box.spacing ?? 0, box.runs ?? null,
-      box.paragraphs ?? null, box.columns ?? 1, box.textDirection ?? "", box.cellRuns ?? null,
+      box.paragraphs ?? null, box.columns ?? 1, box.textDirection ?? "", box.cellRuns ?? null, box.groupId ?? "",
     ]),
     section.animations ?? null,
     section.transition ? [section.transition.type, section.transition.durationMs] : null,
+    section.colorScheme ?? "",
     section.lines.map((_line, index) => (section.lineHighlights?.[index] ?? []).map((range) => [range.start, range.end, range.color])),
     section.lines.map((_line, index) => (section.lineChords?.[index] ?? []).map((mark) => [mark.at, mark.chord])),
   ]);

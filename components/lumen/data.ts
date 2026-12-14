@@ -103,6 +103,8 @@ export type Section = {
   animations?: SlideAnimation[];
   // How this slide comes onto the screen; unset uses the transition chosen for every slide.
   transition?: SlideTransition;
+  // The theme colors its shapes, tables and color pickers use (a COLOR_SCHEMES id); unset is Office.
+  colorScheme?: string;
 };
 
 export type SlideTransition = { type: TransitionType; durationMs: number };
@@ -211,6 +213,8 @@ export type SlideTextBox = {
   merges?: CellMerge[];
   // Each cell's runs, row by row, as runs are for a box's text.
   cellRuns?: TextRun[][][];
+  // Boxes sharing a group id are selected, moved and resized together.
+  groupId?: string;
 };
 
 export type CellMerge = { row: number; column: number; rows: number; columns: number };
@@ -403,6 +407,8 @@ export type Look = {
   framing?: BackgroundFraming;
   // How much it is darkened for readable text, 0 to MAX_BACKGROUND_DIM; merged in from state.backgroundDim.
   dim?: number;
+  // A light background, so text without its own color is dark on it.
+  light?: boolean;
 };
 
 export const MAX_BACKGROUND_DIM = 1;

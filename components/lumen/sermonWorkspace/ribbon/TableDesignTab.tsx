@@ -4,7 +4,7 @@ import { cx } from "../../cx";
 import type { SlideTextBox } from "../../data";
 import { OUTLINE_DASHES, OUTLINE_WEIGHTS, SHAPE_EFFECTS } from "../../sermons/slideShapes";
 import {
-  cellRectAt, shadeTableCells, TABLE_BORDER_CHOICES, TABLE_OPTION_LABELS, TABLE_STYLES, tableCellLook, tableOptionsOf, withTableStyle,
+  cellRectAt, shadeTableCells, TABLE_BORDER_CHOICES, TABLE_OPTION_LABELS, tableStylesFor, tableCellLook, tableOptionsOf, withTableStyle,
   type TableStyleChoice,
 } from "../../sermons/slideTables";
 import type { SermonEditor } from "../useSermonEditor";
@@ -51,7 +51,8 @@ export function TableDesignTab({ editor }: { editor: SermonEditor }) {
   const typingCell = editor.editingBoxId === table.id ? editor.tableCell : null;
   // Shading works on the picked cells, the cell being typed in, or the whole table.
   const shadeArea = editor.tableRange ?? (typingCell ? cellRectAt(table, typingCell.row, typingCell.column) : null);
-  const activeStyle = TABLE_STYLES.findIndex((choice) => choice.color === table.fill && choice.look === (table.tableLook ?? "medium"));
+  const tableStyles = tableStylesFor(editor.shapeColors);
+  const activeStyle = tableStyles.findIndex((choice) => choice.color === table.fill && choice.look === (table.tableLook ?? "medium"));
 
   return (
     <>
@@ -73,7 +74,7 @@ export function TableDesignTab({ editor }: { editor: SermonEditor }) {
 
       <RibbonGroup label="Table Styles">
         <RibbonGallery label="Table styles" columns={7} activeIndex={activeStyle} tall>
-          {TABLE_STYLES.map((choice, choiceIndex) => (
+          {tableStyles.map((choice, choiceIndex) => (
             <button
               key={choice.id}
               onClick={() => change((box) => withTableStyle(box, choice))}
@@ -96,6 +97,7 @@ export function TableDesignTab({ editor }: { editor: SermonEditor }) {
           <RibbonMenu icon={<ShapeFillIcon />} label="Shading" title={shadeArea ? "Shade the cells you picked or are typing in" : "Shade every cell (type in a cell, or drag across cells, to shade only those)"} panelClassName="w-52">
             {(close) => (
               <ColorChoices
+                themeColors={editor.themeColors}
                 noneLabel={shadeArea ? "No Fill" : "Table Style Colors"}
                 current={shadeArea ? table.cellFills?.[shadeArea.top]?.[shadeArea.left] || undefined : undefined}
                 onPick={(color) => change((box) => shadeTableCells(box, shadeArea, color ?? ""))}
@@ -135,7 +137,7 @@ export function TableDesignTab({ editor }: { editor: SermonEditor }) {
           panelClassName="w-52"
         >
           {(close) => (
-            <ColorChoices noneLabel="Automatic" current={table.color} onPick={(color) => change((box) => ({ ...box, color: color ?? editor.textColor }))} close={close} />
+            <ColorChoices themeColors={editor.themeColors} noneLabel="Automatic" current={table.color} onPick={(color) => change((box) => ({ ...box, color: color ?? editor.textColor }))} close={close} />
           )}
         </RibbonMenu>
       </RibbonGroup>
@@ -173,6 +175,7 @@ export function TableDesignTab({ editor }: { editor: SermonEditor }) {
           <RibbonMenu icon={<ShapeOutlineIcon />} label="Pen Color" panelClassName="w-52">
             {(close) => (
               <ColorChoices
+                themeColors={editor.themeColors}
                 noneLabel="No Border"
                 current={table.outlineColor}
                 onPick={(color) => change((box) => (color ? { ...box, outlineColor: color, tableBorders: box.tableBorders === "none" ? "all" : box.tableBorders } : { ...box, tableBorders: "none" }))}

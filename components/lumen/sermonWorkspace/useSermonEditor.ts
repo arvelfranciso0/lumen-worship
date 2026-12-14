@@ -3,10 +3,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CharStyle, LookOption, LyricStyle, ParagraphFormat, Section, Sermon, SlideAnimation, SlideFit, SlideShape, SlideTextBox, TextAlign } from "../data";
 import { createTextBoxId, designFromPlain, linesFromTextBoxes, newTextBox, nextBoxTop } from "../sermons/slideDesign";
-import { newShapeBox, newTableBox } from "../sermons/slideShapes";
+import { newShapeBox, newTableBox, shapeChoicesOf } from "../sermons/slideShapes";
+import { schemeOfSections, shapeColorsOf, themeColorRow } from "../sermons/themeColors";
 import { cellFormatBox, cellRectAt, expandToMerges, styleTableCells, type CellRect } from "../sermons/slideTables";
 import { animationsOf, buildTimeline, createAnimationId, syncBlankAnimations } from "../sermons/slideAnimation";
 import { moveElement } from "../stage/stageLayout";
+import { canGroup, canUngroup, groupBoxes, groupMemberIds, ungroupBoxes, withNewGroupIds, withoutLoneGroups } from "../sermons/slideGroups";
 import { adjustForEdit, boxCharStyle, paragraphSpan, styleOver, wordAround, type CaseChange, type RichValue } from "../sermons/richText";
 import {
   alignWholeBox, caseTextRange, caseWholeBox, formatBoxParagraphs, formatTextRange, formatWholeBox, paragraphSummary, rangeFormat,
@@ -39,6 +41,8 @@ export type SlideDisplay = {
   boxTextColor?: string;
   // Whether F5 and Present commands put this document on screen.
   canPresent: boolean;
+  // Whether a background is a slide's own (an imported page or picture), so new slides don't take it.
+  isPage: (lookId: string) => boolean;
 };
 
 // What the editor edits: a sermon, or a song's unsaved draft.
@@ -321,9 +325,10 @@ export function useSlideEditor(source: SlideSource) {
   const insertSlides = useCallback((sections: Section[], atIndex?: number) => {
     if (sections.length === 0) return;
     const insertAt = atIndex ?? (slides.length === 0 ? 0 : slideIndex + 1);
-    updateSlides((previous) => [...previous.slice(0, insertAt), ...sections.map((added) => slideDraftOf(added)), ...previous.slice(insertAt)]);
+    const tagged = sections.map((added) => (added.colorScheme || !section?.colorScheme ? added : { ...added, colorScheme: section.colorScheme }));
+    updateSlides((previous) => [...previous.slice(0, insertAt), ...tagged.map((added) => slideDraftOf(added)), ...previous.slice(insertAt)]);
     goToSlide(insertAt);
-  }, [slides.length, slideIndex, updateSlides, goToSlide]);
+  }, [slides.length, slideIndex, updateSlides, goToSlide, section]);
 
   // Pastes copied slides after the last selected one.
   const pasteSlides = useCallback((sections: Section[]) => {
@@ -359,6 +364,11 @@ export function useSlideEditor(source: SlideSource) {
   }, [slides, insertSlides]);
 
   // ---- Text boxes ----
+
+  // The theme colors: this slide's scheme, or the one the other slides use.
+  const colorScheme = useMemo(() => schemeOfSections(slides.map((slide) => slide.section), section), [slides, section]);
+  const shapeColors = useMemo(() => shapeChoicesOf(shapeColorsOf(colorScheme)), [colorScheme]);
+  const themeColors = useMemo(() => themeColorRow(colorScheme), [colorScheme]);
 
   const designed = !!section && section.textBoxes !== undefined;
   const boxes = useMemo(() => section?.textBoxes ?? [], [section]);
@@ -400,12 +410,12 @@ export function useSlideEditor(source: SlideSource) {
 
   // Adds a shape in the middle of the slide and selects it.
   const addShape = useCallback((shape: SlideShape) => {
-    const box = newShapeBox(shape, textColor);
+    const box = newShapeBox(shape, textColor, shapeColors[0]);
     setBoxes((previous) => [...previous, box]);
     setSelectedBoxIds([box.id]);
     setEditingBoxId(null);
     setSlideFocusRun((run) => run + 1);
-  }, [setBoxes, textColor]);
+  }, [setBoxes, textColor, shapeColors]);
 
   // Places a stored picture in the middle of the slide; aspect is its width over height in slide percentages.
   const addPicture = useCallback((imageId: string, aspect: number) => {
@@ -424,12 +434,12 @@ export function useSlideEditor(source: SlideSource) {
 
   // Adds an empty table and starts typing in its first cell.
   const addTable = useCallback((rows: number, columns: number) => {
-    const box = newTableBox(rows, columns, textColor);
+    const box = newTableBox(rows, columns, textColor, shapeColors[0].color);
     setBoxes((previous) => [...previous, box]);
     setSelectedBoxIds([box.id]);
     setActiveCell({ boxId: box.id, row: 0, column: 0 });
     setEditingBoxId(box.id);
-  }, [setBoxes, textColor]);
+  }, [setBoxes, textColor, shapeColors]);
 
   const tableBox = selectedBoxes.length === 1 && selectedBox?.table ? selectedBox : null;
   const tableCell = tableBox && activeCell?.boxId === tableBox.id
@@ -468,7 +478,7 @@ export function useSlideEditor(source: SlideSource) {
   const addCopies = useCallback((sources: SlideTextBox[], sourceAnimations: SlideAnimation[], offset: number) => {
     if (!section || sources.length === 0) return;
     const existing = section.textBoxes ?? designFromPlain(section, textColor);
-    const copies = sources.map((box) => ({ ...moveElement(box, offset, offset), id: createTextBoxId() }));
+    const copies = withNewGroupIds(sources.map((box) => ({ ...moveElement(box, offset, offset), id: createTextBoxId() })));
     const copyIds = new Map(sources.map((box, boxIndex) => [box.id, copies[boxIndex].id]));
     const copiedAnimations = sourceAnimations
       .filter((animation) => animation.kind !== "blank" && copyIds.has(animation.boxId))
@@ -518,7 +528,7 @@ export function useSlideEditor(source: SlideSource) {
   }, [setBoxes]);
 
   const removeBoxes = useCallback((boxIds: string[]) => {
-    setBoxes((previous) => previous.filter((box) => !boxIds.includes(box.id)));
+    setBoxes((previous) => withoutLoneGroups(previous.filter((box) => !boxIds.includes(box.id))));
     setSelectedBoxIds([]);
     setEditingBoxId(null);
   }, [setBoxes]);
@@ -684,16 +694,51 @@ export function useSlideEditor(source: SlideSource) {
     if (boxId !== editingBoxId) setEditingBoxId(null);
   }, [editingBoxId]);
 
-  // Shift- or Ctrl-click: adds a box to the selection, or takes it out.
+  // Shift- or Ctrl-click: adds a box (with the rest of its group) to the selection, or takes it out.
   const toggleBoxSelection = useCallback((boxId: string) => {
-    setSelectedBoxIds((previous) => (previous.includes(boxId) ? previous.filter((selectedId) => selectedId !== boxId) : [...previous, boxId]));
+    const members = groupMemberIds(boxes, boxId);
+    setSelectedBoxIds((previous) => (previous.includes(boxId)
+      ? previous.filter((selectedId) => !members.includes(selectedId))
+      : [...previous.filter((selectedId) => !members.includes(selectedId)), ...members]));
     setEditingBoxId(null);
-  }, []);
+  }, [boxes]);
 
   const selectBoxes = useCallback((boxIds: string[]) => {
     setSelectedBoxIds(boxIds);
     setEditingBoxId(null);
   }, []);
+
+  // ---- Groups ----
+
+  // The boxes last ungrouped on this slide, for Regroup.
+  const [ungrouped, setUngrouped] = useState<{ key: string; boxIds: string[] } | null>(null);
+  const regroupIds = ungrouped && ungrouped.key === currentKey
+    ? ungrouped.boxIds.filter((boxId) => boxes.some((box) => box.id === boxId)) : [];
+  const canGroupSelection = canGroup(boxes, selectedBoxIds);
+  const canUngroupSelection = canUngroup(boxes, selectedBoxIds);
+  const canRegroup = regroupIds.length > 1 && selectedBoxIds.some((boxId) => regroupIds.includes(boxId)) && canGroup(boxes, regroupIds);
+
+  const groupIds = (boxIds: string[]) => {
+    if (!canGroup(boxes, boxIds)) return;
+    const result = groupBoxes(boxes, boxIds);
+    setBoxes(() => result.boxes);
+    setSelectedBoxIds(result.memberIds);
+    setEditingBoxId(null);
+  };
+  const groupSelection = () => groupIds(selectedBoxIds);
+  const ungroupSelection = () => {
+    if (!canUngroupSelection || !currentKey) return;
+    const result = ungroupBoxes(boxes, selectedBoxIds);
+    setBoxes(() => result.boxes);
+    setSelectedBoxIds(result.memberIds);
+    setEditingBoxId(null);
+    setUngrouped({ key: currentKey, boxIds: result.memberIds });
+  };
+  const regroup = () => {
+    if (!canRegroup) return;
+    groupIds(regroupIds);
+    setUngrouped(null);
+  };
 
   // ---- Animations ----
 
@@ -769,8 +814,10 @@ export function useSlideEditor(source: SlideSource) {
     documentId: source.id, display, openTab: source.openTab, textColor, info, slides, slideIndex, current, section, designed,
     flush, discard, goToSlide, updateInfo, updateSlides, updateSection, insertSlides, duplicateSlides, pasteSlides, deleteSlides, moveSlides,
     selectedSlideIndexes, selectAllSlides, toggleSlideSelection, selectSlideRange,
+    colorScheme, shapeColors, themeColors,
     boxes, selectedBox, selectedBoxId, selectedBoxIds, selectedBoxes, editingBoxId, setEditingBoxId,
-    selectBox: selectBoxWithAnimation, toggleBoxSelection, selectBoxes, plainSelectedFontSize, selectPlainText, styleSelection, styleBoxes, formatBox, slideFocusRun,
+    selectBox: selectBoxWithAnimation, toggleBoxSelection, selectBoxes,
+    canGroupSelection, canUngroupSelection, canRegroup, groupSelection, ungroupSelection, regroup, plainSelectedFontSize, selectPlainText, styleSelection, styleBoxes, formatBox, slideFocusRun,
     textSelection: liveSelection, setTextSelection, setEditedText, pendingStyle: shownPending, charFormat, paragraphFormat,
     formatCharacters, toggleFormat, clearFormatting, formatParagraphs, alignText, changeTextCase,
     designCurrent, setBoxes, updateBox, updateBoxes, addTextBox, addShape, addPicture, addTable, tableBox, tableCell, setActiveCell, changeTable, tableRange, setCellRange, tableTool, setTableTool, pasteBoxes, arrangeBoxes, removeBoxes, duplicateBoxes,

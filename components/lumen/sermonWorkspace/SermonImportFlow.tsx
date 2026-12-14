@@ -17,7 +17,7 @@ export function useSermonImportFlow(lumen: UseLumen) {
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const open = (sermonId: string) => patch({ openSermonId: sermonId, sermonSlideIndex: 0 });
+  const open = (sermonId: string) => patch({ openSermonId: sermonId, sermonSlideIndex: 0, sermonRibbonTab: "home" });
 
   const finish = async (fileName: string, contents: LineupFileContents, mode: SermonImportMode) => {
     setBusy(true);

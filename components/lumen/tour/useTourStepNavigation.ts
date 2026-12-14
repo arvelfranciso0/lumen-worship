@@ -94,7 +94,7 @@ export function useTourStepNavigation(lumen: UseLumen) {
   // Escape leaves the tour before it does anything else, except ending a show.
   const finishRef = useRef(finish);
   useEffect(() => { finishRef.current = finish; });
-  const escapeEndsTour = !!state.tourMode && !state.presenting && state.presentCountdown === null && !state.confirmDialog;
+  const escapeEndsTour = !!state.tourMode && !state.presenting && !state.confirmDialog;
   useEffect(() => {
     if (!escapeEndsTour) return;
     const onKey = (keyboardEvent: KeyboardEvent) => {

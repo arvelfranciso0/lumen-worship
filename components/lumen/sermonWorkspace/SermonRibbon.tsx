@@ -16,6 +16,7 @@ import type { SlideImport } from "./useSlideImport";
 import type { SermonEditor } from "./useSermonEditor";
 
 const RIBBON_TABS: RibbonTab<SermonRibbonTab>[] = [
+  { id: "file", label: "File", backstage: true },
   { id: "home", label: "Home" },
   { id: "insert", label: "Insert" },
   { id: "design", label: "Design" },
@@ -43,7 +44,7 @@ export function SermonRibbon({ lumen, editor, slideImport, hasVideo, paneOpen, o
 
   return (
     <Ribbon label="Ribbon" tabs={tabs} activeTab={activeTab} onSelect={(tabId) => patch({ sermonRibbonTab: tabId })}>
-      {activeTab === "home" && <HomeTab editor={editor} drawing />}
+      {activeTab === "home" && <HomeTab lumen={lumen} editor={editor} drawing />}
       {activeTab === "insert" && <InsertTab lumen={lumen} editor={editor} slideImport={slideImport} tables />}
       {activeTab === "design" && <DesignTab lumen={lumen} editor={editor} themes={sermonThemeChoice(lumen, editor)} />}
       {activeTab === "transitions" && <TransitionsTab lumen={lumen} editor={editor} />}

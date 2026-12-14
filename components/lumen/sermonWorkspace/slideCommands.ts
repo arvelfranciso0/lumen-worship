@@ -5,7 +5,8 @@ import type { SlideTextBox } from "../data";
 import {
   CLIP_MIME, clipBoxes, clipSlides, copyBoxFormat, sermonClipboard, type SermonClip,
 } from "../sermons/sermonClipboard";
-import { slideFromLayout, type SlideLayoutId } from "../sermons/slideDesign";
+import type { SlideLayoutId } from "../sermons/slideDesign";
+import { masterOf, slideFromMaster } from "../sermons/slideMaster";
 import { stepSizeInPoints } from "../sermons/richText";
 import type { MenuEntry } from "./ContextMenu";
 import { presentSermon, showSermonLive } from "./ribbon/SlideShowTab";
@@ -23,8 +24,13 @@ export const MAX_FONT_SIZE = 40;
 export const stepFontSize = (size: number, direction: 1 | -1) => stepSizeInPoints(size, direction, MIN_FONT_SIZE, MAX_FONT_SIZE);
 
 // Adds a slide in the given layout after the selected one.
+// The design new slides take: what most of this document's slides share, like PowerPoint's slide master.
+export function masterOfEditor(editor: SermonEditor) {
+  return masterOf(editor.slides.map((slide) => slide.section), editor.textColor, editor.display.isPage);
+}
+
 export function addSlideWithLayout(editor: SermonEditor, layoutId: SlideLayoutId) {
-  editor.insertSlides([slideFromLayout(layoutId, "Slide " + (editor.slides.length + 1), editor.textColor)]);
+  editor.insertSlides([slideFromMaster(layoutId, "Slide " + (editor.slides.length + 1), masterOfEditor(editor))]);
 }
 
 // Puts a copy on the system clipboard too: through the copy event when there is one, so other apps get the words.
@@ -177,6 +183,10 @@ export function boxMenuEntries(lumen: UseLumen, editor: SermonEditor, boxes: Sli
     },
     { label: "Duplicate", shortcut: "Ctrl+D", onSelect: () => editor.duplicateBoxes(boxIds) },
     { label: "Delete", shortcut: "Del", danger: true, onSelect: () => editor.removeBoxes(boxIds) },
+    "separator",
+    { label: "Group", shortcut: "Ctrl+G", disabled: !editor.canGroupSelection, onSelect: editor.groupSelection },
+    { label: "Ungroup", shortcut: "Ctrl+Shift+G", disabled: !editor.canUngroupSelection, onSelect: editor.ungroupSelection },
+    { label: "Regroup", disabled: !editor.canRegroup, onSelect: editor.regroup },
     "separator",
     { label: "Bring to Front", shortcut: "Ctrl+Shift+]", onSelect: () => editor.arrangeBoxes(boxIds, "front") },
     { label: "Bring Forward", onSelect: () => editor.arrangeBoxes(boxIds, "forward") },

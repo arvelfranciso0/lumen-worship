@@ -25,7 +25,7 @@ export function PreviewPanel({ lumen, breakpoint }: { lumen: UseLumen; breakpoin
     state, patch, go, cur, nxt, prv, idx, hidden, look, allLooks, lyricFamily,
     outputAspectRatio, boundaryPrevLabel, boundaryNextLabel, startPresenting,
     canGoNext, canGoPrev, atEndOverflow, atStartOverflow, slideCount, isPresenting,
-    stopPresenting, presentCountdown,
+    stopPresenting,
   } = lumen;
 
   const isMobile = breakpoint === "mobile";
@@ -129,7 +129,6 @@ export function PreviewPanel({ lumen, breakpoint }: { lumen: UseLumen; breakpoin
           presentButton={
             <PresentButton
               isPresenting={isPresenting}
-              presentCountdown={presentCountdown}
               startPresenting={startPresenting}
               stopPresenting={stopPresenting}
             />

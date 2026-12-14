@@ -16,6 +16,7 @@ import { moveElement } from "../stage/stageLayout";
 import { boxOnDefaultBackground, PLAIN_TEXT_AREA, resizeBoxFrom, type BoxEdges } from "../sermons/slideDesign";
 import { fitForLines, lyricStyleOn, STAGE_FONT_SIZE_RATIO } from "../presentation/stage";
 import { snapBox, type GapArrow, type GuideLine, type GuideRect } from "../sermons/slideGuides";
+import { boundsOf, groupIdOf, groupMemberIds, scaleIntoBounds, selectedGroupId } from "../sermons/slideGroups";
 import { stepLabels } from "./animationParts";
 import { ContextMenu, menuPositionOf, type MenuEntry, type MenuPosition } from "./ContextMenu";
 import { alongBox, boxTextStyle } from "./canvasHelpers";
@@ -38,22 +39,17 @@ type CanvasMenu =
 
 // origins holds every box being moved as it was when the drag began; a resize has just one.
 // least is how small a table being resized may get, measured from its words when the drag began.
-type Drag = { edges: BoxEdges | null; startX: number; startY: number; origins: SlideTextBox[]; moved: boolean; least?: { w: number; h: number } };
+// pickOnClick is the box of a selected group that a click without a drag selects on its own.
+type Drag = {
+  edges: BoxEdges | null; startX: number; startY: number; origins: SlideTextBox[]; moved: boolean;
+  least?: { w: number; h: number }; pickOnClick?: string;
+};
 // A press on a plain slide's text, which becomes a box drag once the pointer moves.
 type PlainDrag = { edges: BoxEdges | null; startX: number; startY: number };
 // A drag across empty slide that selects the boxes it fully covers; base stays selected when Shift or Ctrl is held.
 type Marquee = { startX: number; startY: number; base: string[] };
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
-
-// The rectangle around a group of boxes.
-function boundsOf(boxes: GuideRect[]): GuideRect {
-  const left = Math.min(...boxes.map((box) => box.x));
-  const top = Math.min(...boxes.map((box) => box.y));
-  const right = Math.max(...boxes.map((box) => box.x + box.w));
-  const bottom = Math.max(...boxes.map((box) => box.y + box.h));
-  return { x: left, y: top, w: right - left, h: bottom - top };
-}
 
 const HANDLES: { edges: BoxEdges; className: string; cursor: string }[] = [
   { edges: { top: true, left: true }, className: "-left-1.5 -top-1.5", cursor: "cursor-nwse-resize" },
@@ -324,10 +320,16 @@ export function SlideCanvas({ lumen, editor, showStepBadges }: { lumen: UseLumen
 
   if (!section) return null;
   const look = slideLookOf(lumen, display, section);
+  // A whole selected group gets one frame with handles; a box picked inside a group shows the group's outline.
+  const selectedGroup = selectedGroupId(boxes, selectedBoxIds);
+  const framedGroup = selectedGroup ?? (selectedBoxIds.length === 1 ? groupIdOf(boxes, selectedBoxIds[0]) : null);
+  const framedMembers = framedGroup ? boxes.filter((box) => box.groupId === framedGroup) : [];
+  const groupFrame = framedMembers.length > 1 ? { members: framedMembers, bounds: boundsOf(framedMembers) } : null;
   const shownBox = (box: SlideTextBox) => (section.lookId || !display.adaptTextToTheme ? box : boxOnDefaultBackground(box, display.boxTextColor ?? display.textColor));
   const plainShown = designed ? section : shownSection(section, display);
 
-  // Clicking a box selects it (Shift or Ctrl adds it to the selection); dragging moves every selected box.
+  // Clicking a box selects it, or its whole group (Shift or Ctrl adds to the selection); dragging moves every selected box.
+  // Clicking a box of a selected group picks it on its own, as in PowerPoint.
   const startDrag = (pointerEvent: React.PointerEvent, box: SlideTextBox, edges: BoxEdges | null) => {
     pointerEvent.stopPropagation();
     if (pointerEvent.button !== 0) return;
@@ -344,13 +346,22 @@ export function SlideCanvas({ lumen, editor, showStepBadges }: { lumen: UseLumen
     }
     if (editingBoxId === box.id && !edges) return;
     pointerEvent.preventDefault();
+    const members = groupMemberIds(boxes, box.id);
+    const childPicked = members.length > 1 && selectedBoxIds.length > 0 && selectedBoxIds.length < members.length
+      && selectedBoxIds.every((selectedId) => members.includes(selectedId));
+    const picksGroup = !edges && members.length > 1 && !childPicked;
     const movesGroup = !edges && selectedBoxIds.includes(box.id) && selectedBoxes.length > 1;
-    if (!movesGroup) editor.selectBox(box.id);
+    if (!movesGroup) {
+      if (picksGroup) editor.selectBoxes([...members.filter((memberId) => memberId !== box.id), box.id]);
+      else editor.selectBox(box.id);
+    }
     slideRef.current?.focus({ preventScroll: true });
-    const origins = movesGroup ? selectedBoxes : [box];
+    const origins = movesGroup ? selectedBoxes : picksGroup ? boxes.filter((other) => members.includes(other.id)) : [box];
+    const groupWasSelected = movesGroup && selectedGroupId(boxes, selectedBoxIds) === groupIdOf(boxes, box.id);
     dragRef.current = {
       edges, startX: pointerEvent.clientX, startY: pointerEvent.clientY, origins, moved: false,
       least: edges && box.table ? tableLeastSize(box, pointerEvent.currentTarget.parentElement) : undefined,
+      pickOnClick: groupWasSelected ? box.id : undefined,
     };
     pointerEvent.currentTarget.setPointerCapture(pointerEvent.pointerId);
   };
@@ -378,6 +389,16 @@ export function SlideCanvas({ lumen, editor, showStepBadges }: { lumen: UseLumen
     drag.moved = true;
     const movingIds = drag.origins.map((box) => box.id);
     const others = boxes.filter((box) => !movingIds.includes(box.id));
+    if (drag.edges && drag.origins.length > 1) {
+      // A group stretches as one rectangle, each box keeping its place inside it.
+      const from = boundsOf(drag.origins);
+      const to = resizeBoxFrom(from, drag.edges, deltaX, deltaY);
+      const met = snapBox(to, others, false);
+      setGuides(met.lines.length > 0 ? { lines: met.lines, gaps: [] } : null);
+      const originsById = new Map(drag.origins.map((box) => [box.id, box]));
+      editor.updateBoxes(movingIds, (box) => scaleIntoBounds(originsById.get(box.id) ?? box, from, to));
+      return;
+    }
     if (drag.edges) {
       // Resizing only shows the lines the box meets; a turned box resizes along its own sides.
       const origin = drag.origins[0];
@@ -404,8 +425,19 @@ export function SlideCanvas({ lumen, editor, showStepBadges }: { lumen: UseLumen
   };
 
   const endDrag = () => {
+    const drag = dragRef.current;
     dragRef.current = null;
     setGuides(null);
+    if (drag && !drag.moved && drag.pickOnClick) editor.selectBox(drag.pickOnClick);
+  };
+
+  // Dragging a handle of a selected group's frame resizes the whole group.
+  const startGroupResize = (pointerEvent: React.PointerEvent, members: SlideTextBox[], edges: BoxEdges) => {
+    pointerEvent.stopPropagation();
+    if (pointerEvent.button !== 0) return;
+    pointerEvent.preventDefault();
+    dragRef.current = { edges, startX: pointerEvent.clientX, startY: pointerEvent.clientY, origins: members, moved: false };
+    pointerEvent.currentTarget.setPointerCapture(pointerEvent.pointerId);
   };
 
   // Dragging the round handle above a box turns it around its middle; Shift keeps to 15° steps.
@@ -501,9 +533,11 @@ export function SlideCanvas({ lumen, editor, showStepBadges }: { lumen: UseLumen
     };
     if (area.w + area.h < 0.6) return;
     setMarquee(area);
-    const covered = boxes
+    const inside = boxes
       .filter((box) => box.x >= area.x && box.y >= area.y && box.x + box.w <= area.x + area.w && box.y + box.h <= area.y + area.h)
       .map((box) => box.id);
+    // A group is picked only when the rectangle covers all of it.
+    const covered = inside.filter((boxId) => groupMemberIds(boxes, boxId).every((memberId) => inside.includes(memberId)));
     editor.selectBoxes([...new Set([...start.base, ...covered])]);
   };
 
@@ -665,8 +699,7 @@ export function SlideCanvas({ lumen, editor, showStepBadges }: { lumen: UseLumen
           setMenu({ kind: "background", position: menuPositionOf(mouseEvent) });
         }}
         className={cx(
-          "relative overflow-hidden bg-black outline-none select-none shadow-[0_6px_28px_rgba(0,0,0,.35)] ring-1 ring-border2",
-          "focus-visible:ring-2 focus-visible:ring-accent", lyricFamily
+          "relative overflow-hidden bg-black outline-none select-none shadow-[0_6px_28px_rgba(0,0,0,.35)] ring-1 ring-border2", lyricFamily
         )}
         style={{ width: "min(100cqw, calc(100cqh * " + outputAspectRatio + "))", aspectRatio: outputAspectRatio, containerType: "size" }}
       >
@@ -714,6 +747,7 @@ export function SlideCanvas({ lumen, editor, showStepBadges }: { lumen: UseLumen
           )}
           {designed && !preview && boxes.map((box) => {
             const isSelected = selectedBoxIds.includes(box.id);
+            const inSelectedGroup = isSelected && !!selectedGroup;
             const isEditing = box.id === editingBoxId;
             const shaped = hasShape(box) || !!box.table;
             const boxLabels = showStepBadges ? [...new Set(animations
@@ -740,7 +774,8 @@ export function SlideCanvas({ lumen, editor, showStepBadges }: { lumen: UseLumen
                 className={cx(
                   "absolute touch-none",
                   painterSourceId ? "cursor-copy" : isEditing ? "cursor-text" : "cursor-move",
-                  isSelected ? "outline-[1.5px] outline-accent z-10"
+                  inSelectedGroup ? "outline-1 outline-dashed outline-accent/70 z-10"
+                    : isSelected ? "outline-[1.5px] outline-accent z-10"
                     : shaped ? "hover:outline-1 hover:outline-dashed hover:outline-neutral-400/90"
                       : "outline-1 outline-dashed outline-neutral-400/45 hover:outline-neutral-400/90"
                 )}
@@ -831,6 +866,24 @@ export function SlideCanvas({ lumen, editor, showStepBadges }: { lumen: UseLumen
               </div>
             );
           })}
+          {designed && !preview && groupFrame && (
+            <div
+              aria-hidden="true"
+              className={cx("absolute z-[15] pointer-events-none", selectedGroup ? "outline-[1.5px] outline-accent" : "outline-1 outline-dashed outline-accent/60")}
+              style={{ left: groupFrame.bounds.x + "%", top: groupFrame.bounds.y + "%", width: groupFrame.bounds.w + "%", height: groupFrame.bounds.h + "%" }}
+            >
+              {selectedGroup && HANDLES.map((handle) => (
+                <span
+                  key={handle.className}
+                  onPointerDown={(pointerEvent) => startGroupResize(pointerEvent, groupFrame.members, handle.edges)}
+                  onPointerMove={continueDrag}
+                  onPointerUp={endDrag}
+                  onPointerCancel={endDrag}
+                  className={cx("absolute w-2.5 h-2.5 bg-white border border-accent rounded-full touch-none pointer-events-auto", handle.className, handle.cursor)}
+                />
+              ))}
+            </div>
+          )}
           {guides && <SnapGuides lines={guides.lines} gaps={guides.gaps} />}
           {marquee && (
             <div

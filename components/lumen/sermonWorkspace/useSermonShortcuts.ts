@@ -10,10 +10,11 @@ import type { SlideImport } from "./useSlideImport";
 import type { UseLumen } from "../useLumen";
 
 const TEXT_FIELD_TAGS = /^(INPUT|TEXTAREA|SELECT)$/;
+const BACKSTAGE_SELECTOR = "[data-sermon-backstage]";
 
 // Where Ctrl+X/C/V act: the slide list, the slide, or nowhere when text is being typed or a dialog is open.
 function clipboardPlaceOf(root: HTMLElement | null): ClipboardPlace | null {
-  if (!root || document.querySelector("[role=dialog]")) return null;
+  if (!root || document.querySelector("[role=dialog]") || root.querySelector(BACKSTAGE_SELECTOR)) return null;
   const active = document.activeElement as HTMLElement | null;
   if (active && (active.isContentEditable || TEXT_FIELD_TAGS.test(active.tagName))) return null;
   if (active?.closest("[data-sermon-slides]")) return "slides";
@@ -21,7 +22,7 @@ function clipboardPlaceOf(root: HTMLElement | null): ClipboardPlace | null {
   return null;
 }
 
-// PowerPoint's keys in the Sermons tab: cut, copy and paste boxes and slides, F5 / Shift+F5, Ctrl+M and Ctrl+S.
+// PowerPoint's keys in the Sermons tab: cut, copy and paste boxes and slides, F5 / Shift+F5, Ctrl+M, Ctrl+G / Ctrl+Shift+G and Ctrl+S.
 export function useSermonShortcuts(
   lumen: UseLumen, editor: SermonEditor, slideImport: SlideImport, rootRef: React.RefObject<HTMLElement | null>,
   // Undo and redo for an editor with its own history (the song editor's draft) instead of the app's.
@@ -60,7 +61,7 @@ export function useSermonShortcuts(
 
     // Runs before the app's own keys, so F5 presents this sermon rather than whatever is loaded.
     const onKeyDown = (keyEvent: KeyboardEvent) => {
-      if (document.querySelector("[role=dialog]")) return;
+      if (document.querySelector("[role=dialog]") || rootRef.current?.querySelector(BACKSTAGE_SELECTOR)) return;
       const { lumen: currentLumen, editor: current, history: ownHistory } = latestRef.current;
       const isCommand = keyEvent.ctrlKey || keyEvent.metaKey;
       const active = document.activeElement as HTMLElement | null;
@@ -77,6 +78,9 @@ export function useSermonShortcuts(
         presentSermon(currentLumen, current, keyEvent.shiftKey ? current.slideIndex : 0);
       } else if (isCommand && !keyEvent.shiftKey && !keyEvent.altKey && key === "m" && !inField) {
         addSlideWithLayout(current, "titleContent");
+      } else if (isCommand && !keyEvent.altKey && key === "g" && current.selectedBoxes.length > 0 && clipboardPlaceOf(rootRef.current) === "canvas") {
+        if (keyEvent.shiftKey) current.ungroupSelection();
+        else current.groupSelection();
       } else if (isCommand && !keyEvent.altKey && key === "s") {
         current.flush();
       } else {

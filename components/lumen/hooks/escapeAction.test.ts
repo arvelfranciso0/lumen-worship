@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { resolveEscape } from "./escapeAction.ts";
 
 const IDLE = {
-  presenting: false, presentCountdown: null, confirmDialog: null, globalSearchOpen: false, hotkeysOpen: false,
+  presenting: false, confirmDialog: null, globalSearchOpen: false, hotkeysOpen: false,
   lineupItemDialog: null, lineupModalOpen: false, songEditorOpen: false, bibleTranslationsPanelOpen: false, settingsOpen: false, sidebarDrawerOpen: false,
 };
 
@@ -24,7 +24,6 @@ test("search closes from its own box, but the editor panels stay open and keep t
   assert.equal(resolveEscape({ ...IDLE, songEditorOpen: true }, false).kind, "none");
 });
 
-test("the countdown and the full-screen overlay always stop", () => {
-  assert.equal(resolveEscape({ ...IDLE, presentCountdown: 2, settingsOpen: true }, false).kind, "stopPresenting");
+test("the full-screen overlay always stops", () => {
   assert.equal(resolveEscape({ ...IDLE, presenting: true, settingsOpen: true }, true).kind, "stopPresenting");
 });

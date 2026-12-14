@@ -8,6 +8,8 @@ export type RibbonTab<TabId extends string> = {
   label: string;
   // A tab that appears only for the current selection, like Playback for a video slide.
   contextual?: boolean;
+  // The File tab, which opens a full page (the backstage) instead of commands.
+  backstage?: boolean;
 };
 
 // The PowerPoint-style ribbon: a row of tabs joined to the commands of the open one.
@@ -41,7 +43,7 @@ export function Ribbon<TabId extends string>({ label, tabs, activeTab, onSelect,
                     : "bg-transparent border-transparent hover:bg-raise",
                   active
                     ? (tab.contextual ? "text-warn" : "text-accent")
-                    : tab.contextual ? "text-warn/80 hover:text-warn" : "text-muted hover:text-text"
+                    : tab.contextual ? "text-warn/80 hover:text-warn" : tab.backstage ? "text-accent font-semibold hover:bg-accent/10" : "text-muted hover:text-text"
                 )}
               >
                 {active && <span className={cx("absolute inset-x-2 top-0 h-0.5 rounded-b-full", tab.contextual ? "bg-warn" : "bg-accent")} />}

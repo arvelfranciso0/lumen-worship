@@ -1,5 +1,6 @@
 import type { ShapeEffect, SlideShape, SlideTextBox } from "../data";
 import { newTextBox } from "./slideDesign.ts";
+import { colorSchemeById, shapeColorsOf, tint, type ShapeColor } from "./themeColors.ts";
 
 export type ShapeInfo = { id: SlideShape; name: string; path: string; group: ShapeGroup };
 export type ShapeGroup = "Lines" | "Rectangles" | "Basic Shapes" | "Block Arrows" | "Stars";
@@ -41,23 +42,20 @@ export const isLineShape = (shape: SlideShape | undefined) => shape === "line" |
 
 export const SHAPE_BLUE = "#4472c4";
 
-// The theme colors offered by Shape Fill, Shape Outline and Quick Styles, like PowerPoint's Office palette.
-export const SHAPE_COLORS: { name: string; color: string; dark: string }[] = [
-  { name: "Blue", color: "#4472c4", dark: "#2f528f" },
-  { name: "Orange", color: "#ed7d31", dark: "#ae5a21" },
-  { name: "Gray", color: "#a5a5a5", dark: "#787878" },
-  { name: "Gold", color: "#ffc000", dark: "#bc8c00" },
-  { name: "Light Blue", color: "#5b9bd5", dark: "#41719c" },
-  { name: "Green", color: "#70ad47", dark: "#507e32" },
-  { name: "Black", color: "#000000", dark: "#000000" },
-];
+// The theme colors offered by Shape Fill, Shape Outline and Quick Styles: a scheme's accents, then black.
+export function shapeChoicesOf(accents: ShapeColor[]): ShapeColor[] {
+  return [...accents, { name: "Black", color: "#000000", dark: "#000000" }];
+}
+
+// The Office scheme's choices, for slides that have no scheme of their own.
+export const SHAPE_COLORS: ShapeColor[] = shapeChoicesOf(shapeColorsOf(colorSchemeById("office")));
 
 export const STANDARD_COLORS = ["#c00000", "#ff0000", "#ffc000", "#ffff00", "#92d050", "#00b050", "#00b0f0", "#0070c0", "#002060", "#7030a0", "#ffffff", "#000000"];
 
 export type QuickStyle = { id: string; label: string; apply: (box: SlideTextBox) => SlideTextBox };
 
 // Four looks per theme color: outlined, solid, light fill with a strong outline, and solid with a shadow.
-export const QUICK_STYLES: QuickStyle[] = SHAPE_COLORS.flatMap(({ name, color, dark }) => [
+export const quickStylesFor = (colors: ShapeColor[]): QuickStyle[] => colors.flatMap(({ name, color, dark }) => [
   {
     id: color + "-outline", label: "Colored Outline - " + name,
     apply: (box) => ({ ...box, fill: undefined, outlineColor: color, outlineWidth: 1.5, outlineDash: undefined, effect: undefined }),
@@ -68,7 +66,7 @@ export const QUICK_STYLES: QuickStyle[] = SHAPE_COLORS.flatMap(({ name, color, d
   },
   {
     id: color + "-light", label: "Light Fill - " + name,
-    apply: (box) => ({ ...box, fill: mix(color, 0.25), outlineColor: color, outlineWidth: 1.5, outlineDash: undefined, effect: undefined, color: "#1a1a1a" }),
+    apply: (box) => ({ ...box, fill: tint(color, 0.25), outlineColor: color, outlineWidth: 1.5, outlineDash: undefined, effect: undefined, color: "#1a1a1a" }),
   },
   {
     id: color + "-intense", label: "Intense Effect - " + name,
@@ -82,15 +80,6 @@ export function textOn(fill: string): string {
   const green = parseInt(fill.slice(3, 5), 16);
   const blue = parseInt(fill.slice(5, 7), 16);
   return 0.299 * red + 0.587 * green + 0.114 * blue > 170 ? "#1a1a1a" : "#ffffff";
-}
-
-// The color blended toward white, keeping `amount` of it.
-function mix(color: string, amount: number): string {
-  const channel = (start: number) => {
-    const value = parseInt(color.slice(start, start + 2), 16);
-    return Math.round(255 - (255 - value) * amount).toString(16).padStart(2, "0");
-  };
-  return "#" + channel(1) + channel(3) + channel(5);
 }
 
 export const OUTLINE_WEIGHTS = [0.25, 0.5, 0.75, 1, 1.5, 2.25, 3, 4.5, 6];
@@ -109,8 +98,8 @@ export const SHAPE_EFFECTS: { id: ShapeEffect | null; label: string }[] = [
 // A slide is 7.5 inches (540 points) tall, so a point is this share of its height, in percent.
 export const POINT_IN_SLIDE_PERCENT = 100 / 540;
 
-// A new shape in the middle of the slide; lines take the text color, other shapes PowerPoint's blue with white text.
-export function newShapeBox(shape: SlideShape, textColor: string): SlideTextBox {
+// A new shape in the middle of the slide; lines take the text color, other shapes the first accent with white text.
+export function newShapeBox(shape: SlideShape, textColor: string, accent: ShapeColor = SHAPE_COLORS[0]): SlideTextBox {
   if (isLineShape(shape)) {
     return newTextBox({ text: "", shape, x: 35, y: 35, w: 30, h: 30, fontSize: 5, color: textColor, outlineColor: textColor, outlineWidth: 2.25 });
   }
@@ -119,17 +108,17 @@ export function newShapeBox(shape: SlideShape, textColor: string): SlideTextBox 
   const height = square ? 32 : 24;
   return newTextBox({
     text: "", shape, x: 50 - width / 2, y: 50 - height / 2, w: width, h: height, fontSize: 5,
-    color: "#ffffff", fill: SHAPE_BLUE, outlineColor: "#2f528f", outlineWidth: 1,
+    color: textOn(accent.color), fill: accent.color, outlineColor: accent.dark, outlineWidth: 1,
   });
 }
 
 // A table of empty cells with a header row, in the middle of the slide.
-export function newTableBox(rows: number, columns: number, textColor: string): SlideTextBox {
+export function newTableBox(rows: number, columns: number, textColor: string, accent = SHAPE_BLUE): SlideTextBox {
   const table = Array.from({ length: rows }, () => Array.from({ length: columns }, () => ""));
   const height = Math.min(80, rows * 9);
   return newTextBox({
     text: "", table, x: 8, y: Math.max(5, 50 - height / 2), w: 84, h: height, fontSize: 3.6, align: "left",
-    color: textColor, fill: SHAPE_BLUE, outlineColor: "#ffffff",
+    color: textColor, fill: accent, outlineColor: "#ffffff",
   });
 }
 

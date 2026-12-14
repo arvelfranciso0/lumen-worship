@@ -10,6 +10,7 @@ import { getRepository } from "@/lib/repository";
 import { saveReplayedContent } from "@/lib/repository/saveReplayedContent";
 import { lineupItemSong } from "./song/lineupItems";
 import { isSermonSongId, sermonAsSong, slideFitsByLookId } from "./sermons/sermons";
+import { BACKGROUND_STYLE_LOOKS, isBackgroundStyleId } from "./sermons/themeColors";
 import { revealStepCount } from "./sermons/slideAnimation";
 import { audienceChoicesOf, audienceDisplayIdsOf } from "./screens/presentPlan";
 import { lookIdsOf, slideDesignsToDelete } from "./sermons/slideMedia";
@@ -109,7 +110,7 @@ export function useLumen(props: LumenProps = {}) {
       const slideFits = slideFitsByLookId(state.sermons);
       return [
         ...state.customBackgrounds.filter((background) => !background.forSlide),
-        ...LOOKS.filter((lookEntry) => !state.deletedLookIds.includes(lookEntry.id)), BLANK_LOOK, WHITE_LOOK,
+        ...LOOKS.filter((lookEntry) => !state.deletedLookIds.includes(lookEntry.id)), BLANK_LOOK, WHITE_LOOK, ...BACKGROUND_STYLE_LOOKS,
         ...state.customBackgrounds.filter((background) => background.forSlide)
           .map((background) => ({ ...background, slideFit: slideFits.get(background.id) ?? "fit" as const })),
       ]
@@ -202,9 +203,9 @@ export function useLumen(props: LumenProps = {}) {
     [ownSongStyle, allLooks, bibleLook, defaultLook]
   );
 
-  // The looks offered in the Media library and search: everything except imported slide designs.
+  // The looks offered in the Media library and search: everything except imported slide designs and Design's background styles.
   const pickableLooks = useMemo(
-    () => allLooks.filter((lookEntry) => !(isCustomBackground(lookEntry) && lookEntry.forSlide)),
+    () => allLooks.filter((lookEntry) => !(isCustomBackground(lookEntry) && lookEntry.forSlide) && !isBackgroundStyleId(lookEntry.id)),
     [allLooks]
   );
 
@@ -594,7 +595,7 @@ export function useLumen(props: LumenProps = {}) {
     adjustLayoutSize, toggleLayoutPanel, resetLayout, addBackground, addSlideDesign, deleteBackground, setBackgroundFraming, previewBackgroundFraming, setBackgroundDim,
     bibleBooks, currentBook, currentTransMeta, shortTransLabel, outputStatus, outputAspectRatio, secondaryDisplayAvailable,
     importBibleTranslation, removeBibleTranslation, openBibleDownloadsPage, bibleImportError,
-    updateStatus, installUpdate, downloadUpdate, startPresenting, stopPresenting, isPresenting, presentCountdown: state.presentCountdown, prefsLoaded,
+    updateStatus, installUpdate, downloadUpdate, startPresenting, stopPresenting, isPresenting, prefsLoaded,
     gpuAccelerationDisabled, setGpuAccelerationDisabled, remoteStatus, stageState, stageWindows,
     undo: activeHistory.undo, redo: activeHistory.redo, canUndo: activeHistory.canUndo, canRedo: activeHistory.canRedo,
     setSongMetaOverride, duplicateSongAsReprise,

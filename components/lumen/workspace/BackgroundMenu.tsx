@@ -1,17 +1,35 @@
 "use client";
 
 import { isCustomBackground, type LookOption, type Section } from "../data";
-import { ApplyToAllIcon, ApplyToRemainingIcon } from "../ui/icons";
+import { ApplyToAllIcon, ApplyToRemainingIcon, SectionsIcon } from "../ui/icons";
 import { BackgroundTile } from "./BackgroundTile";
 import { MENU_ITEM_CLASS } from "./RibbonParts";
 
-// Apply to All and Apply to Remaining, kept in place under the background grid.
+// Apply to All, to the current slide's group (all its Chorus slides, say) and to Remaining, kept in place under the background grid.
 export type BackgroundApplyActions = {
   applyToAll: () => void;
+  // The group's name and slide count; left out where slides have no groups.
+  group?: { label: string; count: number; apply: () => void };
   applyToRemaining: () => void;
   // The current slide is the last one, so there is nothing after it.
   noneRemaining: boolean;
 };
+
+function ApplyToGroupButton({ group, close }: { group: NonNullable<BackgroundApplyActions["group"]>; close: () => void }) {
+  return (
+    <button
+      role="menuitem"
+      className={MENU_ITEM_CLASS}
+      disabled={group.count < 2}
+      onClick={() => { close(); group.apply(); }}
+      title={group.count < 2 ? "No other " + group.label + " slides" : "Give all " + group.count + " " + group.label + " slides this slide's background"}
+    >
+      <SectionsIcon className="w-4 h-4 flex-none" />
+      <span className="flex-1 min-w-0 truncate text-left">Apply to All {group.label} Slides</span>
+      <span className="text-[11px] text-faint">{group.count}</span>
+    </button>
+  );
+}
 
 // Every background in a fixed-height grid that scrolls; a pick leaves the menu open so it can then be applied.
 export function BackgroundMenu({ looks, activeId, defaultLook, onPick, actions, close }: {
@@ -44,6 +62,7 @@ export function BackgroundMenu({ looks, activeId, defaultLook, onPick, actions, 
           <button role="menuitem" className={MENU_ITEM_CLASS} onClick={() => { close(); actions.applyToAll(); }} title="Give every slide this slide's background">
             <ApplyToAllIcon className="w-4 h-4 flex-none" /> Apply to All Slides
           </button>
+          {actions.group && <ApplyToGroupButton group={actions.group} close={close} />}
           <button
             role="menuitem"
             className={MENU_ITEM_CLASS}

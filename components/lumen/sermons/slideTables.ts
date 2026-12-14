@@ -1,5 +1,6 @@
 import type { CellMerge, CellStyle, SlideTextBox, TableBorders, TableLook, TableOptions, TextRun } from "../data";
 import { SHAPE_BLUE, SHAPE_COLORS, tableText, textOn } from "./slideShapes.ts";
+import type { ShapeColor } from "./themeColors.ts";
 
 export const DEFAULT_TABLE_OPTIONS: TableOptions = {
   header: true, total: false, bandedRows: true, firstColumn: false, lastColumn: false, bandedColumns: false,
@@ -31,9 +32,11 @@ export const TABLE_LOOKS: { id: TableLook; label: string }[] = [
 export type TableStyleChoice = { id: string; label: string; look: TableLook; color: string };
 
 // Every look in every theme color, for the Table Styles gallery.
-export const TABLE_STYLES: TableStyleChoice[] = TABLE_LOOKS.flatMap((look) => SHAPE_COLORS.map((swatch) => ({
+export const tableStylesFor = (colors: ShapeColor[]): TableStyleChoice[] => TABLE_LOOKS.flatMap((look) => colors.map((swatch) => ({
   id: look.id + "-" + swatch.color, label: look.label + " Style - " + swatch.name, look: look.id, color: swatch.color,
 })));
+
+export const TABLE_STYLES = tableStylesFor(SHAPE_COLORS);
 
 // Gives a table one of the gallery's styles, clearing cell shading as PowerPoint does.
 export function withTableStyle(box: SlideTextBox, choice: TableStyleChoice): SlideTextBox {

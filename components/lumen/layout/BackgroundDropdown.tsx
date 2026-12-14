@@ -1,26 +1,26 @@
 "use client";
 
+import { sameGroupSlides } from "../song/slideGrouping";
 import { ToolbarDropdown } from "../ui/ToolbarDropdown";
 import type { UseLumen } from "../useLumen";
 import { BackgroundMenu, REPLACE_PAGES_BODY, replacesImportedPages } from "../workspace/BackgroundMenu";
 
-// The toolbar's quick background change: in a song it picks for the current slide, then Apply to All or Apply to
-// Remaining; in the Bible it picks for every verse.
+// The toolbar's quick background change: in a song it picks for the current slide, then Apply to All, to the slide's
+// group (by the slides grid's grouping) or to Remaining; in the Bible it picks for every verse.
 export function BackgroundDropdown({ lumen }: { lumen: UseLumen }) {
   const { state, patch, bible, song, idx, slideCount, pickableLooks, allLooks, look, sermonDefaultLook, setSlideLooks, askConfirm } = lumen;
   const slideIndex = Math.min(Math.max(idx, 0), Math.max(slideCount - 1, 0));
   const lookId = song.sections[slideIndex]?.lookId;
 
-  // Gives this slide's background to the slides from `fromIndex` on, asking first when that replaces imported pages.
-  const applyFrom = (fromIndex: number) => {
-    const indexes = song.sections.map((_section, sectionIndex) => sectionIndex).filter((sectionIndex) => sectionIndex >= fromIndex);
+  const group = sameGroupSlides(song.sections, slideIndex, state.slideGrouping);
+
+  // Gives this slide's background to these slides, asking first when that replaces imported pages.
+  const applyTo = (indexes: number[], confirmLabel: string) => {
     const apply = () => setSlideLooks(indexes, lookId);
-    if (!replacesImportedPages(song.sections.slice(fromIndex), lookId, allLooks)) { apply(); return; }
-    askConfirm({
-      title: "Replace imported pages?", body: REPLACE_PAGES_BODY,
-      confirmLabel: fromIndex === 0 ? "Apply to all" : "Apply to remaining", danger: true, onConfirm: apply,
-    });
+    if (!replacesImportedPages(indexes.map((index) => song.sections[index]), lookId, allLooks)) { apply(); return; }
+    askConfirm({ title: "Replace imported pages?", body: REPLACE_PAGES_BODY, confirmLabel, danger: true, onConfirm: apply });
   };
+  const indexesFrom = (fromIndex: number) => song.sections.map((_section, sectionIndex) => sectionIndex).filter((sectionIndex) => sectionIndex >= fromIndex);
 
   if (bible) {
     return (
@@ -47,8 +47,9 @@ export function BackgroundDropdown({ lumen }: { lumen: UseLumen }) {
           defaultLook={look}
           onPick={(nextLookId) => setSlideLooks([slideIndex], nextLookId)}
           actions={{
-            applyToAll: () => applyFrom(0),
-            applyToRemaining: () => applyFrom(slideIndex),
+            applyToAll: () => applyTo(indexesFrom(0), "Apply to all"),
+            group: group.label ? { label: group.label, count: group.indexes.length, apply: () => applyTo(group.indexes, "Apply to " + group.label) } : undefined,
+            applyToRemaining: () => applyTo(indexesFrom(slideIndex), "Apply to remaining"),
             noneRemaining: slideIndex >= slideCount - 1,
           }}
           close={close}

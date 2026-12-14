@@ -4,7 +4,7 @@ import type { Look } from "./data";
 export const BLANK_LOOK: Look = { id: "blank", name: "Blank", kind: "Solid", swatch: "#000000", css: "#000000" };
 
 // Plain white; always available, the default sermon background in light mode.
-export const WHITE_LOOK: Look = { id: "white", name: "White", kind: "Solid", swatch: "#ffffff", css: "#ffffff" };
+export const WHITE_LOOK: Look = { id: "white", name: "White", kind: "Solid", swatch: "#ffffff", css: "#ffffff", light: true };
 
 export const LOOKS: Look[] = [
   {

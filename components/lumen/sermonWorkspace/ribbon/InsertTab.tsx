@@ -47,7 +47,7 @@ export function InsertTab({ lumen, editor, slideImport, tables = false }: {
   return (
     <>
       <RibbonGroup label="Slides">
-        <NewSlideMenu editor={editor} />
+        <NewSlideMenu lumen={lumen} editor={editor} />
         <RibbonButton
           large
           icon={<NewSlideIcon />}

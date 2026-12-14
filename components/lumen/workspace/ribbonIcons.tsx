@@ -161,3 +161,36 @@ export const ChangeCaseIcon = () => (
 export const CharacterSpacingIcon = () => (
   <RibbonIcon><path d="M3 14l3.5-9L10 14M4.2 11h4.6M12 5l3.5 9L19 5" /><path d="M3 19h18M5 17.5L3 19l2 1.5M19 17.5l2 1.5-2 1.5" /></RibbonIcon>
 );
+export const ThemeColorsIcon = () => (
+  <RibbonIcon><rect x="3" y="3" width="8" height="8" rx="1" fill="#4472c4" stroke="none" /><rect x="13" y="3" width="8" height="8" rx="1" fill="#ed7d31" stroke="none" /><rect x="3" y="13" width="8" height="8" rx="1" fill="#70ad47" stroke="none" /><rect x="13" y="13" width="8" height="8" rx="1" fill="#ffc000" stroke="none" /></RibbonIcon>
+);
+export const ThemeFontsIcon = () => (
+  <RibbonIcon><path d="M3 19 8 5l5 14M5 14h6M15 19v-6.5a2.5 2.5 0 0 1 5 0V19M15 15.5h5" /></RibbonIcon>
+);
+export const BackgroundStylesIcon = () => (
+  <RibbonIcon><rect x="3" y="4" width="18" height="16" rx="1.5" /><path d="M3 15 8 10l4 4 3-3 6 6" /><circle cx="16" cy="8.5" r="1.5" /></RibbonIcon>
+);
+export const BackArrowIcon = () => (
+  <RibbonIcon><path d="M19 12H5M11 6l-6 6 6 6" /></RibbonIcon>
+);
+export const BackstageHomeIcon = () => (
+  <RibbonIcon><path d="m3 11 9-7 9 7M5 9.5V20h5v-6h4v6h5V9.5" /></RibbonIcon>
+);
+export const NewFileIcon = () => (
+  <RibbonIcon><path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z" /><path d="M14 3v5h5M12 11v6M9 14h6" /></RibbonIcon>
+);
+export const OpenFolderIcon = () => (
+  <RibbonIcon><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5V18a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18z" /></RibbonIcon>
+);
+export const InfoIcon = () => (
+  <RibbonIcon><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></RibbonIcon>
+);
+export const ExportFileIcon = () => (
+  <RibbonIcon><path d="M12 15V3M7 8l5-5 5 5" /><path d="M5 13v6.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V13" /></RibbonIcon>
+);
+export const ImportFileIcon = () => (
+  <RibbonIcon><path d="M12 3v12M7 10l5 5 5-5" /><path d="M5 13v6.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V13" /></RibbonIcon>
+);
+export const CloseFileIcon = () => (
+  <RibbonIcon><path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z" /><path d="M14 3v5h5M9.5 12.5l5 5M14.5 12.5l-5 5" /></RibbonIcon>
+);

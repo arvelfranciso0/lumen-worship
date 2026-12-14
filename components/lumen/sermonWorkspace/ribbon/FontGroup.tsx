@@ -4,7 +4,6 @@ import { useState } from "react";
 import { cx } from "../../cx";
 import { LYRIC_FONTS, type LyricFontId } from "../../data";
 import { CASE_CHANGES, FONT_SIZE_POINTS, pointsOf, sizeOfPoints, SPACING_CHOICES } from "../../sermons/richText";
-import { SHAPE_COLORS } from "../../sermons/slideShapes";
 import { MAX_FONT_SIZE, MIN_FONT_SIZE, stepSelectionSize } from "../slideCommands";
 import type { SermonEditor } from "../useSermonEditor";
 import { MENU_ITEM_CLASS, RibbonButton, RibbonGroup, RibbonMenu, RibbonStack } from "../../workspace/RibbonParts";
@@ -13,7 +12,6 @@ import {
 } from "../../workspace/ribbonIcons";
 
 const STANDARD_COLORS = ["#c00000", "#ff0000", "#ffc000", "#ffff00", "#92d050", "#00b050", "#00b0f0", "#0070c0", "#002060", "#7030a0"];
-const THEME_COLORS = ["#ffffff", "#000000", ...SHAPE_COLORS.filter((choice) => choice.color !== "#000000").map((choice) => choice.color)];
 
 // Puts the focus back in the text being typed in, after a ribbon field took it.
 export function refocusEditedText(editor: SermonEditor) {
@@ -173,7 +171,7 @@ export function FontGroup({ editor, hint }: { editor: SermonEditor; hint: string
                 </button>
                 <div className="px-2.5 pt-1 text-[11px] text-faint">Theme Colors</div>
                 <div className="px-2.5 py-1 flex flex-wrap gap-1">
-                  {THEME_COLORS.map((color) => <ColorSwatch key={color} color={color} label={color} onPick={() => { setColor(color); close(); }} />)}
+                  {editor.themeColors.map((color) => <ColorSwatch key={color} color={color} label={color} onPick={() => { setColor(color); close(); }} />)}
                 </div>
                 <div className="px-2.5 pt-1 text-[11px] text-faint">Standard Colors</div>
                 <div className="px-2.5 py-1 flex flex-wrap gap-1">

@@ -198,6 +198,7 @@ function cleanTextBox(value: unknown): SlideTextBox[] {
     ...(isTextAnimation(record.animation) ? { animation: record.animation } : {}),
     ...(record.appearOnNext === true ? { appearOnNext: true } : {}),
     ...cleanShape(record),
+    ...(typeof record.groupId === "string" && SAFE_ID.test(record.groupId) ? { groupId: record.groupId } : {}),
   }];
 }
 
@@ -317,6 +318,7 @@ function cleanSection(value: unknown): Section {
       videoPlayback: { loop: asRecord(record.videoPlayback).loop === true, sound: asRecord(record.videoPlayback).sound === true },
     } : {}),
     ...cleanTransition(record.transition),
+    ...(typeof record.colorScheme === "string" && /^[a-zA-Z]{1,30}$/.test(record.colorScheme) ? { colorScheme: record.colorScheme } : {}),
   };
 }
 

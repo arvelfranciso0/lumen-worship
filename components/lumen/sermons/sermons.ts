@@ -44,6 +44,24 @@ export function sermonSubtitle(sermon: Pick<Sermon, "preacher" | "date" | "serie
   return [sermon.preacher, formatSermonDate(sermon.date), sermon.series].filter(Boolean).join(" · ");
 }
 
+// The sermons edited last, newest first, for File → Home's Recent list.
+export function recentSermons(sermons: Sermon[], count: number): Sermon[] {
+  return sermons.slice().sort((sermonA, sermonB) => sermonB.updatedAt - sermonA.updatedAt).slice(0, count);
+}
+
+// "Today, 3:42 PM", "Yesterday, 9:05 AM", or a date such as "Dec 9, 2026", for a Date modified column.
+export function modifiedLabel(updatedAt: number, now: number): string {
+  const edited = new Date(updatedAt);
+  const startOfToday = new Date(now);
+  startOfToday.setHours(0, 0, 0, 0);
+  const time = edited.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  if (updatedAt >= startOfToday.getTime()) return "Today, " + time;
+  const startOfYesterday = new Date(startOfToday);
+  startOfYesterday.setDate(startOfYesterday.getDate() - 1);
+  if (updatedAt >= startOfYesterday.getTime()) return "Yesterday, " + time;
+  return edited.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+
 // Newest dated sermons first, then undated ones by last edit.
 export function sortSermons(sermons: Sermon[]): Sermon[] {
   return sermons.slice().sort((sermonA, sermonB) => {

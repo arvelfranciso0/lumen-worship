@@ -153,6 +153,12 @@ Playback for video slides, and Chords (`song/chordSheet.ts`). Design in both edi
 in a sermon `themedSections` gives every slide the theme's background and its boxes the theme's font and color
 (imported pages keep theirs; the sermon's first tile, Plain, removes the theme). In a song the Lumen theme is "no design
 of its own" (`style: null`). There is no user-set default design.
+A theme's colors are the color scheme of its background (`LOOK_SCHEMES`/`schemeOfLook`); Variants are other backgrounds of the same
+theme (`THEME_VARIANTS`). Customize has Colors (`COLOR_SCHEMES` in `sermons/themeColors.ts`; `recolorSections` swaps every scheme
+tone, shades and tints included, and stores the scheme in `Section.colorScheme`, unset = Office), Fonts (`FONT_PAIRS`: heading font
+for boxes ≥ 6.5, body for the rest), Effects and Background Styles (12 generated `style-<scheme>-<n>` looks per scheme in `allLooks`,
+not `pickableLooks`). `Look.light` marks a light background so text on it turns dark. The Font Color, shape and table galleries show the
+slide's scheme (`editor.themeColors`, `editor.shapeColors`, `quickStylesFor`, `tableStylesFor`).
 Typing lyrics merges into the slides with `mergeLyricsIntoSlides`, keeping designs of matching slides. Nothing saves until
 Save, which calls `saveEditedSlides` (edit) or `addSong` (new); Ctrl+Z in the workspace undoes the draft, not the app.
 A song's own design is `Song.style` (`SongStyle`: font, lyricStyle, scale, lookId), stored only in `songMetaOverrides`
@@ -164,8 +170,8 @@ A lyric outline comes from `lyricOutlineStyle` (same file): sized in em and draw
 Its text boxes swap only on the default background (`boxesOnDefaultBackground`, `SlideDisplay.boxTextColor`).
 The old `look`/`font`/`lyricStyle`/`scale` prefs are no longer read. The Media tab only shows, uploads and deletes
 backgrounds; they're applied from the editors' Insert tab or the toolbar's Background ▾ (`layout/BackgroundDropdown.tsx`).
-In a song it sets the current slide (`setSlideLooks`, lineup-scoped like other slide edits) and has Apply to All and
-Apply to Remaining; in the Bible it sets `state.bibleLookId` (persisted pref; null is the default) for every verse. On the canvas a plain slide's lyrics select like a box; dragging or resizing them turns them into a
+In a song it sets the current slide (`setSlideLooks`, lineup-scoped like other slide edits) and has Apply to All, Apply to
+All <group> Slides (the current slide's name, or its section type when the grid groups by type; `sameGroupSlides`) and Apply to Remaining; in the Bible it sets `state.bibleLookId` (persisted pref; null is the default) for every verse. On the canvas a plain slide's lyrics select like a box; dragging or resizing them turns them into a
 box the same size (`designFromPlain` with a font size, `PLAIN_TEXT_AREA`). `useLumen` resolves the live song's `songStyle` and exposes `lyricStyle`, `lyricScale`, `lyricFamily` and
 `look` for it; use those when drawing the live song. The main toolbar has no style controls (only Song details, Group and
 Song ▾); the app's tab bar stays above the song workspace and asks before discarding unsaved changes
@@ -184,9 +190,14 @@ removed (`slideIndexAfterSave` in `song/navigation.ts`, called by `saveSermon`).
 screen loads the first built-in song at `PAST_START_INDEX`, so nothing shows until Next; Next and Previous in a
 lineup pass over entries whose song was deleted.
 The Sermons tab (desktop and tablet) is a PowerPoint-style editor in `sermonWorkspace/`, shown by `LumenApp` in place of the
-sidebar and slides: a ribbon (`SermonRibbon.tsx`, tabs in `ribbon/`), slide thumbnails with the Sermon ▾ menu, the canvas
-(`SlideCanvas.tsx`, type in place, 8 resize handles) and speaker notes; with no sermon open (`state.openSermonId`) it shows
-the library (`SermonLibrary.tsx`). Phones keep the plain list (`layout/sidebar/SermonList.tsx`). `useSermonEditor` keeps a
+sidebar and slides: a ribbon (`SermonRibbon.tsx`, tabs in `ribbon/`), slide thumbnails, the canvas
+(`SlideCanvas.tsx`, type in place, 8 resize handles) and speaker notes. The ribbon's first tab, File, is PowerPoint's backstage
+(`SermonBackstage.tsx`, `sermonRibbonTab: "file"`), shown over the editor (Esc or ← goes back; `useSermonShortcuts` ignores keys
+under it) and on its own when no sermon is open (`state.openSermonId`). Its rail has Home (a New row and Recent, `recentSermons`/
+`modifiedLabel`), New, Open, Import and, with a sermon open, Info (details, Edit details…, Delete), Export (names the open
+sermon) and Close. Recent rows and Open cards have a right-click / ⋯ menu (Open, Export…) to export any sermon. New offers
+Blank plus Sunday-service templates (`SERMON_TEMPLATES` in `sermons/sermonTemplates.ts`, built from the details asked for in
+`SermonInfoDialog`); the gallery, sermon grid and `useNewSermon` live in `SermonLibrary.tsx`. Phones keep the plain list (`layout/sidebar/SermonList.tsx`). `useSermonEditor` keeps a
 draft and saves it through `saveSermon` 400 ms after each edit; when the saved sermon changes elsewhere (undo, redo) the draft
 is replaced. Opening a sermon here never changes what's live; Slide Show puts it live. On the Songs and Bible tabs a loaded
 sermon shows `layout/SermonLiveNotice.tsx` instead of its slides.
@@ -196,6 +207,9 @@ PowerPoint keys and right-click menus live in `slideCommands.ts`, `useSermonShor
 boxes and slides sit in `sermons/sermonClipboard.ts`, whose imported pages aren't deleted until something else is copied.
 Dragged boxes snap to the slide's middle and other boxes (`sermons/slideGuides.ts`, Alt turns it off). Several boxes can be
 selected (`selectedBoxIds`: Ctrl+A, Shift/Ctrl+click, dragging a rectangle); the last picked is the one the ribbon shows.
+Boxes sharing `SlideTextBox.groupId` are a group (`sermons/slideGroups.ts`): Group/Ungroup/Regroup in Home → Drawing → Arrange,
+the right-click menu and Ctrl+G / Ctrl+Shift+G (`useSermonShortcuts`). A click selects the whole group, which moves and resizes as one
+(the frame in `SlideCanvas`); a second click picks one box inside it. Copies get new group ids.
 The slide list selects several slides the same way (`selectedSlideIndexes`, always including the current slide).
 Imported Canva/PowerPoint pages (`sermons/slideImport.ts`, zips via
 `fflate`) are stored as custom backgrounds with `forSlide: true` and set as the slide's `lookId`; they're
@@ -247,7 +261,9 @@ so cleanup and lineup and `.lumensermon` export keep it); its ▾ menu still off
 `SlideTextBox.rotation` turns any box, by the rotate handle above the selected box in both editors.
 `Section.textBoxes` (drawn by `presentation/SlideTextBoxes.tsx`) replaces `lines` on screen; `lines` still mirror the box
 text (`linesFromTextBoxes`) for stage screens, search and phones. New slides come from `SLIDE_LAYOUTS` (empty boxes show
-their `placeholder` in the editor only); a plain slide becomes boxes when its text is first edited (`designFromPlain`).
+their `placeholder` in the editor only) dressed like PowerPoint's slide master (`sermons/slideMaster.ts`: the background and
+scheme most slides share, not imported pages, and the title and body color and font of the largest boxes; the New Slide menu's
+pictures show it); a plain slide becomes boxes when its text is first edited (`designFromPlain`).
 `Section.animations` is a PowerPoint-style ordered list (entrance/emphasis/exit/blank, On Next/With/After previous,
 by line/word/letter) built in the ribbon's Animations tab and the Animation Pane; `[[word]]` in a
 box is a fill-in blank with its own entry. Slides without the list read the older per-box `animation`/`appearOnNext`

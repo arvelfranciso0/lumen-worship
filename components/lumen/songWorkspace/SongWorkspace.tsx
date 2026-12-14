@@ -17,7 +17,7 @@ import { PlaybackTab } from "../sermonWorkspace/ribbon/SlideShowTab";
 import { TransitionsTab } from "../sermonWorkspace/ribbon/TransitionsTab";
 import { SlideImportStatus } from "../sermonWorkspace/SermonRibbon";
 import { SlideCanvas } from "../sermonWorkspace/SlideCanvas";
-import { slideLookOf } from "../sermonWorkspace/SlidePicture";
+import { isPageOf, slideLookOf } from "../sermonWorkspace/SlidePicture";
 import { SlideThumbnails } from "../sermonWorkspace/SlideThumbnails";
 import { useSlideEditor, type SermonInfo, type SlideDisplay, type SlideSource } from "../sermonWorkspace/useSermonEditor";
 import { useSermonShortcuts } from "../sermonWorkspace/useSermonShortcuts";
@@ -67,20 +67,20 @@ export function SongWorkspace({ lumen }: { lumen: UseLumen }) {
       return {
         defaultLook: sermonDefaultLook,
         lyricStyle: SYSTEM_SONG_STYLE.lyricStyle, fontClassName: fontClassOf(SYSTEM_SONG_STYLE.font),
-        scale: SYSTEM_SONG_STYLE.scale, textColor: "#ffffff", adaptTextToTheme: true, boxTextColor: sermonTextColor, canPresent: false,
+        scale: SYSTEM_SONG_STYLE.scale, textColor: "#ffffff", adaptTextToTheme: true, boxTextColor: sermonTextColor, canPresent: false, isPage: isPageOf(allLooks),
       };
     }
     return {
       defaultLook: allLooks.find((lookOption) => lookOption.id === ownStyle.lookId) ?? sermonDefaultLook,
       lyricStyle: ownStyle.lyricStyle, fontClassName: fontClassOf(ownStyle.font), scale: ownStyle.scale,
-      textColor: ownStyle.lyricStyle.color || "#ffffff", adaptTextToTheme: false, canPresent: false,
+      textColor: ownStyle.lyricStyle.color || "#ffffff", adaptTextToTheme: false, canPresent: false, isPage: isPageOf(allLooks),
     };
   }, [allLooks, ownStyle, sermonDefaultLook, sermonTextColor]);
 
   const source = useMemo<SlideSource>(() => ({
     id: form.isEdit ? form.song.id : "new-song", version: form.sections, info: SONG_SLIDE_INFO, sections: form.sections,
     save: (fields) => setSlides(fields.sections), slideIndex, setSlideIndex,
-    openTab: (tab) => patch({ songEditorTab: tab === "slideShow" || tab === "tableDesign" || tab === "tableLayout" ? "home" : tab }), display,
+    openTab: (tab) => patch({ songEditorTab: tab === "file" || tab === "slideShow" || tab === "tableDesign" || tab === "tableLayout" ? "home" : tab }), display,
   }), [form.isEdit, form.song.id, form.sections, setSlides, slideIndex, patch, display]);
   const editor = useSlideEditor(source);
   const slideImport = useSlideImport(lumen, editor);
@@ -105,21 +105,23 @@ export function SongWorkspace({ lumen }: { lumen: UseLumen }) {
 
   // Themes set the song's design (Lumen's is no design of its own); slides drop their own backgrounds (imported pages stay)
   // and text boxes take the theme's text.
+  const isPage = isPageOf(allLooks);
   const themes: ThemeChoice = {
     activeId: form.style ? themeIdOf(form.style) : "lumen",
     previewOf: (themeId) => (themeId === "lumen" ? {
       style: { ...SYSTEM_SONG_STYLE, lyricStyle: { ...SYSTEM_SONG_STYLE.lyricStyle, color: sermonTextColor } },
       look: sermonDefaultLook,
     } : undefined),
-    pick: (themeStyle) => {
+    isPage,
+    song: {
+      style: form.style ?? SYSTEM_SONG_STYLE,
+      setStyle: (style) => form.setStyle(sameSongStyle(style, SYSTEM_SONG_STYLE) ? null : style),
+    },
+    pick: (themeStyle, colors) => {
       const style = themeStyle && !sameSongStyle(themeStyle, SYSTEM_SONG_STYLE) ? themeStyle : null;
-      const isPage = (lookId: string) => {
-        const lookOption = allLooks.find((candidate) => candidate.id === lookId);
-        return !!lookOption && isCustomBackground(lookOption) && !!lookOption.forSlide;
-      };
       const textColor = (style ?? SYSTEM_SONG_STYLE).lyricStyle.color || "#ffffff";
       const sections = editor.slides.map((slide) => slide.section);
-      const themed = themedSections(sections, style, { isPage, defaultTextColor: textColor, forSong: true });
+      const themed = themedSections(sections, style, { isPage, defaultTextColor: textColor, forSong: true, colors });
       form.setStyle(style);
       editor.updateSlides((previous) => previous.map((slide, slideIndex) => ({ ...slide, section: themed[slideIndex] ?? slide.section })));
     },
@@ -172,7 +174,7 @@ export function SongWorkspace({ lumen }: { lumen: UseLumen }) {
             textareaRef={lyricsRef}
           />
         )}
-        {tab === "home" && <HomeTab editor={editor} />}
+        {tab === "home" && <HomeTab lumen={lumen} editor={editor} />}
         {tab === "insert" && <InsertTab lumen={lumen} editor={editor} slideImport={slideImport} />}
         {tab === "design" && (
           <DesignTab
