@@ -205,7 +205,7 @@ export type Slide = {
   label: string; lines: string[]; lineHighlights?: HighlightRange[][]; slideNumber: number; caption: string;
   // Song mode only: per-slide background override and operator note, carried from Section.
   lookId?: string; note?: string; lineChords?: ChordMark[][]; videoPlayback?: VideoPlayback; textBoxes?: SlideTextBox[];
-  animations?: SlideAnimation[]; transition?: SlideTransition;
+  animations?: SlideAnimation[]; transition?: SlideTransition; backgroundDim?: number;
   // Bible Compare only: both translations' wording of a verse, with the shared superscript verse number.
   compare?: { verseNumber: string };
 };

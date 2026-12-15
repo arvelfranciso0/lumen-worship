@@ -1,5 +1,6 @@
 "use client";
 
+import { slideBackgroundOf } from "../presentation/slideBackground";
 import { memo } from "react";
 import { lyricStyleOn } from "../presentation/stage";
 import { LookBackground } from "../presentation/LookBackground";
@@ -15,7 +16,7 @@ import type { UseLumen } from "../useLumen";
 // The background showing on the audience output right now.
 export function liveLookOf(lumen: UseLumen) {
   const { cur, look, allLooks } = lumen;
-  return (cur.lookId && allLooks.find((candidate) => candidate.id === cur.lookId)) || look;
+  return slideBackgroundOf(cur, allLooks, look);
 }
 
 // What the congregation sees right now, scaled to fit its box; before Present only the framing editor shows the slide anyway.

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { cx } from "../cx";
+import { NumberField } from "../ui/NumberField";
 import { ToolbarDropdown } from "../ui/ToolbarDropdown";
 import type { UseLumen } from "../useLumen";
 import {
@@ -87,8 +88,7 @@ export function TransitionDropdown({ lumen }: { lumen: UseLumen }) {
               <div className="flex items-center justify-between">
                 <label className="text-[10.5px] text-faint">Duration</label>
                 <div className="flex items-center gap-1">
-                  <input
-                    type="number"
+                  <NumberField
                     min={MIN_TRANSITION_MS}
                     max={MAX_TRANSITION_MS}
                     step={10}
@@ -97,7 +97,8 @@ export function TransitionDropdown({ lumen }: { lumen: UseLumen }) {
                     onChange={(changeEvent) => patch({ transitionDurationMs: Number(changeEvent.target.value) })}
                     onBlur={(blurEvent) => setDuration(Number(blurEvent.target.value))}
                     disabled={state.transitionType === "cut"}
-                    className="w-15 h-6 px-1.5 rounded-1.5 border border-border bg-panel2 text-text font-mono text-[10.5px] outline-none focus:border-accent disabled:opacity-40"
+                    wrapperClassName="w-15"
+                    className="h-6 pl-1.5 border border-border bg-panel2 text-text font-mono text-[10.5px] outline-none focus:border-accent disabled:opacity-40"
                   />
                   <span className="text-[10px] text-faint">ms</span>
                 </div>

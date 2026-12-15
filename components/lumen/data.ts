@@ -97,6 +97,8 @@ export type Section = {
   caption?: string;
   // How this slide's video background plays; unset plays it looped and silent like any background.
   videoPlayback?: VideoPlayback;
+  // How much this slide darkens its background, 0 to MAX_BACKGROUND_DIM; unset keeps the background's own dim.
+  backgroundDim?: number;
   // A designed slide's text, placed freely; when set it is shown instead of `lines`, which mirror its text.
   textBoxes?: SlideTextBox[];
   // The text boxes' animations in play order; unset reads the older per-box animation and appearOnNext.

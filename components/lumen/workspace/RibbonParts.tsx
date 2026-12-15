@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { cx } from "../cx";
+import { NumberField } from "../ui/NumberField";
 
 // A labelled group of ribbon commands, divided from the next by a line.
 export function RibbonGroup({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
@@ -279,8 +280,7 @@ export function RibbonNumber({ label, value, onChange, min, max, step, suffix, d
   return (
     <label className={cx("flex items-center gap-1.5 text-[11.5px] text-muted whitespace-nowrap", disabled && "opacity-40")} title={title}>
       {label}
-      <input
-        type="number"
+      <NumberField
         min={min}
         max={max}
         step={step}
@@ -290,7 +290,8 @@ export function RibbonNumber({ label, value, onChange, min, max, step, suffix, d
           const next = changeEvent.target.valueAsNumber;
           if (Number.isFinite(next)) onChange(Math.min(max, Math.max(min, next)));
         }}
-        className={cx("h-6.5 px-1.5 rounded-1.25 border border-border bg-panel text-[12px] text-text text-right outline-none focus:border-accent", width)}
+        wrapperClassName={width}
+        className="h-6.5 pl-1.5 border border-border bg-panel text-[12px] text-text text-right outline-none focus:border-accent"
       />
       {suffix}
     </label>

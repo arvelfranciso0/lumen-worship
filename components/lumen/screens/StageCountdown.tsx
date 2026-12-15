@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { cx } from "../cx";
+import { NumberField } from "../ui/NumberField";
 import { useStageTicker } from "../stage/useStageTicker";
 import type { UseLumen } from "../useLumen";
 import {
@@ -93,13 +94,14 @@ export function StageCountdown({ timer, patch, hasCountdownPiece }: { timer: Sta
         className="flex items-center gap-1.5"
         onSubmit={(submitEvent) => { submitEvent.preventDefault(); setMinutes(Number(customMinutes)); }}
       >
-        <input
-          type="number" min={1} max={600} inputMode="numeric"
+        <NumberField
+          min={1} max={600} inputMode="numeric"
           value={customMinutes}
           onChange={(changeEvent) => setCustomMinutes(changeEvent.target.value)}
           placeholder="Minutes"
           aria-label="Countdown minutes"
-          className={cx(FIELD_CLASS, "w-0 flex-1")}
+          wrapperClassName="w-0 flex-1"
+          className={FIELD_CLASS}
         />
         <button type="submit" disabled={!(Number(customMinutes) > 0)} className={BUTTON_CLASS}>Set</button>
       </form>

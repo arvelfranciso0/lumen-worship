@@ -55,6 +55,7 @@ import { useAppUpdater } from "./hooks/useAppUpdater";
 import { useGpuCompat } from "./hooks/useGpuCompat";
 import { useStageScreens } from "./hooks/useStageScreens";
 import { isOverlay, slideSettingsOf } from "./stage/stageLayout";
+import { slideBackgroundOf } from "./presentation/slideBackground";
 import { useRemoteControl } from "./hooks/useRemoteControl";
 
 export type { ConfirmDialogState, LineupScope } from "./lumenState";
@@ -64,7 +65,7 @@ const shortTransLabel = (code: string) => code.replace(/^(English|Cebuano)/, "")
 const slidesOfSong = (songEntry: Song): Slide[] => songEntry.sections.map((section, sectionIndex) => ({
   label: section.label, lines: section.lines, lineHighlights: section.lineHighlights,
   slideNumber: sectionIndex + 1, caption: section.caption ?? "", lookId: section.lookId, note: section.note, lineChords: section.lineChords,
-  videoPlayback: section.videoPlayback, textBoxes: section.textBoxes, animations: section.animations, transition: section.transition,
+  videoPlayback: section.videoPlayback, textBoxes: section.textBoxes, animations: section.animations, transition: section.transition, backgroundDim: section.backgroundDim,
 }));
 
 // Keeps undone and redone song and lineup changes after a restart.
@@ -247,7 +248,7 @@ export function useLumen(props: LumenProps = {}) {
 
   const { adjustLayoutSize, toggleLayoutPanel, resetLayout } = useLayoutPanels(patch);
 
-  const { addBackground, addSlideDesign, deleteBackground, setBackgroundFraming, previewBackgroundFraming, setBackgroundDim } = useBackgroundLibrary(patch);
+  const { addBackground, addSlideDesign, deleteBackground, setBackgroundFraming, previewBackgroundFraming } = useBackgroundLibrary(patch);
 
   const { addSong, toggleFavorite, deleteSong, setSongMetaOverride, duplicateSongAsReprise } = useSongActions(patch, allSongs, state.songOverrides, state.songMetaOverrides);
 
@@ -450,7 +451,7 @@ export function useLumen(props: LumenProps = {}) {
     return {
       label: section.label, lines: section.lines, lineHighlights: section.lineHighlights,
       slideNumber: neighbour.idx + 1, caption: section.caption ?? "", lookId, note: section.note, lineChords: section.lineChords,
-      videoPlayback: section.videoPlayback, textBoxes: section.textBoxes, animations: section.animations, transition: section.transition,
+      videoPlayback: section.videoPlayback, textBoxes: section.textBoxes, animations: section.animations, transition: section.transition, backgroundDim: section.backgroundDim,
     };
   }, [findSong, state.songOverrides, state.activeLineupId, state.lineupSongLooks, sermonDefaultLook, sermonTextColor]);
 
@@ -668,7 +669,7 @@ export function useLumen(props: LumenProps = {}) {
   useEffect(() => {
     const electronDisplay = getElectronDisplay();
     if (!electronDisplay || (!outputStatus.active && !hasSlideSource)) return;
-    const effectiveLook = (cur.lookId && allLooks.find((l) => l.id === cur.lookId)) || look;
+    const effectiveLook = slideBackgroundOf(cur, allLooks, look);
     const payload: OutputState = {
       lines: hidden ? [] : cur.lines,
       lineHighlights: cur.lineHighlights,
@@ -722,7 +723,7 @@ export function useLumen(props: LumenProps = {}) {
     addSongToLineup, addLineupItem, updateLineupItem, removeSongFromLineup, renameLineup, findSong,
     addStandbySlide, removeStandbySlide, renameStandbySlide,
     lineupLibrary, collectForExport, exportLineups, openLineupImport, importLineups,
-    adjustLayoutSize, toggleLayoutPanel, resetLayout, addBackground, addSlideDesign, deleteBackground, setBackgroundFraming, previewBackgroundFraming, setBackgroundDim,
+    adjustLayoutSize, toggleLayoutPanel, resetLayout, addBackground, addSlideDesign, deleteBackground, setBackgroundFraming, previewBackgroundFraming,
     bibleBooks, currentBook, currentTransMeta, shortTransLabel, outputStatus, outputAspectRatio, secondaryDisplayAvailable,
     importBibleTranslation, removeBibleTranslation, openBibleDownloadsPage, bibleImportError,
     updateStatus, installUpdate, downloadUpdate, startPresenting, stopPresenting, isPresenting, prefsLoaded,

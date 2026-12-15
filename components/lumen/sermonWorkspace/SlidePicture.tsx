@@ -3,6 +3,7 @@
 import { memo, useMemo } from "react";
 import { cx } from "../cx";
 import { isCustomBackground, type LookOption, type Section, type SlideFit } from "../data";
+import { slideBackgroundOf } from "../presentation/slideBackground";
 import { LookBackground } from "../presentation/LookBackground";
 import { SlideStage } from "../presentation/SlideStage";
 import { lyricStyleOn } from "../presentation/stage";
@@ -12,7 +13,7 @@ import type { SlideDisplay } from "./useSermonEditor";
 
 // The look a slide shows: its own background, or the editor's default one.
 export function slideLookOf(lumen: UseLumen, display: SlideDisplay, section: Section | null | undefined): LookOption {
-  return (section?.lookId && lumen.allLooks.find((lookOption) => lookOption.id === section.lookId)) || display.defaultLook;
+  return slideBackgroundOf(section, lumen.allLooks, display.defaultLook);
 }
 
 // Whether a background is an imported page or a slide's own picture rather than a shared background.

@@ -1,5 +1,6 @@
 "use client";
 
+import { slideBackgroundOf } from "./slideBackground";
 import { cx } from "../cx";
 import { HighlightedLine } from "./HighlightedLine";
 import { LookBackground } from "./LookBackground";
@@ -21,7 +22,7 @@ export function PresentationOverlay({ lumen }: { lumen: UseLumen }) {
   const slideTransitionStyle = useSlideTransition(liveTransition.type, liveTransition.durationMs, state.performanceMode);
   if (!state.presenting) return null;
 
-  const effectiveLook = (cur.lookId && allLooks.find((l) => l.id === cur.lookId)) || look;
+  const effectiveLook = slideBackgroundOf(cur, allLooks, look);
   const hasTextBoxes = !!cur.textBoxes && cur.textBoxes.length > 0;
   const stageLines = hidden || hasTextBoxes ? [] : cur.lines;
   const fit = fitForLines(cur.lines);

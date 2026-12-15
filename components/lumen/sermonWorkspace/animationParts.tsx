@@ -1,6 +1,7 @@
 "use client";
 
 import { cx } from "../cx";
+import { NumberField } from "../ui/NumberField";
 import type { AnimationAfter, AnimationLasting, AnimationSequence, SlideAnimation, SlideTextBox } from "../data";
 import {
   AFTER_OPTIONS, AMOUNT_OPTIONS, DEFAULT_DIM_COLOR, DEFAULT_FONT_COLOR, DEFAULT_PULSE_COLOR, LASTING_OPTIONS, SEQUENCE_OPTIONS,
@@ -144,11 +145,12 @@ export function EffectOptionsFields({ animation, onChange }: {
       {staggered && (
         <label className={rowClass}>
           Gap between (s)
-          <input
-            type="number" min={0} max={5} step={0.05}
+          <NumberField
+            min={0} max={5} step={0.05}
             value={secondsOf(animation.gapMs ?? (sequence === "letter" ? 45 : 120))}
             onChange={(changeEvent) => set("gapMs", millisecondsOf(changeEvent.target.value, 120))}
-            className={cx(FIELD_CLASS, "w-20 text-right")}
+            wrapperClassName="w-20"
+            className={cx(FIELD_CLASS, "text-right")}
           />
         </label>
       )}

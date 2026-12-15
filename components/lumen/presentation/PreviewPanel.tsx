@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { cx } from "../cx";
 import { LAYOUT_SIZE_LIMITS, PREVIEW_VIEWPORT_SHARE } from "../data";
+import { slideBackgroundOf } from "./slideBackground";
 import type { UseLumen } from "../useLumen";
 import { useSlideTransition } from "../hooks/useSlideTransition";
 import type { Breakpoint } from "../hooks/useViewportBreakpoint";
@@ -43,9 +44,9 @@ export function PreviewPanel({ lumen, breakpoint }: { lumen: UseLumen; breakpoin
       : `min(${state.layoutSizes.previewWidth}px, max(${LAYOUT_SIZE_LIMITS.previewWidth.min}px, ${PREVIEW_VIEWPORT_SHARE}))`;
 
   // Per-slide background look, falling back to the global look.
-  const curLook = useMemo(() => (cur.lookId && allLooks.find((l) => l.id === cur.lookId)) || look, [cur, allLooks, look]);
-  const nxtLook = useMemo(() => (nxt?.lookId && allLooks.find((l) => l.id === nxt.lookId)) || look, [nxt, allLooks, look]);
-  const prvLook = useMemo(() => (prv?.lookId && allLooks.find((l) => l.id === prv.lookId)) || look, [prv, allLooks, look]);
+  const curLook = useMemo(() => slideBackgroundOf(cur, allLooks, look), [cur, allLooks, look]);
+  const nxtLook = useMemo(() => slideBackgroundOf(nxt, allLooks, look), [nxt, allLooks, look]);
+  const prvLook = useMemo(() => slideBackgroundOf(prv, allLooks, look), [prv, allLooks, look]);
   const slideTransitionStyle = useSlideTransition(lumen.liveTransition.type, lumen.liveTransition.durationMs, state.performanceMode);
 
   const liveOutputRef = useLiveSelectionTracking(lumen);

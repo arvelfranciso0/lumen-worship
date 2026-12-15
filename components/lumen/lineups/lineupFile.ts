@@ -321,6 +321,8 @@ function cleanSection(value: unknown): Section {
     ...(textBoxes.length > 0 && Array.isArray(record.animations)
       ? { animations: cleanAnimations(record.animations, textBoxes.map((box) => box.id)) } : {}),
     ...(record.videoPlayback ? { videoPlayback: cleanVideoPlayback(record.videoPlayback) } : {}),
+    ...(typeof record.backgroundDim === "number" && Number.isFinite(record.backgroundDim)
+      ? { backgroundDim: Math.round(Math.min(1, Math.max(0, record.backgroundDim)) * 100) / 100 } : {}),
     ...cleanTransition(record.transition),
     ...(typeof record.colorScheme === "string" && /^[a-zA-Z]{1,30}$/.test(record.colorScheme) ? { colorScheme: record.colorScheme } : {}),
   };

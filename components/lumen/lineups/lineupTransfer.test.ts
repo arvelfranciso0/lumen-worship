@@ -70,6 +70,14 @@ test("a file reads back as it was written, including background bytes", async ()
   assert.deepEqual(await Promise.all(decoded.backgrounds.map((background) => background.data.text())), ["first", "second file"]);
 });
 
+test("a slide's own darkening travels in the file, kept between none and full", async () => {
+  const contents = exportHome();
+  const [song] = contents.songs;
+  const darkened = { ...song, sections: [{ ...song.sections[0], backgroundDim: 0.45 }, { ...song.sections[1], backgroundDim: 7 }] };
+  const decoded = await decodeLineupFile(encodeLineupFile({ ...contents, songs: [darkened] }));
+  assert.deepEqual(decoded.songs[0].sections.map((section) => section.backgroundDim), [0.45, 1]);
+});
+
 test("wrong, cut-off and newer files are refused", async () => {
   const file = encodeLineupFile(exportHome());
   await assert.rejects(decodeLineupFile(new Blob(["hello, not a lineup"])), /isn't a Lumen lineup/);

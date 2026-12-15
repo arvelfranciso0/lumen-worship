@@ -2,7 +2,7 @@
 
 import { useCallback } from "react";
 import { getRepository } from "@/lib/repository";
-import { LOOKS, MAX_BACKGROUND_DIM } from "../data";
+import { LOOKS } from "../data";
 import { downscaleImage, generateVideoPoster, MAX_BACKGROUND_IMAGE_DIMENSION } from "../media/backgroundMedia";
 import type { LumenState } from "../lumenState";
 import type { ImportedPage } from "../sermons/slideImport";
@@ -104,13 +104,5 @@ export function useBackgroundLibrary(patch: PatchFn<LumenState>) {
     patch({ backgroundFramingDraft: { lookId, framing: clampFraming(framing) } });
   }, [patch]);
 
-  // Darkens a background behind the words, wherever it's used; 0 removes it.
-  const setBackgroundDim = useCallback((lookId: string, dim: number) => {
-    const clamped = Math.round(Math.min(Math.max(dim, 0), MAX_BACKGROUND_DIM) * 100) / 100;
-    patch((previousState) => ({
-      backgroundDim: clamped > 0 ? { ...previousState.backgroundDim, [lookId]: clamped } : withoutLook(previousState.backgroundDim, lookId),
-    }));
-  }, [patch]);
-
-  return { addBackground, addSlideDesign, deleteBackground, setBackgroundFraming, previewBackgroundFraming, setBackgroundDim };
+  return { addBackground, addSlideDesign, deleteBackground, setBackgroundFraming, previewBackgroundFraming };
 }

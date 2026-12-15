@@ -120,7 +120,7 @@ export function DesignTab({ lumen, editor, themes, slideSize = true }: {
   themes: ThemeChoice;
   slideSize?: boolean;
 }) {
-  const { allLooks, setBackgroundDim, sermonDefaultLook } = lumen;
+  const { allLooks, sermonDefaultLook } = lumen;
   const shownLook = slideLookOf(lumen, editor.display, editor.section);
   const darkenPct = Math.round((shownLook.dim ?? 0) * 100);
   const lookOf = (style: SongStyle) => allLooks.find((lookOption) => lookOption.id === style.lookId) ?? editor.display.defaultLook;
@@ -129,6 +129,15 @@ export function DesignTab({ lumen, editor, themes, slideSize = true }: {
   const activeIndex = (themes.activeId === "plain" ? -1 : SLIDE_THEMES.findIndex((theme) => theme.id === themes.activeId)) + (plainTile ? 1 : 0);
   const activeTheme = SLIDE_THEMES.find((theme) => theme.id === themes.activeId);
   const scheme = editor.colorScheme;
+
+  // Sets how much the selected slides darken their backgrounds.
+  const darkenSelectedSlides = (dim: number) => {
+    const picked = new Set(editor.selectedSlideIndexes);
+    const amount = Math.round(Math.min(Math.max(dim, 0), MAX_BACKGROUND_DIM) * 100) / 100;
+    editor.updateSlides((previous) => previous.map((slide, index) => (
+      picked.has(index) ? { ...slide, section: { ...slide.section, backgroundDim: amount } } : slide
+    )));
+  };
 
   const changeSections = (change: (sections: Section[]) => Section[]) => {
     editor.updateSlides((previous) => {
@@ -275,8 +284,8 @@ export function DesignTab({ lumen, editor, themes, slideSize = true }: {
           max={MAX_BACKGROUND_DIM * 100}
           step={5}
           suffix="%"
-          title={"Darken the background behind the words (" + shownLook.name + "), wherever it's used"}
-          onChange={(value) => setBackgroundDim(shownLook.id, value / 100)}
+          title="Darken the background behind the words, on the selected slides"
+          onChange={(value) => darkenSelectedSlides(value / 100)}
         />
       </RibbonGroup>
 

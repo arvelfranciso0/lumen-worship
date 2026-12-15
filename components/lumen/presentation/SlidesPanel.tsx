@@ -14,6 +14,7 @@ import { BLANK_LOOK } from "../sampleLooks";
 import { formatSermonDate, isSermonSongId } from "../sermons/sermons";
 import type { UseLumen } from "../useLumen";
 import type { LookOption } from "../data";
+import { withSlideDim } from "./slideBackground";
 
 // Minimum caption font size for the thumbnail-sized slide preview.
 const THUMBNAIL_CAPTION_MIN_SIZE = "5px";
@@ -190,7 +191,7 @@ export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
             )}
             <div className="grid gap-3" style={columnsStyle(span)}>
               {group.items.map(({ slide, index }) => {
-                const effectiveLook = slide.lookId ? looksById.get(slide.lookId) : undefined;
+                const effectiveLook = withSlideDim((slide.lookId && looksById.get(slide.lookId)) || look, slide.backgroundDim);
                 const isEditingNote = songIsEditable && noteDraft?.songId === song.id && noteDraft.index === index;
                 const startNote = () => setNoteDraft({ songId: song.id, index, text: slide.note ?? "" });
                 const isLive = index === currentSlideIndex;
@@ -315,7 +316,7 @@ export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
                       style={{ aspectRatio: outputAspectRatio, containerType: "size" }}
                     >
                       <SlideCardPicture
-                        slide={slide} look={effectiveLook || look} lyricStyle={lumen.viewLyricStyle}
+                        slide={slide} look={effectiveLook} lyricStyle={lumen.viewLyricStyle}
                         fontClassName={lyricFamily} scale={lumen.viewLyricScale}
                       />
                       {/* Chords and the team note sit over the picture so every card is the same height. */}

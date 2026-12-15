@@ -309,7 +309,9 @@ wait for the startup sweep (`sermons/slideMedia.ts`, `deleteUnusedSlidePages`). 
 how its pages fill a screen of another shape; `allLooks` copies it onto each page as `slideFit` for `LookBackground`. `Section.videoPlayback` makes a
 slide's video play once or loop and with sound; only the audience output plays sound, and only its
 first window when several monitors are used. `Section.transition` overrides the global transition for that slide
-(`liveTransition` in `useLumen`).
+(`liveTransition` in `useLumen`). The Design tab's Darken sets `Section.backgroundDim` on the selected slides; every renderer
+gets the slide's background through `slideBackgroundOf`/`withSlideDim` (`presentation/slideBackground.ts`), and a slide without
+it keeps the older per-background `state.backgroundDim`, which nothing sets anymore.
 A box can also be a shape (`shape`, `fill`, `outline*`, `effect`, flips; catalog and Quick Styles in `sermons/slideShapes.ts`, drawn by
 `presentation/SlideShapeLayer.tsx`; a plain box with a fill or outline draws as a rectangle) or a table (`table` cells, whose
 text mirrors into `text` with `tableText`). They're added from the Sermons ribbon only: Home → Drawing (`ribbon/DrawingGroup.tsx`,
@@ -405,12 +407,12 @@ in `state.layoutSizes` and persist through the same `prefs` mechanism described 
 
 ## Conventions
 
-- Libraries are allowed. Add a well-maintained npm package when it saves real work or handles a
-  file format properly (e.g. PDF, `.docx`, `.pptx`, zip), instead of hand-rolling it. Existing
 - Square corners everywhere: no `rounded-*` classes or `border-radius` on boxes, buttons, inputs, menus, cards or
   screen pictures, in the app and in the phone and stage pages. Only true circles stay round (`rounded-full` /
   `50%` on status dots, switch knobs, round handles, swatches and round icon buttons).
 
+- Libraries are allowed. Add a well-maintained npm package when it saves real work or handles a
+  file format properly (e.g. PDF, `.docx`, `.pptx`, zip), instead of hand-rolling it. Existing
   hand-rolled pieces (`cx.ts`, the Bible XML parser, the raw `indexedDB` wrapper) can stay as they are.
 
 - No single-letter variable/parameter names (`i`, `s`, `v`, etc.) — use descriptive names

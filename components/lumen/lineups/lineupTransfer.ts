@@ -76,6 +76,7 @@ function sectionsFingerprint(sections: Section[]): unknown[] {
   return sections.map((section) => [
     section.label, section.lines, section.note || "", section.lookId || "", section.caption || "",
     section.videoPlayback ? [section.videoPlayback.loop, section.videoPlayback.sound] : null,
+    section.backgroundDim ?? null,
     (section.textBoxes ?? []).map((box) => [
       box.id, box.text, box.x, box.y, box.w, box.h, box.fontSize, box.align, box.color, !!box.bold, !!box.italic, box.font ?? "", box.placeholder ?? "",
       box.animation ?? "", !!box.appearOnNext, !!box.underline, !!box.strike, !!box.shadow, box.spacing ?? 0, box.runs ?? null,
