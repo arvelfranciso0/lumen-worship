@@ -97,12 +97,20 @@ export async function generateVideoPoster(videoUrl: string): Promise<string> {
 }
 
 // Downscales an image to a max dimension and re-encodes it as JPEG.
-export function downscaleImage(file: File, maxDimension: number): Promise<{ blob: Blob; mimeType: string }> {
+export function downscaleImage(
+  file: Blob, maxDimension: number, options: { keepIfSmall?: boolean; quality?: number } = {}
+): Promise<{ blob: Blob; mimeType: string }> {
   return new Promise((resolve, reject) => {
     const objectUrl = URL.createObjectURL(file);
     const image = new Image();
     image.onload = () => {
       const scale = Math.min(1, maxDimension / Math.max(image.width, image.height));
+      // Keeps a small enough original untouched, so sharp text in a design isn't re-compressed.
+      if (options.keepIfSmall && scale === 1 && file.type) {
+        URL.revokeObjectURL(objectUrl);
+        resolve({ blob: file, mimeType: file.type });
+        return;
+      }
       const targetWidth = Math.round(image.width * scale);
       const targetHeight = Math.round(image.height * scale);
       const resizeCanvas = document.createElement("canvas");
@@ -115,7 +123,7 @@ export function downscaleImage(file: File, maxDimension: number): Promise<{ blob
       resizeCanvas.toBlob((blob) => {
         if (!blob) { reject(new Error("Failed to encode downscaled image")); return; }
         resolve({ blob, mimeType: "image/jpeg" });
-      }, "image/jpeg", 0.85);
+      }, "image/jpeg", options.quality ?? 0.85);
     };
     image.onerror = () => { URL.revokeObjectURL(objectUrl); reject(new Error("Failed to load image for downscaling")); };
     image.src = objectUrl;

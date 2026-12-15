@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { groupSlides } from "./slideGrouping.ts";
+import { groupSlides, sameGroupSlides } from "./slideGrouping.ts";
 
 const SLIDES = ["Verse 1", "Verse 1", "Chorus", "Verse 2", "Chorus", "Bridge"].map((label) => ({ label }));
 
@@ -36,4 +36,11 @@ test("unrecognized labels form their own type group", () => {
     ["Spoken word", [0, 2]],
     ["Verse", [1]],
   ]);
+});
+
+test("a slide's group is every slide with its name, or its section type when grouped by type", () => {
+  assert.deepEqual(sameGroupSlides(SLIDES, 2, "section"), { label: "Chorus", indexes: [2, 4] });
+  assert.deepEqual(sameGroupSlides(SLIDES, 0, "none"), { label: "Verse 1", indexes: [0, 1] });
+  assert.deepEqual(sameGroupSlides(SLIDES, 0, "type"), { label: "Verse", indexes: [0, 1, 3] });
+  assert.deepEqual(sameGroupSlides(SLIDES, 9, "section"), { label: "", indexes: [] });
 });

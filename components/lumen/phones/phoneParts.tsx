@@ -9,11 +9,11 @@ import {
 
 export const SECTION_TITLE_CLASS = "text-[11px] font-semibold tracking-[.08em] uppercase text-faint";
 export const BUTTON_CLASS =
-  "h-8 px-3 rounded-2 border border-border bg-panel2 text-[12.5px] text-muted cursor-pointer transition-colors hover:text-text disabled:opacity-40 disabled:cursor-default";
+  "h-8 px-3 border border-border bg-panel2 text-[12.5px] text-muted cursor-pointer transition-colors hover:text-text disabled:opacity-40 disabled:cursor-default";
 export const PRIMARY_BUTTON_CLASS =
-  "h-8 px-3.5 rounded-2 border-none bg-accent text-white text-[12.5px] font-semibold cursor-pointer hover:brightness-110 disabled:opacity-40 disabled:cursor-default";
+  "h-8 px-3.5 border-none bg-accent text-white text-[12.5px] font-semibold cursor-pointer hover:brightness-110 disabled:opacity-40 disabled:cursor-default";
 export const DANGER_BUTTON_CLASS =
-  "h-8 px-3 rounded-2 border border-danger bg-transparent text-danger text-[12.5px] font-semibold cursor-pointer hover:bg-danger hover:text-white disabled:opacity-40 disabled:cursor-default";
+  "h-8 px-3 border border-danger bg-transparent text-danger text-[12.5px] font-semibold cursor-pointer hover:bg-danger hover:text-white disabled:opacity-40 disabled:cursor-default";
 
 export function errorText(caught: unknown) {
   return caught instanceof Error ? caught.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : "Something went wrong.";
@@ -30,7 +30,7 @@ export function pairingDotClass(pairing: RemotePairing) {
 }
 
 export function permissionSummary(permissions: RemotePermission[]) {
-  if (permissions.length === ALL_REMOTE_PERMISSIONS.length) return "All";
+  if (ALL_REMOTE_PERMISSIONS.every((permission) => permissions.includes(permission))) return "All";
   const optional = permissions.filter((permission) => !ALWAYS_ON_REMOTE_PERMISSIONS.includes(permission));
   return optional.map((permission) => REMOTE_PERMISSION_OPTIONS.find((option) => option.id === permission)?.label ?? permission).join(", ")
     || "Basic controls";
@@ -48,7 +48,7 @@ export function OnOffSwitch({ on, onToggle, label, title, disabled }: {
       aria-label={label}
       title={title}
       className={cx(
-        "w-10 h-6 flex-none rounded-5 border-none cursor-pointer p-0.75 flex disabled:opacity-40 disabled:cursor-default",
+        "w-10 h-6 flex-none border-none cursor-pointer p-0.75 flex disabled:opacity-40 disabled:cursor-default",
         on ? "justify-end bg-accent" : "justify-start bg-border2"
       )}
     >
@@ -93,7 +93,7 @@ export function PermissionPicker({
           <label
             key={option.id}
             className={cx(
-              "flex items-center gap-2 p-[7px_10px] rounded-2.5 border cursor-pointer text-[12.5px]",
+              "flex items-center gap-2 p-[7px_10px] border cursor-pointer text-[12.5px]",
               permissions.includes(option.id) ? "border-accent bg-accent-soft" : "border-border bg-panel2"
             )}
           >
@@ -117,7 +117,7 @@ export function QrCard({ pairing }: { pairing: RemotePairing }) {
   const [copied, setCopied] = useState(false);
   if (!pairing.url || !pairing.qrDataUrl) {
     return (
-      <div className="p-3 rounded-xl border border-border bg-panel2 text-[12.5px] text-muted">
+      <div className="p-3 border border-border bg-panel2 text-[12.5px] text-muted">
         This computer isn&apos;t on a network. Connect to Wi-Fi or turn on Windows Mobile Hotspot.
       </div>
     );
@@ -130,9 +130,9 @@ export function QrCard({ pairing }: { pairing: RemotePairing }) {
   };
 
   return (
-    <div className="flex gap-4 items-center p-3 rounded-xl border border-border bg-panel2 max-sm:flex-col">
+    <div className="flex gap-4 items-center p-3 border border-border bg-panel2 max-sm:flex-col">
       {/* eslint-disable-next-line @next/next/no-img-element -- local data URL */}
-      <img src={pairing.qrDataUrl} alt={"QR code for " + pairing.label} className="w-44 h-44 flex-none rounded-2 bg-white p-1.5" />
+      <img src={pairing.qrDataUrl} alt={"QR code for " + pairing.label} className="w-44 h-44 flex-none bg-white p-1.5" />
       <div className="min-w-0 flex flex-col gap-2">
         <div className="text-[14px] font-semibold">Scan with the phone camera</div>
         <div className="text-[12.5px] text-muted">

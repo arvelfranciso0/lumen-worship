@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { cx } from "../cx";
+import { NumberField } from "../ui/NumberField";
 import { ToolbarDropdown } from "../ui/ToolbarDropdown";
 import type { UseLumen } from "../useLumen";
 import {
@@ -10,7 +11,7 @@ import {
 
 // Each item animates a miniature of what its transition does; see the
 // lumenPreview* keyframes in app/globals.css.
-const TRANSITIONS: { id: TransitionType; label: string; animation: string }[] = [
+export const TRANSITIONS: { id: TransitionType; label: string; animation: string }[] = [
   { id: "cut", label: "Cut", animation: "lumenPreviewCut" },
   { id: "fade", label: "Fade", animation: "lumenPreviewFade" },
   { id: "slide", label: "Slide", animation: "lumenPreviewSlide" },
@@ -57,13 +58,13 @@ export function TransitionDropdown({ lumen }: { lumen: UseLumen }) {
                   onFocus={() => setPreviewingId(transition.id)}
                   onBlur={() => setPreviewingId((current) => (current === transition.id ? null : current))}
                   className={cx(
-                    "flex items-center gap-2.5 w-full p-1.5 rounded-2 border-none cursor-pointer text-left",
+                    "flex items-center gap-2.5 w-full p-1.5 border-none cursor-pointer text-left",
                     isActive ? "bg-accent-soft" : "bg-transparent hover:bg-panel2"
                   )}
                 >
                   <div
                     className={cx(
-                      "w-10 h-7 flex-none rounded-1.25 overflow-hidden border-2 flex items-center justify-center bg-[linear-gradient(135deg,#241a45,#16233f)]",
+                      "w-10 h-7 flex-none overflow-hidden border-2 flex items-center justify-center bg-[linear-gradient(135deg,#241a45,#16233f)]",
                       isActive ? "border-accent" : "border-border"
                     )}
                   >
@@ -71,8 +72,8 @@ export function TransitionDropdown({ lumen }: { lumen: UseLumen }) {
                       className="flex flex-col gap-0.5 items-center"
                       style={animating ? { animation: transition.animation + " " + previewCycleMs + "ms ease-in-out infinite" } : undefined}
                     >
-                      <div className="w-4.5 h-0.5 rounded-0.5 bg-white" />
-                      <div className="w-3 h-0.5 rounded-0.5 bg-white opacity-80" />
+                      <div className="w-4.5 h-0.5 bg-white" />
+                      <div className="w-3 h-0.5 bg-white opacity-80" />
                     </div>
                   </div>
                   <span className={cx("flex-1 text-[12.5px]", isActive ? "text-accent font-semibold" : "text-text")}>
@@ -87,8 +88,7 @@ export function TransitionDropdown({ lumen }: { lumen: UseLumen }) {
               <div className="flex items-center justify-between">
                 <label className="text-[10.5px] text-faint">Duration</label>
                 <div className="flex items-center gap-1">
-                  <input
-                    type="number"
+                  <NumberField
                     min={MIN_TRANSITION_MS}
                     max={MAX_TRANSITION_MS}
                     step={10}
@@ -97,7 +97,8 @@ export function TransitionDropdown({ lumen }: { lumen: UseLumen }) {
                     onChange={(changeEvent) => patch({ transitionDurationMs: Number(changeEvent.target.value) })}
                     onBlur={(blurEvent) => setDuration(Number(blurEvent.target.value))}
                     disabled={state.transitionType === "cut"}
-                    className="w-15 h-6 px-1.5 rounded-1.5 border border-border bg-panel2 text-text font-mono text-[10.5px] outline-none focus:border-accent disabled:opacity-40"
+                    wrapperClassName="w-15"
+                    className="h-6 pl-1.5 border border-border bg-panel2 text-text font-mono text-[10.5px] outline-none focus:border-accent disabled:opacity-40"
                   />
                   <span className="text-[10px] text-faint">ms</span>
                 </div>

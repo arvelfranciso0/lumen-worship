@@ -68,7 +68,7 @@ function createStageWindowManager({ getOperatorWindow }) {
       show: false,
       backgroundColor: "#000000",
       autoHideMenuBar: true,
-      webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+      webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false },
     });
     stageWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     stageWindow.webContents.on("will-navigate", (navigationEvent) => navigationEvent.preventDefault());
@@ -137,7 +137,7 @@ function createStageWindowManager({ getOperatorWindow }) {
         webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, javascript: false },
       });
       const html = "<body style=\"margin:0;height:100vh;display:flex;align-items:center;justify-content:center;"
-        + "background:rgba(124,92,255,.92);border-radius:24px;color:#fff;font:700 " + Math.round(size * 0.6)
+        + "background:rgba(124,92,255,.92);color:#fff;font:700 " + Math.round(size * 0.6)
         + "px system-ui,sans-serif\">" + (displayIndex + 1) + "</body>";
       identifyWindow.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(html));
       identifyWindow.once("ready-to-show", () => identifyWindow.showInactive());

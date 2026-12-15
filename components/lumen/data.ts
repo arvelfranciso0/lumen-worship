@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import type { ChordMark } from "./song/chords";
 import type { BackgroundFraming } from "./presentation/backgroundFraming";
+import type { TransitionType } from "./hooks/useSlideTransition";
 
 // Global lyric style applied to every line on screen, set once in Settings.
 export type LyricStyle = {
@@ -16,13 +17,12 @@ export const DEFAULT_LYRIC_STYLE: LyricStyle = {
   bold: false, italic: false, outlineWidth: 0,
 };
 
-// Converts the global lyric style into CSS properties.
+// Converts a lyric style's weight, slant and color into CSS; the outline is added by lyricOutlineStyle.
 export function lyricStyleCss(style: LyricStyle): CSSProperties {
   return {
     fontWeight: style.bold ? 700 : undefined,
     fontStyle: style.italic ? "italic" : undefined,
     color: style.color || undefined,
-    WebkitTextStroke: style.outlineWidth ? style.outlineWidth + "px " + (style.outlineColor || "rgba(0,0,0,.55)") : undefined,
   };
 }
 
@@ -79,6 +79,10 @@ export const LYRIC_FONT_GROUPS: LyricFontOption["group"][] = ["Theme fonts", "Sy
 
 export const DEFAULT_LYRIC_FONT: LyricFontId = "sans";
 
+export function fontClassOf(fontId: LyricFontId): string {
+  return (LYRIC_FONTS.find((font) => font.id === fontId) ?? LYRIC_FONTS[0]).className;
+}
+
 export type Section = {
   label: string;
   lines: string[];
@@ -89,7 +93,202 @@ export type Section = {
   // Operator-only note and optional per-slide background override for this slide.
   note?: string;
   lookId?: string;
+  // Small reference line shown under the text on the audience screen (sermon verse slides).
+  caption?: string;
+  // How this slide's video background plays; unset plays it looped and silent like any background.
+  videoPlayback?: VideoPlayback;
+  // How much this slide darkens its background, 0 to MAX_BACKGROUND_DIM; unset keeps the background's own dim.
+  backgroundDim?: number;
+  // A designed slide's text, placed freely; when set it is shown instead of `lines`, which mirror its text.
+  textBoxes?: SlideTextBox[];
+  // The text boxes' animations in play order; unset reads the older per-box animation and appearOnNext.
+  animations?: SlideAnimation[];
+  // How this slide comes onto the screen; unset uses the transition chosen for every slide.
+  transition?: SlideTransition;
+  // The theme colors its shapes, tables and color pickers use (a COLOR_SCHEMES id); unset is Office.
+  colorScheme?: string;
 };
+
+export type SlideTransition = { type: TransitionType; durationMs: number };
+
+// A text box on a designed slide; position and size are percentages of the slide, fontSize of its height.
+export type TextAlign = "left" | "center" | "right" | "justify";
+
+// Character formatting; on a box it's the default for its text, on a run it overrides that for part of it.
+export type CharStyle = {
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  strike?: boolean;
+  shadow?: boolean;
+  color?: string;
+  // Share of the slide's height, like the box's own size.
+  fontSize?: number;
+  font?: LyricFontId;
+  // Extra space between letters, in points on a slide 7.5 inches tall.
+  spacing?: number;
+};
+
+// A stretch of text with its own character formatting; start and end count characters of the text, end excluded.
+export type TextRun = CharStyle & { start: number; end: number };
+
+export type BulletStyle =
+  | "disc" | "circle" | "square" | "hollowSquare" | "star" | "arrow" | "check"
+  | "number" | "numberParen" | "upperRoman" | "upperLetter" | "lowerLetterParen" | "lowerLetter" | "lowerRoman";
+
+// One paragraph's format; a box's paragraphs are its lines.
+export type ParagraphFormat = {
+  // Unset follows the box.
+  align?: TextAlign;
+  bullet?: BulletStyle;
+  // List level, 0 to 8; each level indents further.
+  level?: number;
+  // Line spacing as a multiple of single spacing.
+  lineSpacing?: number;
+};
+
+export type TextDirection = "horizontal" | "rotate90" | "rotate270" | "stacked";
+
+export type SlideTextBox = {
+  id: string;
+  text: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  fontSize: number;
+  align: TextAlign;
+  color: string;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  strike?: boolean;
+  shadow?: boolean;
+  spacing?: number;
+  // Unset uses the lyric font chosen in Settings.
+  font?: LyricFontId;
+  // Parts of the text formatted differently from the box, sorted and never overlapping.
+  runs?: TextRun[];
+  // Each line's paragraph format, by line; missing entries are plain.
+  paragraphs?: ParagraphFormat[];
+  // Text set in columns, 1 to 3; unset is one.
+  columns?: number;
+  textDirection?: TextDirection;
+  // Hint shown in the editor while the box is empty, like "Click to add title"; never shown to the audience.
+  placeholder?: string;
+  // Older single entrance, read only when the slide has no `animations`.
+  animation?: TextAnimation;
+  // Older "wait for Next", read only when the slide has no `animations`.
+  appearOnNext?: boolean;
+  // A shape drawn behind the text, stretched to the box; lines run corner to corner.
+  shape?: SlideShape;
+  // Inside color; unset is no fill.
+  fill?: string;
+  // Edge color; unset is no outline.
+  outlineColor?: string;
+  // Edge thickness in points, on a slide 7.5 inches tall.
+  outlineWidth?: number;
+  outlineDash?: "solid" | "dash" | "dot";
+  effect?: ShapeEffect;
+  flipH?: boolean;
+  flipV?: boolean;
+  // A table's cells, row by row; text mirrors them for stage screens, search and phones.
+  table?: string[][];
+  // Degrees turned clockwise around the box's middle.
+  rotation?: number;
+  // Which rows and columns a table's style marks out; unset is a header row and banded rows.
+  tableOptions?: TableOptions;
+  tableLook?: TableLook;
+  tableBorders?: TableBorders;
+  // Each column's and row's share of the table; unset shares it equally.
+  columnWidths?: number[];
+  rowHeights?: number[];
+  // Each cell's own shading, row by row; "" uses the table style.
+  cellFills?: string[][];
+  // Each cell's own text format, row by row; what a cell leaves out follows the table.
+  cellStyles?: CellStyle[][];
+  // Where the text sits in its box, or in a table's cells; unset is the middle.
+  verticalAlign?: "top" | "middle" | "bottom";
+  // A picture or video placed on the slide: the id of its stored media, stretched to the box.
+  image?: string;
+  // Set on a placed video: whether it loops and plays sound (only the audience screen plays sound).
+  videoPlayback?: VideoPlayback;
+  // Merged table cells: each spans rows × columns from its top-left cell, which holds the text.
+  merges?: CellMerge[];
+  // Each cell's runs, row by row, as runs are for a box's text.
+  cellRuns?: TextRun[][][];
+  // Boxes sharing a group id are selected, moved and resized together.
+  groupId?: string;
+};
+
+export type CellMerge = { row: number; column: number; rows: number; columns: number };
+
+export type CellStyle = Partial<Pick<SlideTextBox,
+  "align" | "verticalAlign" | "bold" | "italic" | "underline" | "strike" | "shadow" | "spacing" | "color" | "fontSize" | "font">>;
+
+export type TableOptions = {
+  header: boolean;
+  total: boolean;
+  bandedRows: boolean;
+  firstColumn: boolean;
+  lastColumn: boolean;
+  bandedColumns: boolean;
+};
+export type TableLook = "light" | "medium" | "dark";
+export type TableBorders = "all" | "outside" | "inside" | "horizontal" | "none";
+
+export type SlideShape =
+  | "rect" | "roundRect" | "ellipse" | "triangle" | "rightTriangle" | "diamond" | "parallelogram" | "trapezoid"
+  | "pentagon" | "hexagon" | "octagon" | "star" | "heart" | "arrowRight" | "arrowLeft" | "arrowUp" | "arrowDown"
+  | "chevron" | "line" | "arrowLine";
+
+export type ShapeEffect = "shadow" | "glow" | "soft";
+
+export type TextAnimation = "fade" | "rise" | "drop" | "zoom" | "wipe";
+
+export type AnimationKind = "entrance" | "emphasis" | "exit" | "blank";
+// On Next, together with the animation before it, or once that one finishes.
+export type AnimationStart = "click" | "with" | "after";
+// The whole box, every line together, each line on its own Next, or lines, words or letters one after another.
+export type AnimationSequence = "object" | "allAtOnce" | "lineClick" | "lineAuto" | "word" | "letter";
+// What happens once it has played: hide straight away, hide on the next Next, or dim to dimColor on the next Next.
+export type AnimationAfter = "hide" | "hideNext" | "dim";
+// How long a lasting emphasis keeps its change: unset until the slide ends, to the next Next, or undone as soon as it has played.
+export type AnimationLasting = "untilNext" | "rewind";
+
+// One animation on a designed slide's text box; a "blank" one fills in that box's blankIndex-th [[word]].
+export type SlideAnimation = {
+  id: string;
+  boxId: string;
+  kind: AnimationKind;
+  effect: string;
+  direction?: string;
+  start: AnimationStart;
+  durationMs: number;
+  delayMs: number;
+  sequence?: AnimationSequence;
+  // Time between lines, words or letters when they come in one after another.
+  gapMs?: number;
+  // How many times it plays; "untilNext" keeps going until the next Next.
+  repeat?: number | "untilNext";
+  after?: AnimationAfter;
+  dimColor?: string;
+  // Highlight color for Color Pulse, and the new color for Font Color.
+  color?: string;
+  // Grow/Shrink size and Transparency in percent, Spin in degrees.
+  amount?: number;
+  lasting?: AnimationLasting;
+  blankIndex?: number;
+  // Only this highlighted part of the box's text (offsets into its text, [[ ]] included) animates.
+  range?: { start: number; end: number };
+};
+
+// Play once (holding the last frame) or loop, and whether the audience screen plays its sound.
+// autoStart: plays as soon as it's on screen; unset waits for Play on a video placed on a slide and starts a background at once.
+export type VideoPlayback = { loop: boolean; sound: boolean; autoStart?: boolean };
+
+// True when the video starts by itself instead of waiting for Play.
+export const startsAutomatically = (playback: VideoPlayback | undefined, placed: boolean) => playback?.autoStart ?? !placed;
 
 export type Song = {
   id: string;
@@ -103,7 +302,17 @@ export type Song = {
   when: string;
   // CCLI licence number, editable on any song via songMetaOverrides.
   ccli?: string;
+  // The song's own design, kept in songMetaOverrides; unset or null uses the default design.
+  style?: SongStyle | null;
   sections: Section[];
+};
+
+// How a song's words look: font, text style, size, and the background for slides without their own.
+export type SongStyle = {
+  font: LyricFontId;
+  lyricStyle: LyricStyle;
+  scale: number;
+  lookId: string;
 };
 
 // Non-song lineup steps; scripture stores its verse text so it shows without loading a translation.
@@ -121,6 +330,32 @@ export type Lineup = {
   name: string;
   entries: LineupEntry[];
 };
+
+// A saved sermon in the sermon library; each section is one slide, its note the preacher's speaker notes.
+export type Sermon = {
+  id: string;
+  title: string;
+  preacher: string;
+  // ISO date (YYYY-MM-DD), or "" when not set.
+  date: string;
+  series: string;
+  sections: Section[];
+  updatedAt: number;
+  // How its imported pages fill the screen when their shape differs; "fit" when not set.
+  slideFit?: SlideFit;
+  // The template it was made from, whose slides New Slide offers.
+  templateId?: string;
+  // slidesKey of its slides as the template made them; while they still match, the editor offers other templates.
+  untouchedKey?: string;
+};
+
+// How an imported slide page fills a screen of another shape: whole with black bars, cropped, or stretched.
+export type SlideFit = "fit" | "fill" | "stretch";
+export const SLIDE_FITS: SlideFit[] = ["fit", "fill", "stretch"];
+
+export function isSlideFit(value: unknown): value is SlideFit {
+  return SLIDE_FITS.includes(value as SlideFit);
+}
 
 // Which sidebar tab a product tour belongs to; shown once, then remembered.
 export type TourMode = "songs" | "bible" | "lineups";
@@ -191,6 +426,10 @@ export type Look = {
   framing?: BackgroundFraming;
   // How much it is darkened for readable text, 0 to MAX_BACKGROUND_DIM; merged in from state.backgroundDim.
   dim?: number;
+  // A light background, so text without its own color is dark on it.
+  light?: boolean;
+  // A moving background's still frame, shown in thumbnails and editors.
+  still?: string;
 };
 
 export const MAX_BACKGROUND_DIM = 1;
@@ -207,6 +446,10 @@ export type CustomBackground = {
   framing?: BackgroundFraming;
   // How much it is darkened for readable text, 0 to MAX_BACKGROUND_DIM; merged in from state.backgroundDim.
   dim?: number;
+  // An imported slide design (e.g. a Canva page), kept out of the Media library.
+  forSlide?: boolean;
+  // How an imported slide design fills the screen; merged in from the sermon that shows it.
+  slideFit?: SlideFit;
 };
 
 // Which translation a Bible-compare request can actually be honoured against, or null.
@@ -273,4 +516,4 @@ export const CHIPS = ["All", "Favorites", "Hymn", "Contemporary", "Español"];
 export const SORTS = ["Recent", "A–Z", "Key"];
 
 // Filter chips for the Backgrounds panel, matching Look.kind.
-export const LOOK_CATEGORIES = ["Solid", "Gradient", "Image", "Video"] as const;
+export const LOOK_CATEGORIES = ["Solid", "Gradient", "Motion", "Image", "Video"] as const;

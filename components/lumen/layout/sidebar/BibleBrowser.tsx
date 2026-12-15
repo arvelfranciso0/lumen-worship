@@ -5,6 +5,8 @@ import { BibleComparePanel } from "../../bible/BibleComparePanel";
 import { cx } from "../../cx";
 import { ResizeHandle } from "../ResizeHandle";
 import { InteractiveButton } from "../../ui/Interactive";
+import { formatVerseLabel } from "../../song/navigation";
+import { previewPatch } from "../../song/liveView";
 import type { UseLumen } from "../../useLumen";
 
 type BibleToolTabId = "compare";
@@ -22,11 +24,22 @@ type BibleBrowserProps = {
 
 // Book/chapter/verse picker, translation switcher, and translation compare view.
 export function BibleBrowser({ lumen, hasBibleTranslations, visibleBibleBooks }: BibleBrowserProps) {
-  const { state, patch, passage, vlabel, idx, currentBook, shortTransLabel, adjustLayoutSize } = lumen;
+  const { state, patch, idx, bibleBooks, browsedBible, goLive, shortTransLabel, adjustLayoutSize } = lumen;
 
-  // Browsing books/chapters only moves the live verse when Bible is what's live.
   const bibleIsLive = state.mode === "bible";
   const resetLiveVerse = bibleIsLive ? { idx: 0 } : {};
+  // Picking a book or chapter previews it; picking a verse puts it on screen.
+  const browsedBook = bibleBooks.find((book) => book.name === browsedBible.book);
+  const browsedVerses = browsedBook?.chapters.find((chapter) => chapter.number === browsedBible.chapter)?.verses ?? [];
+  // Only a chapter being presented counts as on screen.
+  const browsedIsLive = lumen.isPresenting && bibleIsLive && state.book === browsedBible.book && state.chapter === browsedBible.chapter;
+  const selectedVerse = lumen.view?.kind === "bible" ? lumen.view.slideIndex : browsedBible.slideIndex;
+  const preview = (book: string, chapter: number, slideIndex?: number) => patch((previousState) => previewPatch(previousState, "bible", { kind: "bible", book, chapter, slideIndex }));
+  // A verse of the chapter on screen is shown at once; in a preview it's only marked, ready for Go live.
+  const pickVerse = (verseIndex: number) => {
+    if (browsedIsLive) goLive({ kind: "bible", book: browsedBible.book, chapter: browsedBible.chapter }, verseIndex);
+    else preview(browsedBible.book, browsedBible.chapter, verseIndex);
+  };
 
   // Languages derived from imported Bible translations.
   const bibleLanguages = useMemo(
@@ -64,7 +77,7 @@ export function BibleBrowser({ lumen, hasBibleTranslations, visibleBibleBooks }:
           <InteractiveButton
             data-tour="bible-import"
             onClick={() => patch({ bibleTranslationsPanelOpen: true })}
-            className="mt-1 h-7.5 px-3 rounded-2 border border-border bg-panel2 text-[12px] text-muted cursor-pointer hover:text-text hover:bg-raise"
+            className="mt-1 h-7.5 px-3 border border-border bg-panel2 text-[12px] text-muted cursor-pointer hover:text-text hover:bg-raise"
           >
             Import translation
           </InteractiveButton>
@@ -87,10 +100,10 @@ export function BibleBrowser({ lumen, hasBibleTranslations, visibleBibleBooks }:
             visibleBibleBooks.map((book) => (
               <button
                 key={book.number}
-                onClick={() => { patch({ book: book.name, chapter: 1, ...resetLiveVerse }); setPickingVerse(false); }}
+                onClick={() => { preview(book.name, 1); setPickingVerse(false); }}
                 className={cx(
-                  "block w-full text-left p-[6px_8px] rounded-[7px] border-none cursor-pointer text-[12px]",
-                  book.name === state.book ? "bg-accent-soft text-text font-semibold" : "bg-transparent text-muted font-normal"
+                  "block w-full text-left p-[6px_8px] border-none cursor-pointer text-[12px]",
+                  book.name === browsedBible.book ? "bg-accent-soft text-text font-semibold" : "bg-transparent text-muted font-normal"
                 )}
               >
                 {book.name}
@@ -101,7 +114,7 @@ export function BibleBrowser({ lumen, hasBibleTranslations, visibleBibleBooks }:
         <div className="flex-1 overflow-y-auto p-2">
           <div className="flex items-center justify-between gap-2 p-[2px_2px_7px]">
             <div className="text-[10px] font-semibold tracking-[.06em] uppercase text-faint truncate">
-              {pickingVerse ? "Chapter " + state.chapter + " · Verse" : "Chapter"}
+              {pickingVerse ? "Chapter " + browsedBible.chapter + " · Verse" : "Chapter"}
             </div>
             {pickingVerse && (
               <button
@@ -116,25 +129,28 @@ export function BibleBrowser({ lumen, hasBibleTranslations, visibleBibleBooks }:
           </div>
           <div className="grid grid-cols-5 gap-1.25">
             {pickingVerse
-              ? passage.map((_verseText, verseIndex) => (
+              ? browsedVerses.map((verse, verseIndex) => (
                 <button
                   key={verseIndex}
-                  onClick={() => patch({ mode: "bible", idx: verseIndex })}
+                  onClick={() => pickVerse(verseIndex)}
+                  title={browsedIsLive ? "Show this verse" : "Mark this verse in the preview"}
                   className={cx(
-                    "h-6.5 rounded-1.75 cursor-pointer text-[11px] font-mono border",
-                    bibleIsLive && verseIndex === idx ? "border-accent bg-accent-soft text-text" : "border-border bg-panel2 text-muted"
+                    "h-6.5 cursor-pointer text-[11px] font-mono border",
+                    browsedIsLive && verseIndex === idx ? "border-accent bg-accent-soft text-text"
+                      : !browsedIsLive && verseIndex === selectedVerse ? "border-accent border-dashed bg-panel2 text-text"
+                      : "border-border bg-panel2 text-muted"
                   )}
                 >
-                  {vlabel(verseIndex)}
+                  {formatVerseLabel(verse)}
                 </button>
               ))
-              : Array.from({ length: currentBook?.chapters.length || 1 }, (_entry, chapterOffset) => chapterOffset + 1).map((chapterNumber) => (
+              : (browsedBook?.chapters.length ? browsedBook.chapters.map((chapter) => chapter.number) : [1]).map((chapterNumber) => (
                 <button
                   key={chapterNumber}
-                  onClick={() => { patch({ chapter: chapterNumber, ...resetLiveVerse }); setPickingVerse(true); }}
+                  onClick={() => { preview(browsedBible.book, chapterNumber); setPickingVerse(true); }}
                   className={cx(
-                    "h-6.5 rounded-1.75 cursor-pointer text-[11px] font-mono border",
-                    chapterNumber === state.chapter ? "border-accent bg-accent-soft text-text" : "border-border bg-panel2 text-muted"
+                    "h-6.5 cursor-pointer text-[11px] font-mono border",
+                    chapterNumber === browsedBible.chapter ? "border-accent bg-accent-soft text-text" : "border-border bg-panel2 text-muted"
                   )}
                 >
                   {chapterNumber}
@@ -157,7 +173,7 @@ export function BibleBrowser({ lumen, hasBibleTranslations, visibleBibleBooks }:
               key={language}
               onClick={() => selectLanguage(language)}
               className={cx(
-                "h-6.5 px-2.5 rounded-full border text-[11.5px] cursor-pointer",
+                "h-6.5 px-2.5 border text-[11.5px] cursor-pointer",
                 transLang === language ? "border-accent bg-accent-soft text-accent" : "border-border bg-panel2 text-muted hover:text-text"
               )}
             >
@@ -175,7 +191,7 @@ export function BibleBrowser({ lumen, hasBibleTranslations, visibleBibleBooks }:
                 onClick={() => patch({ trans: entry.code })}
                 title={entry.name}
                 className={cx(
-                  "h-6 px-2.25 rounded-1.5 border font-mono text-[10.5px] cursor-pointer",
+                  "h-6 px-2.25 border font-mono text-[10.5px] cursor-pointer",
                   state.trans === entry.code ? "border-accent bg-accent-soft text-accent" : "border-border bg-panel2 text-muted hover:text-text"
                 )}
               >
@@ -198,7 +214,7 @@ export function BibleBrowser({ lumen, hasBibleTranslations, visibleBibleBooks }:
             key={tab.id}
             onClick={() => setActiveToolTab(tab.id)}
             className={cx(
-              "flex-none h-6 px-2.5 rounded-full border text-[11px] cursor-pointer mb-2",
+              "flex-none h-6 px-2.5 border text-[11px] cursor-pointer mb-2",
               activeToolTab === tab.id ? "border-accent bg-accent-soft text-text font-semibold" : "border-border bg-panel2 text-muted"
             )}
           >

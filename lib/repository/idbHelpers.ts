@@ -1,8 +1,8 @@
 export const DB_NAME = "lumen";
-export const DB_VERSION = 4;
+export const DB_VERSION = 5;
 export const STORES = [
   "songs", "lineups", "songOverrides", "prefs", "backgrounds", "bibleTranslations",
-  "songMetaOverrides",
+  "songMetaOverrides", "sermons",
 ] as const;
 
 export function openDb(): Promise<IDBDatabase> {
@@ -17,6 +17,7 @@ export function openDb(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains("backgrounds")) db.createObjectStore("backgrounds", { keyPath: "id" });
       if (!db.objectStoreNames.contains("bibleTranslations")) db.createObjectStore("bibleTranslations", { keyPath: "code" });
       if (!db.objectStoreNames.contains("songMetaOverrides")) db.createObjectStore("songMetaOverrides", { keyPath: "songId" });
+      if (!db.objectStoreNames.contains("sermons")) db.createObjectStore("sermons", { keyPath: "id" });
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);

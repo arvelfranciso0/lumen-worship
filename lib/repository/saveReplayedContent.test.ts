@@ -1,11 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { Lineup, Song } from "@/components/lumen/data";
+import type { Lineup, Sermon, Song } from "@/components/lumen/data";
 import { saveReplayedContent } from "./saveReplayedContent.ts";
 
 const song = (id: string) => ({ id, title: id, sections: [] }) as unknown as Song;
 const lineup = (id: string, name: string): Lineup => ({ id, name, entries: [] });
-const EMPTY = { customSongs: [], lineups: [], songOverrides: {}, songMetaOverrides: {} };
+const sermon = (id: string) => ({ id, title: id, sections: [] }) as unknown as Sermon;
+const EMPTY = { customSongs: [], lineups: [], sermons: [], songOverrides: {}, songMetaOverrides: {} };
 
 // Records every write as "method:id".
 function recordingRepository() {
@@ -18,6 +19,7 @@ function recordingRepository() {
     repository: {
       upsertSong: record("upsertSong"), deleteSong: record("deleteSong"),
       upsertLineup: record("upsertLineup"), deleteLineup: record("deleteLineup"),
+      upsertSermon: record("upsertSermon"), deleteSermon: record("deleteSermon"),
       setSongOverride: record("setSongOverride"), deleteSongOverride: record("deleteSongOverride"),
       setSongMetaOverride: record("setSongMetaOverride"), deleteSongMetaOverride: record("deleteSongMetaOverride"),
     },
@@ -54,4 +56,10 @@ test("restores an earlier lineup and writes nothing for style changes", async ()
   await saveReplayedContent(repository, before, { lineups: [lineup("l1", "Before")] });
   await saveReplayedContent(repository, before, {});
   assert.deepEqual(writes, ["upsertLineup:l1"]);
+});
+
+test("undoing a deleted sermon saves it again", async () => {
+  const { writes, repository } = recordingRepository();
+  await saveReplayedContent(repository, EMPTY, { sermons: [sermon("sermon-1")] });
+  assert.deepEqual(writes, ["upsertSermon:sermon-1"]);
 });

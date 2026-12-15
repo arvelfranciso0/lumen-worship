@@ -99,6 +99,18 @@ export function parseLyricsBlock(rawText: string): Section[] {
   return sections.length ? sections : [{ label: "Verse 1", lines: [""] }];
 }
 
+export const MAX_SLIDE_LINES = 12;
+
+// Says which slides have too many lines to fit on screen; "" when every slide fits.
+export function longSlideNotice(sections: Section[]): string {
+  const long = sections.filter((section) => section.lines.length > MAX_SLIDE_LINES);
+  if (long.length === 0) return "";
+  const which = long.length === 1
+    ? long[0].label + " has " + long[0].lines.length + " lines on one slide"
+    : long.length + " slides have more than " + MAX_SLIDE_LINES + " lines";
+  return which + ", too many to fit on the screen. Leave a blank line where each new slide should start.";
+}
+
 // Reverse of parseLyricsBlock, for pre-filling the textarea from an existing Song's sections.
 export function sectionsToText(sections: Section[]): string {
   const blocks: string[] = [];

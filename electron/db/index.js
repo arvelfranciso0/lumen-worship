@@ -6,15 +6,21 @@ const { DatabaseSync } = require("node:sqlite");
 const { parseBibleXml } = require("../bibleXml.js");
 const { SCHEMA, migrateSchema } = require("./schema.js");
 const { migratePersistedLineups } = require("../lineupEntries.js");
-const { rowToSong, rowToLineup, rowToBackground, rowToDownloadedBibleTranslation } = require("./mappers.js");
+const { rowToSong, rowToLineup, rowToBackground, rowToDownloadedBibleTranslation, rowToSermon } = require("./mappers.js");
 const { resolveWithinDir, sanitizeFileNameSegment } = require("../fsSecurity.js");
 
 function createDb(dbPath) {
   const db = new DatabaseSync(dbPath);
-  // Enables WAL mode for cheaper commits on frequent writes.
-  db.exec("PRAGMA journal_mode = WAL");
-  db.exec(SCHEMA);
-  migrateSchema(db);
+  try {
+    // Enables WAL mode for cheaper commits on frequent writes.
+    db.exec("PRAGMA journal_mode = WAL");
+    db.exec(SCHEMA);
+    migrateSchema(db);
+  } catch (error) {
+    // Releases the file so a damaged one can be moved aside.
+    db.close();
+    throw error;
+  }
   const backgroundsDir = path.join(path.dirname(dbPath), "backgrounds");
   fs.mkdirSync(backgroundsDir, { recursive: true });
   const bibleTranslationsDir = path.join(path.dirname(dbPath), "bibleTranslations");
@@ -67,7 +73,8 @@ function createDb(dbPath) {
       const songMetaOverrides = Object.fromEntries(
         songMetaOverrideRows.map((r) => [r.song_id, JSON.parse(r.patch)])
       );
-      return { customSongs, lineups, customBackgrounds, downloadedBibleTranslations, songOverrides, songMetaOverrides, prefs };
+      const sermons = db.prepare("SELECT * FROM sermons").all().map(rowToSermon);
+      return { customSongs, lineups, sermons, customBackgrounds, downloadedBibleTranslations, songOverrides, songMetaOverrides, prefs };
     },
 
     upsertSong(song) {
@@ -94,6 +101,24 @@ function createDb(dbPath) {
       db.prepare("DELETE FROM lineups WHERE id = ?").run(id);
     },
 
+    upsertSermon(sermon) {
+      db.prepare(
+        `INSERT INTO sermons (id, title, preacher, sermon_date, series, sections, updated_at, slide_fit, template_id, untouched_key)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           title=excluded.title, preacher=excluded.preacher, sermon_date=excluded.sermon_date, series=excluded.series,
+           sections=excluded.sections, updated_at=excluded.updated_at, slide_fit=excluded.slide_fit,
+           template_id=excluded.template_id, untouched_key=excluded.untouched_key`
+      ).run(
+        sermon.id, sermon.title, sermon.preacher, sermon.date, sermon.series, JSON.stringify(sermon.sections), sermon.updatedAt,
+        sermon.slideFit ?? null, sermon.templateId ?? null, sermon.untouchedKey ?? null
+      );
+    },
+
+    deleteSermon(id) {
+      db.prepare("DELETE FROM sermons WHERE id = ?").run(id);
+    },
+
     setSongOverride(songId, sections) {
       db.prepare(
         `INSERT INTO song_overrides (song_id, sections) VALUES (?, ?)
@@ -108,15 +133,16 @@ function createDb(dbPath) {
     setPrefs,
 
     // Writes the uploaded media file asynchronously.
-    async addBackground({ id, name, mediaType, mimeType, data }) {
+    async addBackground({ id, name, mediaType, mimeType, data, forSlide }) {
       const extension = mimeType.split("/")[1] || "bin";
       const fileName = id + "." + extension;
       await fs.promises.writeFile(path.join(backgroundsDir, fileName), Buffer.from(data));
       db.prepare(
-        `INSERT INTO backgrounds (id, name, media_type, mime_type, file_name) VALUES (?, ?, ?, ?, ?)
+        `INSERT INTO backgrounds (id, name, media_type, mime_type, file_name, for_slide) VALUES (?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
-           name=excluded.name, media_type=excluded.media_type, mime_type=excluded.mime_type, file_name=excluded.file_name`
-      ).run(id, name, mediaType, mimeType, fileName);
+           name=excluded.name, media_type=excluded.media_type, mime_type=excluded.mime_type, file_name=excluded.file_name,
+           for_slide=excluded.for_slide`
+      ).run(id, name, mediaType, mimeType, fileName, forSlide ? 1 : 0);
     },
 
     deleteBackground(id) {

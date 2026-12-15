@@ -6,6 +6,7 @@ import { normalizeBibleLanguage, parseBibleXml } from "../../../electron/bibleXm
 import { BIBLE_DOWNLOADS_URL, type BibleTranslation } from "../data";
 import { getElectronShell } from "../electron-bridges/electronShell";
 import type { LumenState } from "../lumenState";
+import { PAST_START_INDEX } from "../song/navigation";
 import type { PatchFn } from "./useUndoRedoHistory";
 
 export type BibleCacheActions = {
@@ -60,9 +61,8 @@ export function useBibleImport(patch: PatchFn<LumenState>, activeTranslationCode
             trans: code,
             book: firstBook.name,
             chapter: firstBook.chapters[0]?.number ?? 1,
-            idx: 0,
-            black: false,
-            blank: false,
+            // A song on screen keeps its slide; only a Bible position restarts.
+            ...(previousState.mode === "bible" ? { idx: 0 } : {}),
           }
           : {}),
       };
@@ -73,9 +73,13 @@ export function useBibleImport(patch: PatchFn<LumenState>, activeTranslationCode
 
   const removeBibleTranslation = useCallback((code: string) => {
     getRepository().deleteBibleTranslation(code);
-    patch((previousState) => ({
-      downloadedTranslations: previousState.downloadedTranslations.filter((entry) => entry.code !== code),
-    }));
+    patch((previousState) => {
+      const remaining = previousState.downloadedTranslations.filter((entry) => entry.code !== code);
+      if (previousState.trans !== code) return { downloadedTranslations: remaining };
+      // The version in use moves to another one; with none left, a verse on screen gives way to the song, not yet showing.
+      if (remaining.length > 0) return { downloadedTranslations: remaining, trans: remaining[0].code };
+      return { downloadedTranslations: remaining, ...(previousState.mode === "bible" ? { mode: "songs" as const, idx: PAST_START_INDEX } : {}) };
+    });
     evictTranslation(code);
     refreshBibleCache();
   }, [patch, evictTranslation, refreshBibleCache]);

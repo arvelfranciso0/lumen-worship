@@ -1,7 +1,7 @@
 const path = require("node:path");
 const fs = require("node:fs");
-const { app, BrowserWindow, screen } = require("electron");
-const { createDb } = require("../db/index.js");
+const { app, BrowserWindow, dialog, screen } = require("electron");
+const { openDatabase } = require("../db/openDatabase.js");
 const { resolveAppUrl, closeStaticServer } = require("./staticServer.js");
 const { createOutputWindowManager } = require("./outputWindow.js");
 const { createUpdater } = require("./updater.js");
@@ -9,6 +9,7 @@ const { registerMediaProtocolScheme, registerMediaProtocolHandler } = require(".
 const { registerIpcHandlers } = require("./ipcHandlers.js");
 const { createRemoteServer } = require("./remoteServer.js");
 const { createStageWindowManager } = require("./stageWindow.js");
+const { createScreenStream } = require("./screenStream.js");
 
 let db;
 let operatorWindow;
@@ -16,8 +17,20 @@ let operatorWindow;
 const getOperatorWindow = () => operatorWindow;
 
 const updater = createUpdater({ getOperatorWindow });
-const outputWindowManager = createOutputWindowManager({ getOperatorWindow, resolveAppUrl });
-const remoteServer = createRemoteServer({ getOperatorWindow });
+const outputWindowManager = createOutputWindowManager({
+  getOperatorWindow, resolveAppUrl,
+  onOutputChanged: () => {
+    remoteServer.refreshScreen();
+    screenStream.sourceChanged();
+  },
+  onVideoStatus: (status) => remoteServer.pushVideoStatus(status),
+});
+const screenStream = createScreenStream({ getSourceWindow: () => outputWindowManager.firstWindow() });
+const remoteServer = createRemoteServer({
+  getOperatorWindow, captureOutput: () => outputWindowManager.capture(), sendInk: (ink) => outputWindowManager.sendInk(ink),
+  requestStream: (viewerId, offer) => screenStream.answer(viewerId, offer), stopStream: (viewerId) => screenStream.stop(viewerId),
+  resolveAppUrl, mediaDir: path.join(app.getPath("userData"), "backgrounds"),
+});
 const stageWindowManager = createStageWindowManager({ getOperatorWindow });
 
 // Reads the GPU-acceleration compatibility flag from a marker file before app.ready.
@@ -26,6 +39,11 @@ const gpuAccelerationDisabled = fs.existsSync(gpuCompatFlagPath);
 if (gpuAccelerationDisabled) app.disableHardwareAcceleration();
 
 registerMediaProtocolScheme();
+
+// Stops Windows from treating an unfocused output window as hidden, which pauses its videos,
+// and lets phones reach this computer's address for the live screen video.
+app.commandLine.appendSwitch("disable-features", "CalculateNativeWinOcclusion,WebRtcHideLocalIpsWithMdns");
+app.commandLine.appendSwitch("disable-background-media-suspend");
 
 async function createWindow() {
   operatorWindow = new BrowserWindow({
@@ -49,11 +67,30 @@ async function createWindow() {
     outputWindowManager.close();
     stageWindowManager.closeAll();
     remoteServer.shutdown();
+    screenStream.shutdown();
+  });
+}
+
+// Tells the operator their saved data was unreadable and where the old file went.
+function warnAboutDamagedData(damagedCopyPath) {
+  dialog.showMessageBox({
+    type: "warning",
+    title: "Lumen Worship",
+    message: "Lumen couldn't read its saved data, so it started with an empty library.",
+    detail: "The damaged file was kept here, in case it can be recovered:\n" + damagedCopyPath,
   });
 }
 
 app.whenReady().then(() => {
-  db = createDb(path.join(app.getPath("userData"), "lumen.db"));
+  let damagedCopyPath = null;
+  try {
+    ({ db, damagedCopyPath } = openDatabase(path.join(app.getPath("userData"), "lumen.db")));
+  } catch (error) {
+    dialog.showErrorBox("Lumen can't open its saved data", String(error?.message ?? error));
+    app.quit();
+    return;
+  }
+  if (damagedCopyPath) warnAboutDamagedData(damagedCopyPath);
   const persistedPrefs = db.loadAll().prefs;
   if (typeof persistedPrefs.autoUpdateEnabled === "boolean") updater.setPersistedAutoUpdateEnabled(persistedPrefs.autoUpdateEnabled);
   if (typeof persistedPrefs.betaUpdatesEnabled === "boolean") updater.setPersistedBetaUpdatesEnabled(persistedPrefs.betaUpdatesEnabled);
@@ -63,6 +100,7 @@ app.whenReady().then(() => {
 
   registerIpcHandlers({
     db, getOperatorWindow, gpuCompatFlagPath, gpuAccelerationDisabled, updater, outputWindowManager, remoteServer, stageWindowManager,
+    screenStream,
   });
   createWindow();
   // Checks for updates only in packaged builds.
@@ -82,8 +120,10 @@ app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
 });
 
-app.on("before-quit", () => {
+// Runs once every window has closed, so what a window saves as it closes still reaches the database.
+app.on("will-quit", () => {
   if (db) db.close();
   closeStaticServer();
   remoteServer.shutdown();
+  screenStream.shutdown();
 });

@@ -1,19 +1,32 @@
+import type { SermonEdits } from "./sermons/sermonEdits";
 import {
   DEFAULT_LAYOUT_SIZES, DEFAULT_LAYOUT_VISIBILITY, DEFAULT_LYRIC_FONT, DEFAULT_LYRIC_STYLE, DEFAULT_TRANSLATION,
   type BibleHighlights, type CustomBackground, type DownloadedBibleTranslation, type HighlightRange,
   type LayoutSizes, type LayoutVisibility, type Lineup, type LineupEntry, type LiveHighlightSelection, type LyricFontId,
-  type LyricStyle, type Section, type Song, type TourMode, type TourSeenFlags,
+  type LyricStyle, type Section, type Sermon, type SlideAnimation, type SlideTextBox, type SlideTransition, type Song, type TourMode, type VideoPlayback, type TourSeenFlags,
 } from "./data";
 import { DEFAULT_TRANSITION_MS } from "./hooks/useSlideTransition";
 import type { LineupFileContents } from "./lineups/lineupFile";
 import type { SlideGrouping } from "./song/slideGrouping";
 import type { ChordMark } from "./song/chords";
 import type { StageScreen } from "./stage/stageLayout";
+import { DEFAULT_TIMER_MS, idleTimer, type StageTimer } from "./stage/stageTimer";
 import type { AudienceLayers } from "./electron-bridges/electronDisplay";
 import type { BackgroundFraming } from "./presentation/backgroundFraming";
-import { ALL_REMOTE_PERMISSIONS, type RemotePermission } from "./electron-bridges/electronRemote";
+import { DEFAULT_REMOTE_PERMISSIONS, type RemotePermission } from "./electron-bridges/electronRemote";
 
 export type Mode = "songs" | "bible" | "lineups";
+
+// Sidebar tabs: every mode, plus the sermon library (whose sermons go live in "songs" mode).
+export type SidebarTab = Mode | "sermons";
+
+// An item opened in a sidebar tab to look at; it goes on screen only when one of its slides is clicked.
+// slideIndex marks the slide it was opened at (a search hit or a typed verse), where Go live starts.
+export type ViewTarget =
+  | { kind: "song"; songId: string; lineupId?: string; entryId?: string; slideIndex?: number }
+  | { kind: "bible"; book: string; chapter: number; slideIndex?: number };
+
+export type SermonRibbonTab = "file" | "templates" | "home" | "insert" | "design" | "transitions" | "animations" | "slideShow" | "playback" | "tableDesign" | "tableLayout";
 
 export type ConfirmDialogState = {
   title: string;
@@ -28,6 +41,12 @@ export type LineupScope = { lineupId: string; entryId: string };
 
 const TOUR_SEEN_DEFAULT: TourSeenFlags = { songs: false, bible: false, lineups: false };
 
+// The song editor's tabs: Lyrics and Chords, plus the slide editor's own tabs.
+export type SongEditorTab = "templates" | "lyrics" | "home" | "insert" | "design" | "transitions" | "animations" | "playback" | "chords";
+
+// The key LumenState.reveal uses for one slide of one song.
+export const revealKeyOf = (songId: string, slideIndex: number) => songId + "|" + slideIndex;
+
 export type LumenState = {
   query: string;
   chip: string;
@@ -35,13 +54,16 @@ export type LumenState = {
   songId: string;
   idx: number;
   favs: Record<string, boolean>;
+  // No longer read: songs without a design of their own show black, or white in the light theme.
   look: string;
+  // Background behind Bible verses; null is the default (black, or white in the light theme).
+  bibleLookId: string | null;
   scale: number;
   presenting: boolean;
-  // 3/2/1 countdown shown on the Present button; null when not running. Not persisted.
-  presentCountdown: number | null;
   blank: boolean;
   black: boolean;
+  // How far Next has revealed the live designed slide, keyed by song id and slide index. Not persisted.
+  reveal: { key: string; step: number };
   settingsOpen: boolean;
   font: LyricFontId;
   theme: "dark" | "light" | null;
@@ -61,6 +83,7 @@ export type LumenState = {
   customSongs: Song[];
   uploadOpen: boolean;
   lineups: Lineup[];
+  sermons: Sermon[];
   lineupModalOpen: boolean;
   editingLineupId: string | null;
   // Which lineup's detail view (Sidebar's LineupDetail) is currently open; not persisted.
@@ -112,7 +135,6 @@ export type LumenState = {
   bibleTranslationsPanelOpen: boolean;
   // In-panel UI state for the Backgrounds/Transitions panels.
   backgroundCategory: string;
-  backgroundApplyAllArmed: boolean;
   operatorNotesOpen: boolean;
   // Whether the stage screen thumbnails under the live output are expanded.
   stageStripOpen: boolean;
@@ -124,6 +146,8 @@ export type LumenState = {
   globalSearchQuery: string;
   songEditorOpen: boolean;
   songEditorMode: "create" | "edit";
+  // Which tab the song workspace shows.
+  songEditorTab: SongEditorTab;
   // Session-only key transpose for the operator view; not persisted or sent to the output.
   transposeSemitones: number;
   // Open scripture editor for a lineup item; entryId is null when adding a new one.
@@ -133,7 +157,19 @@ export type LumenState = {
   // The picked lineup file waiting in the import dialog, or why it can't be read.
   lineupImport: { fileName: string; contents: LineupFileContents } | { fileName: string; error: string } | null;
   // Which sidebar tab is being browsed; separate from `mode`, which is what's loaded/live.
-  sidebarTab: Mode;
+  sidebarTab: SidebarTab;
+  // What each sidebar tab is previewing in the slides grid; a tab without one shows what's live. Not saved.
+  views: Partial<Record<SidebarTab, ViewTarget>>;
+  // Search box of the Sermons tab.
+  sermonQuery: string;
+  // The sermon open in the Sermons tab's slide editor; null shows the sermon library there.
+  openSermonId: string | null;
+  // Each sermon's edits waiting for Save, by sermon id; kept in memory only.
+  sermonEdits: Record<string, SermonEdits>;
+  // The slide selected in that editor.
+  sermonSlideIndex: number;
+  // The editor's ribbon tab.
+  sermonRibbonTab: SermonRibbonTab;
   // Whether the sidebar shows the Media (backgrounds) tab instead of the current mode's content.
   mediaTabOpen: boolean;
   // How the slides grid groups slides: by section, by section type, or not at all.
@@ -154,6 +190,8 @@ export type LumenState = {
   stageScreens: StageScreen[];
   // Message to the team shown on stage screens; not saved.
   stageMessage: string;
+  // Countdown shown on stage screens; not saved.
+  stageTimer: StageTimer;
   // Header Inbox dropdown for songs sent from phones.
   inboxOpen: boolean;
   tourStep: number;
@@ -166,7 +204,8 @@ export type LumenState = {
 export type Slide = {
   label: string; lines: string[]; lineHighlights?: HighlightRange[][]; slideNumber: number; caption: string;
   // Song mode only: per-slide background override and operator note, carried from Section.
-  lookId?: string; note?: string; lineChords?: ChordMark[][];
+  lookId?: string; note?: string; lineChords?: ChordMark[][]; videoPlayback?: VideoPlayback; textBoxes?: SlideTextBox[];
+  animations?: SlideAnimation[]; transition?: SlideTransition; backgroundDim?: number;
   // Bible Compare only: both translations' wording of a verse, with the shared superscript verse number.
   compare?: { verseNumber: string };
 };
@@ -180,28 +219,28 @@ export const UNDO_STACK_CAP = 50;
 export const HISTORY_TRACKED_KEYS: (keyof LumenState)[] = [
   "songOverrides", "songMetaOverrides", "setEntries", "setName", "lyricStyle",
   "bibleHighlights", "favs", "lineups", "lineupSongLooks",
-  "customSongs", "font", "scale", "transitionType", "transitionDurationMs",
+  "customSongs", "sermons", "font", "scale", "transitionType", "transitionDurationMs",
   "backgroundFraming", "backgroundDim",
 ];
 
 export const INITIAL_STATE: LumenState = {
   query: "", chip: "All", sort: "Recent", songId: "s3", idx: 2,
   favs: { s1: true, s3: true, s6: true },
-  look: "aurora", scale: 1, presenting: false, presentCountdown: null, blank: false, black: false,
+  look: "aurora", bibleLookId: null, scale: 1, presenting: false, blank: false, black: false, reveal: { key: "", step: 0 },
   settingsOpen: false, font: DEFAULT_LYRIC_FONT, theme: null,
   mode: "songs", book: "Genesis", chapter: 1, trans: DEFAULT_TRANSLATION,
   setEntries: ["s1", "s3", "s4", "s6"].map((songId) => ({ id: "entry-" + songId, songId })), liveEntryId: null, liveLineupId: null,
   setName: "Set 1", activeLineupId: null,
   songOverrides: {}, lyricsEditorOpen: false,
   customSongs: [], uploadOpen: false,
-  lineups: [], lineupModalOpen: false, editingLineupId: null, viewingLineupId: null,
+  lineups: [], sermons: [], lineupModalOpen: false, editingLineupId: null, viewingLineupId: null,
   layoutSizes: DEFAULT_LAYOUT_SIZES, layoutVisibility: DEFAULT_LAYOUT_VISIBILITY,
   customBackgrounds: [],
   downloadedTranslations: [],
   lyricStyle: DEFAULT_LYRIC_STYLE,
   bibleHighlights: {},
   outputEnabled: false, outputDisplayIds: null, audienceLayers: { text: true, background: true, caption: true }, audienceName: "",
-  autoUpdateEnabled: false, betaUpdatesEnabled: false, remotePermissions: ALL_REMOTE_PERMISSIONS,
+  autoUpdateEnabled: false, betaUpdatesEnabled: false, remotePermissions: DEFAULT_REMOTE_PERMISSIONS,
   hasSeenOnboarding: false,
 
   performanceMode: false, showChords: false, uiScale: 1,
@@ -214,11 +253,11 @@ export const INITIAL_STATE: LumenState = {
   confirmDialog: null,
   hotkeysOpen: false, globalSearchOpen: false, globalSearchQuery: "",
   bibleTranslationsPanelOpen: false,
-  backgroundCategory: "All", backgroundApplyAllArmed: false,
+  backgroundCategory: "All",
   operatorNotesOpen: false, stageStripOpen: true, liveSelection: null, highlightColor: "#fde047",
-  songEditorOpen: false, songEditorMode: "create",
-  transposeSemitones: 0, lineupItemDialog: null, lineupExportId: null, lineupImport: null, sidebarTab: "songs", mediaTabOpen: false, slideGrouping: "section",
-  sidebarDrawerOpen: false, mobileView: "slides", phonesTabOpen: false, phonesView: null, inboxOpen: false, screensTabOpen: false, screensView: "overview", stageScreens: [], stageMessage: "",
+  songEditorOpen: false, songEditorMode: "create", songEditorTab: "lyrics",
+  transposeSemitones: 0, lineupItemDialog: null, lineupExportId: null, lineupImport: null, sidebarTab: "songs", views: {}, sermonQuery: "", openSermonId: null, sermonEdits: {}, sermonSlideIndex: 0, sermonRibbonTab: "home", mediaTabOpen: false, slideGrouping: "section",
+  sidebarDrawerOpen: false, mobileView: "slides", phonesTabOpen: false, phonesView: null, inboxOpen: false, screensTabOpen: false, screensView: "overview", stageScreens: [], stageMessage: "", stageTimer: idleTimer(DEFAULT_TIMER_MS),
   tourStep: 0, tourMode: null, compareMode: null, backgroundFramingDraft: null,
 };
 

@@ -6,8 +6,11 @@ import { InteractiveButton, InteractiveInput } from "../../ui/Interactive";
 import { ResizeHandle } from "../ResizeHandle";
 import { LineupStatusButtons } from "./LineupStatusButtons";
 import { ToolbarDropdown } from "../../ui/ToolbarDropdown";
-import { BibleTabIcon, EditIcon, ScreenBlankIcon } from "../../ui/icons";
+import { BibleTabIcon, EditIcon, ScreenBlankIcon, SermonsTabIcon } from "../../ui/icons";
 import { LINEUP_ITEM_TYPES } from "../../song/lineupItems";
+import { isSermonSongId } from "../../sermons/sermons";
+import { LiveBadge } from "../../ui/LiveBadge";
+import { previewPatch, sameTarget } from "../../song/liveView";
 import type { Lineup, LineupItemType } from "../../data";
 import type { UseLumen } from "../../useLumen";
 
@@ -25,8 +28,8 @@ export function LineupDetail({
   onBack: () => void;
 }) {
   const {
-    state, patch, allSongs, findSong, lineupScope, reorderLineupSongs, addSongToLineup, addLineupItem, updateLineupItem, removeSongFromLineup,
-    renameLineup, deleteLineup, askConfirm, adjustLayoutSize,
+    state, patch, allSongs, sermonSongs, findSong, lineupScope, reorderLineupSongs, addSongToLineup, addLineupItem, updateLineupItem, removeSongFromLineup,
+    renameLineup, deleteLineup, askConfirm, adjustLayoutSize, bible, isPresenting, liveTarget,
   } = lumen;
   const [renaming, setRenaming] = useState(false);
   const [nameDraft, setNameDraft] = useState(lineup.name);
@@ -52,11 +55,15 @@ export function LineupDetail({
     const entrySong = findSong(entry.songId);
     return entrySong ? [{ entry, entryIndex, song: entrySong }] : [];
   });
-  const itemCount = lineup.entries.filter((entry) => entry.item).length;
-  const songCount = lineup.entries.length - itemCount;
-  const entryCount = lineup.entries.length;
+  // Counts only what the list shows, so an entry whose song was deleted isn't counted.
+  const itemCount = lineupSongs.filter(({ entry }) => entry.item).length;
+  const sermonCount = lineupSongs.filter(({ entry }) => isSermonSongId(entry.songId)).length;
+  const songCount = lineupSongs.length - itemCount - sermonCount;
+  const entryCount = lineupSongs.length;
   const countLabel = [
-    songCount === 1 ? "1 song" : songCount + " songs",
+    // "0 songs" only shows when the lineup is empty.
+    ...(songCount > 0 || entryCount === 0 ? [songCount === 1 ? "1 song" : songCount + " songs"] : []),
+    ...(sermonCount > 0 ? [sermonCount === 1 ? "1 sermon" : sermonCount + " sermons"] : []),
     ...(itemCount > 0 ? [itemCount === 1 ? "1 item" : itemCount + " items"] : []),
   ].join(" · ");
 
@@ -65,9 +72,10 @@ export function LineupDetail({
     else patch({ lineupItemDialog: { lineupId: lineup.id, entryId: null } });
   };
 
+  const library = [...allSongs, ...sermonSongs];
   const filteredLibrary = libraryQuery.trim()
-    ? allSongs.filter((songEntry) => (songEntry.title + " " + songEntry.artist).toLowerCase().includes(libraryQuery.trim().toLowerCase()))
-    : allSongs;
+    ? library.filter((songEntry) => (songEntry.title + " " + songEntry.artist).toLowerCase().includes(libraryQuery.trim().toLowerCase()))
+    : library;
 
   const commitRename = () => {
     const trimmed = nameDraft.trim();
@@ -90,7 +98,7 @@ export function LineupDetail({
               onChange={(changeEvent) => setNameDraft(changeEvent.target.value)}
               onBlur={commitRename}
               onKeyDown={(keyEvent) => { if (keyEvent.key === "Enter") commitRename(); if (keyEvent.key === "Escape") { keyEvent.stopPropagation(); setNameDraft(lineup.name); setRenaming(false); } }}
-              className="w-full h-6.5 px-1.5 rounded-1.5 border border-accent bg-panel2 text-[15px] font-semibold text-text outline-none"
+              className="w-full h-6.5 px-1.5 border border-accent bg-panel2 text-[15px] font-semibold text-text outline-none"
             />
           ) : (
             <button
@@ -121,7 +129,7 @@ export function LineupDetail({
               <button
                 key={type}
                 onClick={() => { addItem(type); close(); }}
-                className="flex items-start gap-2.5 w-full p-[7px_9px] rounded-2 border-none bg-transparent cursor-pointer text-left hover:bg-panel2"
+                className="flex items-start gap-2.5 w-full p-[7px_9px] border-none bg-transparent cursor-pointer text-left hover:bg-panel2"
               >
                 <Icon className="w-4 h-4 flex-none mt-0.5 text-muted" />
                 <span className="flex-1 min-w-0">
@@ -146,19 +154,23 @@ export function LineupDetail({
       {lineupSongs.length === 0 ? (
         <div
           className={cx(
-            "flex flex-col items-center gap-2 text-center p-[24px_18px] text-muted rounded-xl border border-dashed",
+            "flex flex-col items-center gap-2 text-center p-[24px_18px] text-muted border border-dashed",
             draggedLibrarySongId ? "border-accent bg-accent-soft" : "border-transparent"
           )}
         >
           <div className="text-[13px] font-semibold text-text">Nothing in this lineup yet</div>
-          <div className="text-[12px] leading-normal">Drag songs in from &ldquo;All songs&rdquo; below, or use + Add item.</div>
+          <div className="text-[12px] leading-normal">Drag songs or sermons in from the list below, or use + Add item.</div>
         </div>
       ) : (
         <div className="flex flex-col gap-1.5">
           {lineupSongs.map(({ entry, entryIndex, song: lineupSong }) => {
-            const on = lineupScope?.lineupId === lineup.id && lineupScope.entryId === entry.id;
+            const target = { kind: "song" as const, songId: lineupSong.id, lineupId: lineup.id, entryId: entry.id };
+            const on = !bible && lineupScope?.lineupId === lineup.id && lineupScope.entryId === entry.id;
+            const live = isPresenting && sameTarget(liveTarget, target);
             const isDragging = draggedSongIndex === entryIndex;
-            const ItemIcon = entry.item ? LINEUP_ITEM_ICONS[entry.item.type] ?? ScreenBlankIcon : null;
+            const ItemIcon = entry.item
+              ? LINEUP_ITEM_ICONS[entry.item.type] ?? ScreenBlankIcon
+              : isSermonSongId(entry.songId) ? SermonsTabIcon : null;
             const itemTypeLabel = entry.item ? LINEUP_ITEM_TYPES.find((option) => option.type === entry.item?.type)?.label ?? "Standby" : "";
             const isEditableItem = entry.item?.type === "scripture";
             const isStandby = entry.item?.type === "standby";
@@ -180,14 +192,11 @@ export function LineupDetail({
                   setDraggedLibrarySongId(null);
                 }}
                 onDragEnd={() => setDraggedSongIndex(null)}
-                // Picking a song makes this lineup the running set, so Next/Previous step through it.
-                onClick={() => patch({
-                  mode: "lineups", songId: lineupSong.id, liveEntryId: entry.id, liveLineupId: lineup.id, idx: 0,
-                  activeLineupId: lineup.id, setEntries: lineup.entries, setName: lineup.name,
-                })}
+                // A click previews the entry; putting it on screen makes this lineup the running set.
+                onClick={() => patch((previousState) => previewPatch(previousState, "lineups", target))}
                 title={[lineupSong.title, lineupSong.artist, lineupSong.key && "Key " + lineupSong.key, lineupSong.bpm].filter(Boolean).join(" · ")}
                 className={cx(
-                  "flex items-center gap-2 p-[8px_10px] rounded-xl cursor-pointer border",
+                  "flex items-center gap-2 p-[8px_10px] cursor-pointer border select-none",
                   on ? "border-accent bg-accent-soft shadow-[0_0_0_3px_var(--accent-soft)]" : "border-border bg-panel2 shadow-none",
                   isDragging && "opacity-40"
                 )}
@@ -210,7 +219,7 @@ export function LineupDetail({
                         if (keyEvent.key === "Enter") commitEntryRename(entry.id);
                         if (keyEvent.key === "Escape") setRenamingEntryId(null);
                       }}
-                      className="flex-1 min-w-0 h-6 px-1.5 rounded-1.5 border border-accent bg-panel2 text-[13px] font-semibold text-text outline-none"
+                      className="flex-1 min-w-0 h-6 px-1.5 border border-accent bg-panel2 text-[13px] font-semibold text-text outline-none"
                     />
                   ) : (
                     <span className="flex-none max-w-[70%] text-[13.5px] font-semibold tracking-[-0.01em] truncate">
@@ -221,6 +230,7 @@ export function LineupDetail({
                     {entry.item ? itemTypeLabel : lineupSong.artist}
                   </span>
                 </div>
+                {live && <LiveBadge />}
                 {isStandby && !isRenaming && (
                   <button
                     onClick={(clickEvent) => {
@@ -285,11 +295,11 @@ export function LineupDetail({
             className="flex items-center gap-1.5 flex-1 min-w-0 border-none bg-transparent cursor-pointer p-[6px_2px] text-[11px] font-semibold tracking-[.06em] uppercase text-faint"
           >
             <span className={cx("transition-transform", libraryOpen && "rotate-90")}>▸</span>
-            All songs — drag to add
+            Songs &amp; sermons — drag to add
           </button>
           {/* Creates a new song directly from the lineup library. */}
           <InteractiveButton
-            onClick={() => patch({ songEditorOpen: true, songEditorMode: "create" })}
+            onClick={() => patch({ songEditorOpen: true, songEditorMode: "create", songEditorTab: "templates" })}
             title="Create a new song"
             className="flex-none border-none bg-transparent cursor-pointer p-[6px_2px] text-[11px] font-semibold tracking-[.02em] text-accent hover:text-text"
           >
@@ -301,8 +311,8 @@ export function LineupDetail({
             <InteractiveInput
               value={libraryQuery}
               onChange={(changeEvent) => setLibraryQuery(changeEvent.target.value)}
-              placeholder="Search songs"
-              className="h-7.5 px-2 rounded-2 border border-border bg-panel2 text-[12px] outline-none"
+              placeholder="Search songs and sermons"
+              className="h-7.5 px-2 border border-border bg-panel2 text-[12px] outline-none"
             />
             <div className="flex flex-col gap-1 overflow-y-auto" style={{ height: state.layoutSizes.lineupLibraryHeight }}>
               {filteredLibrary.map((songEntry) => (
@@ -311,8 +321,9 @@ export function LineupDetail({
                   draggable
                   onDragStart={() => setDraggedLibrarySongId(songEntry.id)}
                   onDragEnd={() => setDraggedLibrarySongId(null)}
-                  className="flex items-center gap-2 p-[7px_8px] rounded-2 border border-border bg-panel2 cursor-grab active:cursor-grabbing"
+                  className="flex items-center gap-2 p-[7px_8px] border border-border bg-panel2 cursor-grab active:cursor-grabbing"
                 >
+                  {isSermonSongId(songEntry.id) && <SermonsTabIcon className="w-3.5 h-3.5 flex-none text-accent" />}
                   <span className="flex-1 min-w-0 truncate text-[12.5px]">{songEntry.title}</span>
                   <span className="text-[11px] text-muted truncate">{songEntry.artist}</span>
                   <button
@@ -325,7 +336,7 @@ export function LineupDetail({
                 </div>
               ))}
               {filteredLibrary.length === 0 && (
-                <div className="text-[11.5px] text-faint p-[8px_2px]">No songs match “{libraryQuery.trim()}”.</div>
+                <div className="text-[11.5px] text-faint p-[8px_2px]">Nothing matches “{libraryQuery.trim()}”.</div>
               )}
             </div>
           </div>

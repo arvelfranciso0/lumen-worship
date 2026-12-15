@@ -28,7 +28,7 @@ export function PhoneControlPanel({ remoteStatus }: { remoteStatus: RemoteStatus
   return (
     <div className="flex flex-col gap-1.5 mt-1.5">
       {request && (
-        <div className="flex items-center gap-2 p-[7px_9px] rounded-2 border border-accent bg-accent-soft">
+        <div className="flex items-center gap-2 p-[7px_9px] border border-accent bg-accent-soft">
           <span className="text-[11.5px] text-text truncate flex-1 min-w-0">{request.label} asks for the screen</span>
           <button onClick={() => act("answer", undefined, true)} disabled={busy} title="Allow" aria-label="Allow take-over" className={cx(ICON_BUTTON_CLASS, "text-ok")}>
             <ApproveIcon className="w-4.5 h-4.5" />
@@ -43,7 +43,7 @@ export function PhoneControlPanel({ remoteStatus }: { remoteStatus: RemoteStatus
         <>
           <div className="text-[10.5px] font-semibold tracking-[.06em] uppercase text-faint mt-1.5">Up next</div>
           {upNext.map((item) => (
-            <div key={item.id} className="flex items-center gap-2 p-[7px_9px] rounded-2 border border-border bg-panel2">
+            <div key={item.id} className="flex items-center gap-2 p-[7px_9px] border border-border bg-panel2">
               <span className="text-[11.5px] text-text truncate flex-1 min-w-0" title={item.description}>
                 {item.description}
                 <span className="text-muted"> · {item.fromLabel}</span>

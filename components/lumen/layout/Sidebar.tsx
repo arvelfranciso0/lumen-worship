@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { matchBibleBooks, parseBibleQuery, resolveBibleQueryTarget } from "../bible/bibleSearch";
 import { cx } from "../cx";
+import { previewPatch, sameTarget } from "../song/liveView";
 import { LAYOUT_SIZE_LIMITS, SIDEBAR_VIEWPORT_SHARE } from "../data";
 import type { UseLumen } from "../useLumen";
 import type { Breakpoint } from "../hooks/useViewportBreakpoint";
@@ -12,15 +13,24 @@ import { LineupList } from "./sidebar/LineupList";
 import { SidebarFilterBar } from "./sidebar/SidebarFilterBar";
 import { SidebarTabSwitcher } from "./sidebar/SidebarTabSwitcher";
 import { SongList } from "./sidebar/SongList";
+import { SermonList } from "./sidebar/SermonList";
 import { BackgroundsPanel } from "../modals/BackgroundsPanel";
 import { ScreensSidebar } from "../screens/ScreensSidebar";
 import { getElectronDisplay } from "../electron-bridges/electronDisplay";
 import { getElectronRemote } from "../electron-bridges/electronRemote";
 import { PhonesSidebar } from "../phones/PhonesSidebar";
+import { leaveSongEditor } from "../songWorkspace/songEditorLeave";
 
-// Songs / Bible / Lineups / Media / Screens / Phones; wide above the sidebar and slides on desktop.
+// Songs / Bible / Sermons / Lineups / Media / Screens / Phones; wide above the sidebar and slides on desktop.
 export function SidebarTabs({ lumen, wide = false }: { lumen: UseLumen; wide?: boolean }) {
-  const { state, patch } = lumen;
+  const { state } = lumen;
+  // While a song is being edited, a tab click closes the editor (asking first if it has unsaved changes).
+  const patch: UseLumen["patch"] = (change) => {
+    if (!state.songEditorOpen) { lumen.patch(change); return; }
+    leaveSongEditor(lumen, () => lumen.patch((previousState) => ({
+      ...(typeof change === "function" ? change(previousState) : change), songEditorOpen: false,
+    })));
+  };
   return (
     <SidebarTabSwitcher
       sidebarTab={state.sidebarTab}
@@ -41,6 +51,7 @@ export function Sidebar({ lumen, breakpoint }: { lumen: UseLumen; breakpoint: Br
   // The sidebar follows the browsed tab, not what's live.
   const bible = state.sidebarTab === "bible";
   const lineupsMode = state.sidebarTab === "lineups";
+  const sermonsTab = state.sidebarTab === "sermons";
   const screensTab = state.screensTabOpen && !!getElectronDisplay();
   const phonesTab = state.phonesTabOpen && !!getElectronRemote();
 
@@ -55,18 +66,19 @@ export function Sidebar({ lumen, breakpoint }: { lumen: UseLumen; breakpoint: Br
     [bibleBooks, bibleQuery.bookQuery]
   );
   const bibleTarget = useMemo(
-    () => resolveBibleQueryTarget(bibleBooks, state.book, bibleQuery),
-    [bibleBooks, state.book, bibleQuery]
+    () => resolveBibleQueryTarget(bibleBooks, lumen.browsedBible.book, bibleQuery),
+    [bibleBooks, lumen.browsedBible.book, bibleQuery]
   );
   const goToBibleQuery = () => {
     if (!bibleTarget) return;
-    patch({
-      mode: "bible", book: bibleTarget.book, chapter: bibleTarget.chapter, idx: bibleTarget.verseIndex,
-    });
+    // A verse in the chapter on screen is shown at once; any other chapter opens as a preview at that verse.
+    const target = { kind: "bible" as const, book: bibleTarget.book, chapter: bibleTarget.chapter };
+    if (lumen.isPresenting && sameTarget(target, lumen.liveTarget)) { lumen.goLive(target, bibleTarget.verseIndex); return; }
+    patch((previousState) => previewPatch(previousState, "bible", { ...target, slideIndex: bibleTarget.verseIndex }));
   };
 
   const tabsAbove = breakpoint === "desktop";
-  const showFilterBar = !lineupsMode && !state.mediaTabOpen && !screensTab && !phonesTab;
+  const showFilterBar = !lineupsMode && !sermonsTab && !state.mediaTabOpen && !screensTab && !phonesTab;
 
   const resultCount = bible
     ? (bibleQuery.bookQuery && visibleBibleBooks.length !== bibleBooks.length
@@ -120,6 +132,8 @@ export function Sidebar({ lumen, breakpoint }: { lumen: UseLumen; breakpoint: Br
           )}
 
           {state.sidebarTab === "songs" && <SongList lumen={lumen} />}
+
+          {sermonsTab && <SermonList lumen={lumen} canEdit={breakpoint !== "mobile"} />}
 
           {lineupsMode && !viewingLineup && <LineupList lumen={lumen} />}
 

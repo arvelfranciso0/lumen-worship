@@ -11,7 +11,7 @@ import {
 
 type RunAction = (action: () => Promise<unknown>) => Promise<void>;
 
-const INPUT_CLASS = "h-9 px-3 rounded-2.5 border border-border bg-panel2 text-[13px] outline-none focus:border-accent";
+const INPUT_CLASS = "h-9 px-3 border border-border bg-panel2 text-[13px] outline-none focus:border-accent";
 
 function NewPhonePanel({ lumen, electronRemote, run, busy }: {
   lumen: UseLumen; electronRemote: ElectronRemoteBridge; run: RunAction; busy: boolean;
@@ -167,13 +167,13 @@ export function PhonesMain({ lumen }: { lumen: UseLumen }) {
         <span className="text-[12.5px] text-muted">{subtitle}</span>
       </div>
       {error && (
-        <div className="flex items-center gap-2 p-[9px_12px] rounded-2.5 border border-danger text-danger text-[12.5px]">
+        <div className="flex items-center gap-2 p-[9px_12px] border border-danger text-danger text-[12.5px]">
           <span className="flex-1">{error}</span>
           <button onClick={() => setError(null)} aria-label="Dismiss" className="border-none bg-transparent text-danger cursor-pointer">✕</button>
         </div>
       )}
       {!remoteStatus.running ? (
-        <div className="flex flex-col items-start gap-3 p-4 rounded-xl border border-dashed border-border2 max-w-160">
+        <div className="flex flex-col items-start gap-3 p-4 border border-dashed border-border2 max-w-160">
           <div className="text-[13px] text-muted leading-relaxed">
             Turn on the phone remote to make QR codes. Each QR code works for one phone, with the permissions you choose.
             Everything is cleared when Lumen closes.

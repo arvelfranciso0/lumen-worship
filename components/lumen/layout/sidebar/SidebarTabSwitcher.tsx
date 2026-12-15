@@ -1,7 +1,7 @@
 "use client";
 
 import { cx } from "../../cx";
-import { BibleTabIcon, LineupsTabIcon, MediaTabIcon, PhoneRemoteIcon, SongsTabIcon, StageScreenIcon } from "../../ui/icons";
+import { BibleTabIcon, LineupsTabIcon, MediaTabIcon, PhoneRemoteIcon, SermonsTabIcon, SongsTabIcon, StageScreenIcon } from "../../ui/icons";
 import type { UseLumen } from "../../useLumen";
 
 type SidebarTabSwitcherProps = {
@@ -21,6 +21,7 @@ type SidebarTabSwitcherProps = {
 const BROWSE_TABS = [
   { tab: "songs", label: "Songs", Icon: SongsTabIcon },
   { tab: "bible", label: "Bible", Icon: BibleTabIcon },
+  { tab: "sermons", label: "Sermons", Icon: SermonsTabIcon },
   { tab: "lineups", label: "Lineups", Icon: LineupsTabIcon },
 ] as const;
 
@@ -29,12 +30,12 @@ const CLOSED_PANELS = { mediaTabOpen: false, screensTabOpen: false, phonesTabOpe
 
 // Icon tabs share the width equally and the active tab takes what its label needs; wide tabs size to their labels.
 const tabClassName = (isActive: boolean, wide: boolean) => cx(
-  "h-7.5 flex items-center justify-center gap-1.5 rounded-1.5 border-none cursor-pointer text-[12px] transition-colors",
+  "h-7.5 flex items-center justify-center gap-1.5 border-none cursor-pointer text-[12px] transition-colors",
   wide ? "flex-none px-3" : isActive ? "flex-[0_1_auto] min-w-0 px-2.5" : "flex-[1_1_0] min-w-7 px-1",
   isActive ? "bg-accent text-white font-semibold" : "bg-transparent text-muted font-medium hover:text-text hover:bg-raise"
 );
 
-// Songs / Bible / Lineups / Media / Screens / Phones tabs; switching tabs never changes what's live.
+// Songs / Bible / Sermons / Lineups / Media / Screens / Phones tabs; switching tabs never changes what's live.
 export function SidebarTabSwitcher({
   sidebarTab, mediaTabOpen, screensTabOpen, showScreensTab, phonesTabOpen, showPhonesTab, patch, wide = false,
 }: SidebarTabSwitcherProps) {
@@ -55,7 +56,7 @@ export function SidebarTabSwitcher({
           key={tab}
           title={label}
           aria-label={label}
-          onClick={() => open({ sidebarTab: tab, ...CLOSED_PANELS })}
+          onClick={() => open({ sidebarTab: tab, ...CLOSED_PANELS, ...(tab !== sidebarTab ? { query: "" } : {}) })}
           className={tabClassName(!panelOpen && sidebarTab === tab, wide)}
         >
           <Icon className="w-3.5 h-3.5 flex-none" />

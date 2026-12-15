@@ -44,7 +44,7 @@ function LineupItemForm({ lumen, dialog }: { lumen: UseLumen; dialog: DialogStat
     >
       <div
         onClick={(clickEvent) => clickEvent.stopPropagation()}
-        className="w-105 max-w-[92vw] flex flex-col rounded-4 border border-border2 bg-panel shadow-app overflow-hidden animate-[fadeUp_.18s_ease_both]"
+        className="w-105 max-w-[92vw] flex flex-col border border-border2 bg-panel shadow-app overflow-hidden animate-[fadeUp_.18s_ease_both]"
       >
         <div className="p-[18px_20px_14px] border-b border-border">
           <div className="text-[15px] font-semibold tracking-[-0.02em]">{dialog.entryId ? "Edit scripture" : "Add scripture"}</div>
@@ -61,7 +61,7 @@ function LineupItemForm({ lumen, dialog }: { lumen: UseLumen; dialog: DialogStat
               onChange={(changeEvent) => { setReference(changeEvent.target.value); setError(""); }}
               onKeyDown={(keyEvent) => { if (keyEvent.key === "Enter") save(); }}
               placeholder="e.g. John 3:16-18"
-              className="w-full h-9 px-2.5 rounded-2 border border-border bg-panel2 text-text text-[13px] outline-none focus:border-accent focus:shadow-[0_0_0_3px_var(--accent-soft)]"
+              className="w-full h-9 px-2.5 border border-border bg-panel2 text-text text-[13px] outline-none focus:border-accent focus:shadow-[0_0_0_3px_var(--accent-soft)]"
             />
           ) : (
             <div className="text-[12.5px] text-muted">Import a Bible translation first (Bible tab → Get more translations).</div>
@@ -72,14 +72,14 @@ function LineupItemForm({ lumen, dialog }: { lumen: UseLumen; dialog: DialogStat
         <div className="flex justify-end gap-2.25 p-[14px_20px] border-t border-border bg-panel2">
           <InteractiveButton
             onClick={close}
-            className="h-9 px-3.5 rounded-2.25 border border-border bg-panel text-[13px] text-muted cursor-pointer hover:text-text"
+            className="h-9 px-3.5 border border-border bg-panel text-[13px] text-muted cursor-pointer hover:text-text"
           >
             Cancel
           </InteractiveButton>
           <button
             onClick={save}
             disabled={!hasTranslation}
-            className="h-9 px-4 rounded-2.25 border-none bg-accent text-white text-[13px] font-semibold disabled:opacity-40 not-disabled:cursor-pointer"
+            className="h-9 px-4 border-none bg-accent text-white text-[13px] font-semibold disabled:opacity-40 not-disabled:cursor-pointer"
           >
             {dialog.entryId ? "Save" : "Add"}
           </button>

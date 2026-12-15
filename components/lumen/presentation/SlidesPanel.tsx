@@ -1,16 +1,20 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { memo, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { cx } from "../cx";
 import { LookBackground } from "./LookBackground";
 import { SlideStage } from "./SlideStage";
+import { lyricStyleOn } from "./stage";
 import { sectionColor } from "../song/sectionColors";
 import { groupSlides } from "../song/slideGrouping";
 import { chordSummary, hasChords } from "../song/chords";
 import { isLineupItemSongId, lineupItemTitle } from "../song/lineupItems";
 import { EditIcon, TrashIcon } from "../ui/icons";
 import { BLANK_LOOK } from "../sampleLooks";
+import { formatSermonDate, isSermonSongId } from "../sermons/sermons";
 import type { UseLumen } from "../useLumen";
+import type { LookOption } from "../data";
+import { withSlideDim } from "./slideBackground";
 
 // Minimum caption font size for the thumbnail-sized slide preview.
 const THUMBNAIL_CAPTION_MIN_SIZE = "5px";
@@ -51,8 +55,8 @@ const columnsStyle = (count: number) => ({ gridTemplateColumns: "repeat(" + coun
 // The slides grid, filling the rest of the main column.
 export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
   const {
-    state, slides, idx: currentSlideIndex, patch, look, allLooks, bible, lyricFamily, song,
-    outputAspectRatio, reorderSlides, duplicateSlide, mergeSlideWithNext, splitSlide, setSlideNote,
+    state, slides, idx: liveSlideIndex, viewLook: look, allLooks, bible, viewLyricFamily: lyricFamily, song, isPreview, view,
+    goLiveFromView, pickViewSlide, showLive, outputAspectRatio, isPresenting, presentSelection, reorderSlides, duplicateSlide, mergeSlideWithNext, splitSlide, setSlideNote,
     lineupScope, addStandbySlide, removeStandbySlide, renameStandbySlide, shortTransLabel,
   } = lumen;
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -60,9 +64,12 @@ export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
 
   // What these slides are, so it's clear which song or passage is showing.
   const lineupName = lineupScope ? state.lineups.find((lineup) => lineup.id === lineupScope.lineupId)?.name : undefined;
+  const passage = view?.kind === "bible" ? view : state;
   const heading = bible
-    ? { title: state.book + " " + state.chapter, details: [shortTransLabel(state.trans)] }
-    : { title: song.title, details: [song.artist, song.key ? "Key " + song.key : ""] };
+    ? { title: passage.book + " " + passage.chapter, details: [shortTransLabel(state.trans)] }
+    : isSermonSongId(song.id)
+      ? { title: song.title, details: ["Sermon", song.artist, formatSermonDate(song.when)] }
+      : { title: song.title, details: [song.artist, song.key ? "Key " + song.key : ""] };
   // Bible verses and lineup items are shown as-is; only real songs can be rearranged.
   const songIsEditable = !bible && !isLineupItemSongId(song.id);
 
@@ -108,17 +115,57 @@ export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
 
   // Maps look id to look, built once per allLooks change.
   const looksById = useMemo(() => new Map(allLooks.map((lookOption) => [lookOption.id, lookOption])), [allLooks]);
+  // A preview has no slide on screen; a click selects one (the first until then) and Go live sends it.
+  const currentSlideIndex = isPreview ? null : liveSlideIndex;
+  const pickedSlideIndex = view && slides.length > 0 ? Math.min(view.slideIndex ?? 0, slides.length - 1) : null;
+  const cardsRef = useRef<HTMLDivElement>(null);
+  // Brings the picked slide into view.
+  useLayoutEffect(() => {
+    if (pickedSlideIndex == null) return;
+    cardsRef.current?.querySelector('[data-slide-index="' + pickedSlideIndex + '"]')?.scrollIntoView({ block: "nearest" });
+  }, [pickedSlideIndex, view]);
 
   return (
     <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
       <div className="flex-none flex items-baseline gap-2 min-w-0 px-3 pt-2.5 pb-0.5">
         <h2 className="m-0 text-[15px] font-semibold tracking-[-0.01em] truncate">{heading.title}</h2>
-        <span className="text-[12px] text-muted truncate">
+        <span className="shrink-0 max-w-[50%] text-[12px] text-muted truncate">
           {[...heading.details, slides.length + (slides.length === 1 ? " slide" : " slides")].filter(Boolean).join(" · ")}
         </span>
         {lineupName && !bible && (
-          <span className="ml-auto flex-none text-[11.5px] text-faint truncate max-w-[40%]" title={"From the lineup " + lineupName}>
+          <span className={cx("flex-none text-[11.5px] text-faint truncate max-w-[40%]", !isPreview && "ml-auto")} title={"From the lineup " + lineupName}>
             From {lineupName}
+          </span>
+        )}
+        {isPreview && (
+          <span className="ml-auto flex-none flex items-center gap-2 self-center">
+            <span
+              data-testid="preview-badge"
+              title={isPresenting
+                ? "Only you see this. Select a slide, then press Go live to put it on screen."
+                : "Nothing is on screen yet. Select a slide, then press Present to start from it."}
+              className="h-5.5 px-2 inline-flex items-center border border-border2 bg-panel2 text-[10.5px] font-semibold tracking-[.06em] uppercase text-muted"
+            >
+              {isPresenting ? "Preview · not on screen" : "Not presenting"}
+            </span>
+            {isPresenting && (
+              <button
+                onClick={showLive}
+                className="h-6.5 px-2 border-none bg-transparent text-[12px] text-muted cursor-pointer hover:text-text"
+              >
+                Back to live
+              </button>
+            )}
+            <button
+              onClick={() => (isPresenting ? goLiveFromView(pickedSlideIndex ?? 0) : presentSelection())}
+              disabled={slides.length === 0}
+              title={isPresenting
+                ? "Put the selected slide (" + ((pickedSlideIndex ?? 0) + 1) + ") on screen (Enter)"
+                : "Start presenting from the selected slide (" + ((pickedSlideIndex ?? 0) + 1) + ") (F5)"}
+              className="h-6.5 px-2.5 border-none bg-accent text-[12px] font-semibold text-white cursor-pointer hover:brightness-110 disabled:opacity-40 disabled:cursor-default"
+            >
+              {isPresenting ? "Go live" : "Present"}
+            </button>
           </span>
         )}
       </div>
@@ -128,7 +175,7 @@ export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
         data-tour="slides"
       >
         {/* Sections share one grid, so a short section sits beside the next instead of on a row of its own. */}
-        <div className="grid gap-x-3 gap-y-4 items-start" style={columnsStyle(columns)}>
+        <div ref={cardsRef} className="grid gap-x-3 gap-y-4 items-start" style={columnsStyle(columns)}>
         {groups.map((group, groupIndex) => {
           const cardCount = group.items.length + (standbyScope && groupIndex === groups.length - 1 ? 1 : 0);
           const span = Math.max(1, Math.min(columns, cardCount));
@@ -144,31 +191,33 @@ export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
             )}
             <div className="grid gap-3" style={columnsStyle(span)}>
               {group.items.map(({ slide, index }) => {
-                const effectiveLook = slide.lookId ? looksById.get(slide.lookId) : undefined;
+                const effectiveLook = withSlideDim((slide.lookId && looksById.get(slide.lookId)) || look, slide.backgroundDim);
                 const isEditingNote = songIsEditable && noteDraft?.songId === song.id && noteDraft.index === index;
                 const startNote = () => setNoteDraft({ songId: song.id, index, text: slide.note ?? "" });
                 const isLive = index === currentSlideIndex;
+                const isPicked = index === pickedSlideIndex;
                 const slideSectionColor = bible ? null : sectionColor(slide.label);
                 const canMerge = !bible && index < slides.length - 1 && slides[index + 1].label === slide.label;
                 const canSplit = !bible && slide.lines.length >= 2;
                 return (
                   <div
                     key={index}
+                    data-slide-index={index}
                     draggable={songIsEditable && !isEditingNote}
                     onDragStart={() => setDraggedIndex(index)}
                     onDragOver={(dragEvent) => dragEvent.preventDefault()}
                     onDrop={() => { if (draggedIndex !== null) reorderSlides(draggedIndex, index); setDraggedIndex(null); }}
                     onDragEnd={() => setDraggedIndex(null)}
-                    onClick={() => patch({ idx: index })}
+                    onClick={() => (isPreview ? pickViewSlide(index) : goLiveFromView(index))}
                     className={cx(
-                      "group relative rounded-2.5 cursor-pointer bg-panel border",
-                      isLive ? "border-accent shadow-[0_0_0_3px_var(--accent-soft)]" : "border-border",
+                      "group relative cursor-pointer bg-panel border",
+                      isLive ? "border-accent shadow-[0_0_0_3px_var(--accent-soft)]" : isPicked ? "border-accent border-dashed" : "border-border",
                       draggedIndex === index && "opacity-40"
                     )}
                   >
                     <div
                       className={cx(
-                        "flex items-center gap-1.5 p-[5px_9px_6px] text-[11px] rounded-t-[9px]",
+                        "flex items-center gap-1.5 p-[5px_9px_6px] text-[11px]",
                         isLive ? "text-accent" : "text-muted",
                         slideSectionColor && "font-semibold"
                       )}
@@ -189,7 +238,7 @@ export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
                             if (keyEvent.key === "Enter") commitSlideRename();
                             if (keyEvent.key === "Escape") setRenamingSlideIndex(null);
                           }}
-                          className="flex-1 min-w-0 h-5 px-1 rounded-1 border border-accent bg-panel2 text-[11px] font-normal text-text outline-none"
+                          className="flex-1 min-w-0 h-5 px-1 border border-accent bg-panel2 text-[11px] font-normal text-text outline-none"
                         />
                       ) : (
                         <span className="flex-1 min-w-0 truncate">{slide.label}</span>
@@ -263,19 +312,12 @@ export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
                     </div>
                     {/* Scales the thumbnail to match the output's aspect ratio. */}
                     <div
-                      className="relative rounded-b-[9px] overflow-hidden"
+                      className="relative overflow-hidden"
                       style={{ aspectRatio: outputAspectRatio, containerType: "size" }}
                     >
-                      <LookBackground look={effectiveLook || look} preview />
-                      <SlideStage
-                        lines={slide.lines}
-                        lineHighlights={slide.lineHighlights}
-                        compareVerseNumber={slide.compare?.verseNumber}
-                        caption={slide.caption}
-                        lyricStyle={state.lyricStyle}
-                        fontClassName={lyricFamily}
-                        scale={state.scale}
-                        captionMinFontSize={THUMBNAIL_CAPTION_MIN_SIZE}
+                      <SlideCardPicture
+                        slide={slide} look={effectiveLook} lyricStyle={lumen.viewLyricStyle}
+                        fontClassName={lyricFamily} scale={lumen.viewLyricScale}
                       />
                       {/* Chords and the team note sit over the picture so every card is the same height. */}
                       {state.showChords && !bible && hasChords(slide.lineChords) && (
@@ -319,7 +361,7 @@ export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
                 <button
                   onClick={() => addStandbySlide(standbyScope.lineupId, standbyScope.entryId, BLANK_LOOK.id)}
                   title="Add a blank slide"
-                  className="flex flex-col rounded-2.5 border border-dashed border-border2 bg-transparent p-0 cursor-pointer text-muted transition-colors hover:text-accent hover:border-accent"
+                  className="flex flex-col border border-dashed border-border2 bg-transparent p-0 cursor-pointer text-muted transition-colors hover:text-accent hover:border-accent"
                 >
                   <span className="block h-6.5" aria-hidden="true" />
                   <span
@@ -340,3 +382,26 @@ export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
     </div>
   );
 }
+
+// One card's picture; redraws only when its own slide or the styling changes, not on every Next.
+const SlideCardPicture = memo(function SlideCardPicture({ slide, look, lyricStyle, fontClassName, scale }: {
+  slide: UseLumen["slides"][number]; look: LookOption; lyricStyle: UseLumen["viewLyricStyle"]; fontClassName: string; scale: number;
+}) {
+  return (
+    <>
+      <LookBackground look={look} preview />
+      <SlideStage
+        lines={slide.lines}
+        textBoxes={slide.textBoxes}
+        animations={slide.animations}
+        lineHighlights={slide.lineHighlights}
+        compareVerseNumber={slide.compare?.verseNumber}
+        caption={slide.caption}
+        lyricStyle={lyricStyleOn(lyricStyle, look)}
+        fontClassName={fontClassName}
+        scale={scale}
+        captionMinFontSize={THUMBNAIL_CAPTION_MIN_SIZE}
+      />
+    </>
+  );
+});

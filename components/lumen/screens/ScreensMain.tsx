@@ -5,56 +5,26 @@ import { cx } from "../cx";
 import { getElectronRemote } from "../electron-bridges/electronRemote";
 import { getElectronStage } from "../electron-bridges/electronStage";
 import { StageDesigner } from "../stage/StageDesigner";
-import { STAGE_PRESETS, type StageScreen } from "../stage/stageLayout";
+import { isOverlay, OVERLAY_PRESETS, STAGE_PRESETS, type StageScreen } from "../stage/stageLayout";
 import { TrashIcon } from "../ui/icons";
 import type { UseLumen } from "../useLumen";
 import type { DisplayInfo } from "../electron-bridges/electronDisplay";
 import { displayName, displaySize, displayTileLabel, LAPTOP_COVER_WARNING, LAPTOP_TILE_TAG } from "./displayNames";
-import { AudiencePreview, StagePreview } from "./ScreenPreviews";
+import { AudiencePreview, LivestreamPreview, StagePreview } from "./ScreenPreviews";
 import { AutoPositionCheckbox, FramingPreview } from "./BackgroundFramingEditor";
 import { audienceChoicesOf, audienceDisplayIdsOf } from "./presentPlan";
-import { audienceDisplayName, audienceStatus, DEFAULT_AUDIENCE_NAME, monitorListText, stageStatus, type ScreenStatus } from "./screenStatus";
-
-const BUTTON_CLASS =
-  "h-8 px-3 rounded-2 border border-border bg-panel2 text-[12.5px] text-muted cursor-pointer transition-colors hover:text-text disabled:opacity-40 disabled:cursor-default";
-const PRIMARY_BUTTON_CLASS =
-  "h-8 px-3.5 rounded-2 border-none bg-accent text-white text-[12.5px] font-semibold cursor-pointer hover:brightness-110 disabled:opacity-40 disabled:cursor-default";
-const STOP_BUTTON_CLASS =
-  "h-8 px-3 rounded-2 border border-danger bg-transparent text-danger text-[12.5px] font-semibold cursor-pointer hover:bg-danger hover:text-white";
-const SECTION_TITLE_CLASS = "text-[11px] font-semibold tracking-[.08em] uppercase text-faint";
+import { audienceDisplayName, audienceStatus, DEFAULT_AUDIENCE_NAME, monitorListText, overlayStatus, stageStatus, type ScreenStatus } from "./screenStatus";
+import { OverlayOutputBar, OverlayStyleSettings } from "./OverlayPanel";
+import { ObsSceneSettings, SermonSlideSettings } from "./SermonSlidePanel";
+import { SlideFrameEditor } from "./SlideFrameEditor";
+import { confirmDeleteScreen } from "./screenActions";
+import { BUTTON_CLASS, CopyButton, PRIMARY_BUTTON_CLASS, SECTION_TITLE_CLASS, StatusChip, STOP_BUTTON_CLASS, Toggle } from "./screenParts";
 
 // A display id a stage screen shows on, full screen.
 type StageTarget = number;
 
 function errorText(caught: unknown) {
   return caught instanceof Error ? caught.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : "Something went wrong.";
-}
-
-function StatusChip({ status }: { status: ScreenStatus }) {
-  return (
-    <span className={cx("inline-flex items-center gap-1.5 text-[11.5px] min-w-0", status.live ? "text-ok" : "text-muted")}>
-      <span className={cx("w-1.75 h-1.75 rounded-full flex-none", status.live ? "bg-ok" : "bg-border2")} />
-      <span className="truncate">{status.text}</span>
-    </span>
-  );
-}
-
-function Toggle({ on, onToggle, label, disabled }: { on: boolean; onToggle: () => void; label: string; disabled?: boolean }) {
-  return (
-    <button
-      onClick={onToggle}
-      disabled={disabled}
-      role="switch"
-      aria-checked={on}
-      aria-label={label}
-      className={cx(
-        "w-11 h-6.5 flex-none rounded-5 border-none cursor-pointer p-0.75 flex disabled:opacity-40 disabled:cursor-default",
-        on ? "justify-end bg-accent" : "justify-start bg-border2"
-      )}
-    >
-      <span className="w-5 h-5 rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,.3)]" />
-    </button>
-  );
 }
 
 // Open/move/close stage screens on this computer; errors show at the top of the Screens area.
@@ -134,13 +104,13 @@ function MonitorTile({
       aria-pressed={selected}
       aria-label={label + (tag ? ", " + tag : "") + (selected ? ", selected" : "")}
       className={cx(
-        "group flex flex-col items-center gap-1.5 w-34 p-2 rounded-xl border-2 bg-transparent cursor-pointer disabled:cursor-not-allowed disabled:opacity-50",
+        "group flex flex-col items-center gap-1.5 w-34 p-2 border-2 bg-transparent cursor-pointer disabled:cursor-not-allowed disabled:opacity-50",
         selected ? "border-accent bg-accent-soft" : "border-transparent enabled:hover:bg-raise"
       )}
     >
       <span
         className={cx(
-          "relative w-full aspect-video rounded-1.5 border-2 flex items-center justify-center",
+          "relative w-full aspect-video border-2 flex items-center justify-center",
           selected ? "border-accent bg-accent/15" : "border-border2 bg-panel"
         )}
       >
@@ -191,7 +161,7 @@ function SummaryLine({ summary }: { summary: Summary }) {
     <div
       role="status"
       className={cx(
-        "flex items-center gap-2 p-[9px_12px] rounded-2 text-[12.5px]",
+        "flex items-center gap-2 p-[9px_12px] text-[12.5px]",
         summary.tone === "live" && "bg-ok/10 text-ok",
         summary.tone === "ready" && "bg-accent-soft text-text",
         summary.tone === "idle" && "bg-panel text-muted",
@@ -238,14 +208,18 @@ function setBlanked(lumen: UseLumen, screenId: string, blanked: boolean) {
 }
 
 function BlankToggle({ lumen, screen }: { lumen: UseLumen; screen: StageScreen }) {
+  const overlay = isOverlay(screen);
+  const title = overlay
+    ? (screen.blanked ? "Show it on the stream again" : "Take it off the stream")
+    : (screen.blanked ? "Show this screen's content again" : "Show plain black on this screen without closing it");
   return (
     <button
       onClick={() => setBlanked(lumen, screen.id, !screen.blanked)}
       aria-pressed={!!screen.blanked}
-      title={screen.blanked ? "Show this screen's content again" : "Show plain black on this screen without closing it"}
+      title={title}
       className={cx(BUTTON_CLASS, screen.blanked && "border-warn text-warn hover:text-warn")}
     >
-      {screen.blanked ? "Blanked" : "Blank"}
+      {overlay ? (screen.blanked ? "Hidden" : "Hide") : screen.blanked ? "Blanked" : "Blank"}
     </button>
   );
 }
@@ -254,7 +228,6 @@ function StageOutputBar({ lumen, screen, actions }: { lumen: UseLumen; screen: S
   const { outputStatus, stageWindows, remoteStatus, patch } = lumen;
   const target = assignedTarget(screen);
   const [showLink, setShowLink] = useState(false);
-  const [copied, setCopied] = useState(false);
   const openWindow = stageWindows.find((entry) => entry.screenId === screen.id);
   const targets = stageTargets(lumen, screen.id);
   const network = remoteStatus.stageScreens.find((entry) => entry.id === screen.id);
@@ -274,7 +247,7 @@ function StageOutputBar({ lumen, screen, actions }: { lumen: UseLumen; screen: S
     : placementSummary(lumen, screen, target, !!openWindow, sharedWith);
 
   return (
-    <section className="flex flex-col rounded-xl border border-border bg-panel2">
+    <section className="flex flex-col border border-border bg-panel2">
       <div className="flex items-center gap-2 flex-wrap p-[10px_12px] border-b border-border">
         <span className="text-[13px] font-semibold">Where the team sees it</span>
         <span className="flex-1" />
@@ -348,21 +321,13 @@ function StageOutputBar({ lumen, screen, actions }: { lumen: UseLumen; screen: S
             <div className="flex gap-3 items-center max-sm:flex-col max-sm:items-start">
               {network.qrDataUrl && (
                 // eslint-disable-next-line @next/next/no-img-element -- local data URL
-                <img src={network.qrDataUrl} alt={"QR code for " + screen.name} className="w-24 h-24 flex-none rounded-2 bg-white p-1" />
+                <img src={network.qrDataUrl} alt={"QR code for " + screen.name} className="w-24 h-24 flex-none bg-white p-1" />
               )}
               <div className="min-w-0 flex flex-col gap-2">
                 <div className="text-[12.5px] text-muted">Scan the code or type the link into a browser on the same Wi-Fi. Double-click the page for full screen.</div>
                 <div className="flex items-center gap-2 min-w-0">
                   <code className="min-w-0 truncate text-[11px] text-faint" title={network.url}>{network.url}</code>
-                  <button
-                    onClick={() => navigator.clipboard?.writeText(network.url ?? "").then(() => {
-                      setCopied(true);
-                      setTimeout(() => setCopied(false), 1500);
-                    }).catch(() => {})}
-                    className={BUTTON_CLASS}
-                  >
-                    {copied ? "Copied" : "Copy link"}
-                  </button>
+                  <CopyButton text={network.url} />
                 </div>
               </div>
             </div>
@@ -376,15 +341,17 @@ function StageOutputBar({ lumen, screen, actions }: { lumen: UseLumen; screen: S
 }
 
 function StageScreenPanel({ lumen, screen, actions }: { lumen: UseLumen; screen: StageScreen; actions: ReturnType<typeof useStageActions> }) {
-  const { patch, stageState, askConfirm } = lumen;
+  const { patch, stageState, askConfirm, remoteStatus } = lumen;
   const updateScreen = (update: (current: StageScreen) => StageScreen) => {
     patch((previousState) => ({
       stageScreens: previousState.stageScreens.map((entry) => (entry.id === screen.id ? update(entry) : entry)),
     }));
   };
 
+  const overlay = isOverlay(screen);
+  const presets = overlay ? OVERLAY_PRESETS : STAGE_PRESETS;
   const applyPreset = (presetId: string) => {
-    const preset = STAGE_PRESETS.find((entry) => entry.id === presetId);
+    const preset = presets.find((entry) => entry.id === presetId);
     if (!preset) return;
     askConfirm({
       title: "Replace this layout?",
@@ -393,20 +360,18 @@ function StageScreenPanel({ lumen, screen, actions }: { lumen: UseLumen; screen:
     });
   };
 
-  const deleteScreen = () => {
-    askConfirm({
-      title: "Delete stage screen?",
-      body: screen.name + " will stop showing everywhere it is open.",
-      danger: true,
-      onConfirm: () => {
-        getElectronStage()?.closeWindow(screen.id).catch(() => {});
-        patch((previousState) => ({
-          stageScreens: previousState.stageScreens.filter((entry) => entry.id !== screen.id),
-          screensView: "overview",
-        }));
-      },
-    });
-  };
+  const deleteScreen = () => confirmDeleteScreen(lumen, screen);
+  const layoutPicker = (
+    <select
+      value=""
+      onChange={(changeEvent) => applyPreset(changeEvent.target.value)}
+      aria-label="Replace with a ready-made layout"
+      className="h-7 px-1.5 border border-border bg-panel2 text-[12px] text-muted cursor-pointer"
+    >
+      <option value="" disabled>Layout…</option>
+      {presets.map((preset) => <option key={preset.id} value={preset.id}>{preset.label}</option>)}
+    </select>
+  );
 
   return (
     <div className="flex flex-col gap-4">
@@ -416,39 +381,56 @@ function StageScreenPanel({ lumen, screen, actions }: { lumen: UseLumen; screen:
           onChange={(changeEvent) => updateScreen((current) => ({ ...current, name: changeEvent.target.value.slice(0, 40) }))}
           onKeyDown={(keyEvent) => keyEvent.stopPropagation()}
           aria-label="Screen name"
-          className="flex-1 min-w-40 h-8 px-3 rounded-2 border border-border bg-panel2 text-[13px] font-semibold outline-none focus:border-accent"
+          className="flex-1 min-w-40 h-8 px-3 border border-border bg-panel2 text-[13px] font-semibold outline-none focus:border-accent"
         />
-        <select
-          value=""
-          onChange={(changeEvent) => applyPreset(changeEvent.target.value)}
-          aria-label="Start from a layout"
-          className="h-8 px-2 rounded-2 border border-border bg-panel2 text-[12.5px] text-muted cursor-pointer"
-        >
-          <option value="" disabled>Start from a layout…</option>
-          {STAGE_PRESETS.map((preset) => <option key={preset.id} value={preset.id}>{preset.label}</option>)}
-        </select>
-        <label className="flex items-center gap-1.5 text-[12px] text-muted">
-          Background
-          <input
-            type="color"
-            value={screen.background}
-            onChange={(changeEvent) => updateScreen((current) => ({ ...current, background: changeEvent.target.value }))}
-            className="w-9 h-8 rounded-1.5 border border-border bg-panel2 p-0.5 cursor-pointer"
-          />
-        </label>
+        {!overlay && (
+          <label className="flex items-center gap-1.5 text-[12px] text-muted">
+            Background
+            <input
+              type="color"
+              value={screen.background}
+              onChange={(changeEvent) => updateScreen((current) => ({ ...current, background: changeEvent.target.value }))}
+              className="w-9 h-8 border border-border bg-panel2 p-0.5 cursor-pointer"
+            />
+          </label>
+        )}
+        {overlay && (
+          <>
+            <StatusChip status={overlayStatus(screen.id, remoteStatus.stageScreens, screen.blanked)} />
+            <BlankToggle lumen={lumen} screen={screen} />
+          </>
+        )}
         <button
           onClick={deleteScreen}
           title="Delete screen"
           aria-label="Delete screen"
-          className="w-8 h-8 flex items-center justify-center rounded-2 border border-border bg-panel2 text-muted cursor-pointer hover:text-danger"
+          className="w-8 h-8 flex items-center justify-center border border-border bg-panel2 text-muted cursor-pointer hover:text-danger"
         >
           <TrashIcon className="w-4 h-4" />
         </button>
       </div>
 
-      <StageDesigner key={"designer-" + screen.id} screen={screen} stageState={stageState} onChange={updateScreen} />
+      <StageDesigner
+        key={"designer-" + screen.id}
+        screen={screen}
+        stageState={stageState}
+        onChange={updateScreen}
+        layoutPicker={layoutPicker}
+        {...(overlay ? {
+          sermonCanvas: <SlideFrameEditor lumen={lumen} screen={screen} />,
+          sermonSettings: <SermonSlideSettings lumen={lumen} screen={screen} />,
+          wordsSettings: <OverlayStyleSettings lumen={lumen} screen={screen} />,
+        } : {})}
+      />
 
-      <StageOutputBar key={screen.id} lumen={lumen} screen={screen} actions={actions} />
+      {overlay ? (
+        <>
+          <ObsSceneSettings lumen={lumen} screen={screen} />
+          <OverlayOutputBar key={screen.id} lumen={lumen} screen={screen} />
+        </>
+      ) : (
+        <StageOutputBar key={screen.id} lumen={lumen} screen={screen} actions={actions} />
+      )}
     </div>
   );
 }
@@ -481,7 +463,7 @@ function AudiencePanel({ lumen }: { lumen: UseLumen }) {
         onKeyDown={(keyEvent) => keyEvent.stopPropagation()}
         placeholder={DEFAULT_AUDIENCE_NAME}
         aria-label="Screen name"
-        className="w-full max-w-90 h-8 px-3 rounded-2 border border-border bg-panel2 text-[13px] font-semibold outline-none focus:border-accent placeholder:text-faint"
+        className="w-full max-w-90 h-8 px-3 border border-border bg-panel2 text-[13px] font-semibold outline-none focus:border-accent placeholder:text-faint"
       />
       <div className="flex gap-5 max-lg:flex-col">
         <div className="flex-1 min-w-0 flex flex-col gap-2">
@@ -509,14 +491,14 @@ function AudiencePanel({ lumen }: { lumen: UseLumen }) {
           </div>
         </div>
         <div className="w-80 flex-none flex flex-col gap-4 max-lg:w-full">
-          <div className="flex items-center gap-3 p-3 rounded-xl border border-border bg-panel2">
+          <div className="flex items-center gap-3 p-3 border border-border bg-panel2">
             <span className="flex-1 min-w-0">
               <span className="block text-[13.5px] font-semibold truncate">{audienceDisplayName(state.audienceName)}</span>
               <StatusChip status={status} />
             </span>
             <Toggle
-              on={state.outputEnabled && choices.length > 0}
-              disabled={choices.length === 0}
+              on={state.outputEnabled && audienceDisplayIdsOf(state.outputDisplayIds, outputStatus).length > 0}
+              disabled={audienceDisplayIdsOf(state.outputDisplayIds, outputStatus).length === 0}
               onToggle={() => patch((previousState) => ({ outputEnabled: !previousState.outputEnabled }))}
               label={audienceDisplayName(state.audienceName) + " on or off"}
             />
@@ -524,7 +506,7 @@ function AudiencePanel({ lumen }: { lumen: UseLumen }) {
 
           <div className="flex flex-col gap-1.5">
             <div className={SECTION_TITLE_CLASS}>What shows</div>
-            <div className="rounded-xl border border-border bg-panel2 divide-y divide-border">
+            <div className="border border-border bg-panel2 divide-y divide-border">
               {AUDIENCE_LAYERS.map((layer) => (
                 <div key={layer.key} className="flex items-center gap-3 p-[9px_12px]">
                   <span className="flex-1 min-w-0">
@@ -543,7 +525,7 @@ function AudiencePanel({ lumen }: { lumen: UseLumen }) {
             </div>
           </div>
 
-          <div className="flex items-center gap-3 p-3 rounded-xl border border-border bg-panel2">
+          <div className="flex items-center gap-3 p-3 border border-border bg-panel2">
             <span className="flex-1 min-w-0">
               <span className="block text-[13px] font-medium">Compatibility mode</span>
               <span className="block text-[11.5px] text-muted mt-0.5 leading-normal">
@@ -557,7 +539,7 @@ function AudiencePanel({ lumen }: { lumen: UseLumen }) {
         </div>
       </div>
 
-      <section className="flex flex-col rounded-xl border border-border bg-panel2">
+      <section className="flex flex-col border border-border bg-panel2">
         <div className="flex items-center gap-2 flex-wrap p-[10px_12px] border-b border-border">
           <span className="text-[13px] font-semibold">Where the congregation sees it</span>
           <span className="text-[11.5px] text-muted">Pick every screen the congregation can see. They all show the same thing.</span>
@@ -602,7 +584,7 @@ function ScreenCard({
   title: string; kind: string; status: ScreenStatus; onOpen: () => void; preview: React.ReactNode; actions: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col rounded-xl border border-border bg-panel2 overflow-hidden">
+    <div className="flex flex-col border border-border bg-panel2 overflow-hidden">
       <button onClick={onOpen} className="flex flex-col gap-2 p-2.5 border-none bg-transparent text-left cursor-pointer hover:bg-raise" aria-label={"Open " + title}>
         <div className="flex items-center gap-2 min-w-0">
           <span className="text-[13px] font-semibold truncate">{title}</span>
@@ -628,7 +610,7 @@ function Overview({ lumen, actions }: { lumen: UseLumen; actions: ReturnType<typ
         status={audienceStatus(outputStatus, state.outputEnabled, state.outputDisplayIds)}
         onOpen={() => patch({ screensView: "audience" })}
         preview={<AudiencePreview lumen={lumen} />}
-        actions={audienceChoicesOf(state.outputDisplayIds, outputStatus.displays).length === 0 ? (
+        actions={audienceDisplayIdsOf(state.outputDisplayIds, outputStatus).length === 0 ? (
           <button onClick={() => patch({ screensView: "audience" })} className={BUTTON_CLASS}>Choose a monitor</button>
         ) : state.outputEnabled ? (
           <button onClick={() => patch({ outputEnabled: false })} className={STOP_BUTTON_CLASS}>Stop</button>
@@ -637,6 +619,19 @@ function Overview({ lumen, actions }: { lumen: UseLumen; actions: ReturnType<typ
         )}
       />
       {state.stageScreens.map((screen) => {
+        if (isOverlay(screen)) {
+          return (
+            <ScreenCard
+              key={screen.id}
+              title={screen.name}
+              kind="Livestream"
+              status={overlayStatus(screen.id, remoteStatus.stageScreens, screen.blanked)}
+              onOpen={() => patch({ screensView: screen.id })}
+              preview={<LivestreamPreview lumen={lumen} screen={screen} />}
+              actions={<BlankToggle lumen={lumen} screen={screen} />}
+            />
+          );
+        }
         const open = stageWindows.some((entry) => entry.screenId === screen.id);
         return (
           <ScreenCard
@@ -673,7 +668,7 @@ function Overview({ lumen, actions }: { lumen: UseLumen; actions: ReturnType<typ
         );
       })}
       {state.stageScreens.length === 0 && (
-        <div className="flex flex-col justify-center gap-1.5 p-4 rounded-xl border border-dashed border-border2 text-[12.5px] text-muted">
+        <div className="flex flex-col justify-center gap-1.5 p-4 border border-dashed border-border2 text-[12.5px] text-muted">
           <span className="text-[13.5px] font-semibold text-text">Add a stage screen</span>
           Give the worship team their own screen with lyrics, chords, what&apos;s next, a clock and your messages.
           Pick a starting layout under Stage on the left.
@@ -694,13 +689,15 @@ export function ScreensMain({ lumen }: { lumen: UseLumen }) {
   return (
     <div className="flex-1 min-h-0 overflow-y-auto p-[16px_20px] flex flex-col gap-4">
       <div className="flex items-baseline gap-3">
-        <h2 className="m-0 text-[16px] font-semibold tracking-[-0.02em] truncate">{title}</h2>
+        <h2 className="m-0 text-[16px] font-semibold tracking-[-0.02em] truncate flex-none max-w-[50%]">{title}</h2>
         <span className="text-[12.5px] text-muted">
-          {view === "audience" ? "What the congregation sees." : view === "stage" ? "Drag the pieces, then choose where it shows below." : "Live view of every screen."}
+          {view === "audience" ? "What the congregation sees."
+            : stageScreen && isOverlay(stageScreen) ? "Words for songs and Bible verses, and the real slide for sermons, in OBS."
+            : view === "stage" ? "Drag the pieces, then choose where it shows below." : "Live view of every screen."}
         </span>
       </div>
       {actions.error && (
-        <div className="flex items-center gap-2 p-[9px_12px] rounded-2.5 border border-danger text-danger text-[12.5px]">
+        <div className="flex items-center gap-2 p-[9px_12px] border border-danger text-danger text-[12.5px]">
           <span className="flex-1">{actions.error}</span>
           <button onClick={() => actions.setError(null)} aria-label="Dismiss" className="border-none bg-transparent text-danger cursor-pointer">✕</button>
         </div>

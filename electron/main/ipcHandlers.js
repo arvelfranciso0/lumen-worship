@@ -5,12 +5,15 @@ const { ipcMain, shell } = require("electron");
 
 function registerIpcHandlers({
   db, getOperatorWindow, gpuCompatFlagPath, gpuAccelerationDisabled, updater, outputWindowManager, remoteServer, stageWindowManager,
+  screenStream,
 }) {
   ipcMain.handle("repo:loadAll", () => db.loadAll());
   ipcMain.handle("repo:upsertSong", (_event, song) => db.upsertSong(song));
   ipcMain.handle("repo:deleteSong", (_event, id) => db.deleteSong(id));
   ipcMain.handle("repo:upsertLineup", (_event, lineup) => db.upsertLineup(lineup));
   ipcMain.handle("repo:deleteLineup", (_event, id) => db.deleteLineup(id));
+  ipcMain.handle("repo:upsertSermon", (_event, sermon) => db.upsertSermon(sermon));
+  ipcMain.handle("repo:deleteSermon", (_event, id) => db.deleteSermon(id));
   ipcMain.handle("repo:setSongOverride", (_event, songId, sections) => db.setSongOverride(songId, sections));
   ipcMain.handle("repo:deleteSongOverride", (_event, songId) => db.deleteSongOverride(songId));
   ipcMain.handle("repo:setPrefs", (_event, patch) => db.setPrefs(patch));
@@ -55,8 +58,18 @@ function registerIpcHandlers({
   ipcMain.handle("output:open", (_event, displayIds, title) => outputWindowManager.open(displayIds, title));
   ipcMain.handle("output:close", () => outputWindowManager.close());
 
-  ipcMain.on("output:state", (event, payload) => outputWindowManager.pushState(event, payload));
+  ipcMain.on("output:state", (event, payload) => {
+    outputWindowManager.pushState(event, payload);
+    remoteServer.pushSlideState(event, payload);
+  });
   ipcMain.on("output:ready", (event) => outputWindowManager.handleReady(event));
+  ipcMain.on("output:video", (event, command) => {
+    outputWindowManager.sendVideoCommand(event, command);
+    remoteServer.pushSlideVideo(event, command);
+  });
+  ipcMain.on("output:video-status", (event, status) => outputWindowManager.relayVideoStatus(event, status));
+  ipcMain.on("screen-stream:answer", (event, payload) => screenStream.handleAnswer(event, payload));
+  ipcMain.on("screen-stream:viewers", (event, count) => screenStream.handleViewers(event, count));
 
   // Phone remote: only the operator window may manage pairings or push state.
   const fromOperator = (event) => {
@@ -88,6 +101,7 @@ function registerIpcHandlers({
     if (!url) throw new Error("This stage screen isn't ready yet. Try again.");
     return stageWindowManager.open(screenId, url, String(title || "Stage screen").slice(0, 60), typeof displayId === "number" ? displayId : null);
   }));
+  ipcMain.handle("stage:localUrl", operatorOnly((screenId) => remoteServer.stageLocalUrl(String(screenId || ""))));
   ipcMain.handle("stage:closeWindow", operatorOnly((screenId) => stageWindowManager.close(screenId)));
   ipcMain.handle("stage:windows", operatorOnly(() => stageWindowManager.list()));
   ipcMain.handle("display:identify", operatorOnly(() => stageWindowManager.identifyDisplays()));

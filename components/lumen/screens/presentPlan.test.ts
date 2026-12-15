@@ -71,3 +71,11 @@ test("the older single-monitor setting carries over", () => {
   assert.equal(migrateOutputDisplayId("window"), null);
   assert.equal(migrateOutputDisplayId(undefined), null);
 });
+
+test("present never opens a livestream source on a monitor; it lives in OBS", () => {
+  const plan = planPresentStageScreens(
+    [screen("stream", 3, { kind: "overlay" as const }), screen("band", 4)], displays, [2], [],
+  );
+  assert.deepEqual(plan.open.map((entry) => entry.screenId), ["band"]);
+  assert.deepEqual(plan.skipped, []);
+});

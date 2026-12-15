@@ -6,18 +6,38 @@ const os = require("node:os");
 const path = require("node:path");
 const QRCode = require("qrcode");
 const {
-  sanitizePermissions, cleanCommandArgs, cleanQueryParams, checkCommand, checkQuery, cleanSongSubmission,
+  sanitizePermissions, cleanCommandArgs, cleanQueryParams, checkCommand, checkQuery, cleanSongSubmission, cleanInk,
   isPrivateAddress, pickLanAddresses, secretsMatch, createSecret,
 } = require("./remoteAccess.js");
 const { createScreenControl } = require("./screenControl.js");
 const { createStageHub } = require("./stageScreens.js");
+const { cleanSdp, withLanAddress } = require("./streamSdp.js");
+const { mediaContentType, parseByteRange } = require("./byteRange.js");
+const { cleanVideoCommand } = require("./videoControl.js");
+const { resolveWithinDir } = require("../fsSecurity.js");
 
 const MAX_QUEUE_DESCRIPTION_LENGTH = 120;
 
 const FIRST_PORT = 4848;
 const LAST_PORT = 4858;
+// The loopback server tries these first, so a livestream overlay's address stays the same in OBS.
+const FIRST_LOCAL_PORT = 4870;
+const LAST_LOCAL_PORT = 4879;
 const MAX_BODY_BYTES = 2048;
 const MAX_SONG_BODY_BYTES = 96 * 1024;
+const MAX_INK_BODY_BYTES = 700 * 1024;
+const MAX_STREAM_BODY_BYTES = 32 * 1024;
+// When to photograph the audience screen after it changes: once it has drawn, and again after a slow transition.
+const FIRST_CAPTURE_MS = 80;
+const CAPTURE_EVERY_MS = 300;
+// While a slide's video plays, the phones' picture keeps updating at this pace instead of settling.
+const VIDEO_CAPTURE_EVERY_MS = 1000;
+// Phones move a playing video's time along themselves, so reports go out only this often or on a jump.
+const VIDEO_EVENT_EVERY_MS = 2000;
+const VIDEO_DRIFT_SECONDS = 0.75;
+// Pictures keep coming while the screen changes (transitions, animations), for at least the first and at most the second.
+const MIN_CAPTURE_RUN_MS = 1500;
+const MAX_CAPTURE_RUN_MS = 8000;
 const MAX_INBOX_SONGS = 50;
 const MAX_SONGS_PER_MINUTE = 10;
 const MAX_SUBMISSIONS_SHOWN = 20;
@@ -37,7 +57,7 @@ const PAGE_HEADERS = {
   "Cache-Control": "no-store",
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "no-referrer",
-  "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'",
+  "Content-Security-Policy": "default-src 'self'; img-src 'self' data: blob:; frame-ancestors 'none'",
 };
 
 // Short device name from the phone's User-Agent.
@@ -59,6 +79,12 @@ function sendJson(response, status, body) {
 // Reads a JSON request body up to maxBytes; resolves null when it is too large or malformed.
 function readJsonBody(request, maxBytes = MAX_BODY_BYTES) {
   return new Promise((resolve) => {
+    // Only JSON posts are read, which a page on another site can't send without asking first.
+    if (!/^application\/json\b/i.test(String(request.headers["content-type"] ?? ""))) {
+      resolve(null);
+      request.resume();
+      return;
+    }
     let size = 0;
     const chunks = [];
     request.on("data", (chunk) => {
@@ -82,11 +108,22 @@ function parseRequestUrl(request) {
   try { return new URL(request.url || "/", "http://lumen.local"); } catch { return null; }
 }
 
-function createRemoteServer({ getOperatorWindow }) {
+// captureOutput resolves a JPEG of the audience screen (null when it isn't open); sendInk draws a phone's pen on it;
+// requestStream answers a phone's offer for the screen as live video and stopStream ends it.
+// resolveAppUrl gives the address of Lumen's own app for a query (full-slide sources open it); mediaDir holds uploaded media.
+function createRemoteServer({
+  getOperatorWindow, captureOutput = async () => null, sendInk = () => {}, requestStream = async () => null, stopStream = () => {},
+  resolveAppUrl = async () => null, mediaDir = null,
+}) {
   let server = null;
   let port = null;
   let selectedAddress = null;
   let lastState = null;
+  let lastVideoStatus = null;
+  let sentVideoStatus = null;
+  let sentVideoAt = 0;
+  // The slide the audience output has a drawing on, if any.
+  let inkSlideKey = null;
   let heartbeatTimer = null;
   let nextRequestId = 1;
   const pendingQueries = new Map();
@@ -95,7 +132,10 @@ function createRemoteServer({ getOperatorWindow }) {
   // pairingId → { id, key, label, permissions, sessionToken, deviceName, clients, qrDataUrl, qrForUrl }
   const pairings = new Map();
   const control = createScreenControl();
-  const stage = createStageHub({ pageHeaders: PAGE_HEADERS, sendJson, writeEvent, onClientsChanged: () => broadcastStatus() });
+  const stage = createStageHub({
+    pageHeaders: PAGE_HEADERS, sendJson, writeEvent, onClientsChanged: () => broadcastStatus(),
+    mediaOrigin: () => (localServer ? "http://127.0.0.1:" + localServer.address().port : null),
+  });
   // screenId → { forUrl, dataUrl }
   const stageQrCodes = new Map();
   // Loopback-only server for stage windows on this computer, independent of Wi-Fi sharing.
@@ -105,6 +145,11 @@ function createRemoteServer({ getOperatorWindow }) {
   // The status send waiting to go out, and the most recent one.
   let pendingBroadcast = null;
   let lastBroadcast = Promise.resolve();
+  // The latest picture of the audience screen for presenter views; stale when nobody was watching as it changed.
+  let screenShot = { version: 0, image: null };
+  let screenStale = true;
+  let screenTimer = null;
+  let captureRun = 0;
 
   function sendToOperator(channel, payload) {
     const operatorWindow = getOperatorWindow();
@@ -144,8 +189,18 @@ function createRemoteServer({ getOperatorWindow }) {
     };
   }
 
+  // A livestream overlay's address says so, so its page is transparent before it hears from Lumen.
+  function stagePath(screen) {
+    return `/stage${screen.kind === "overlay" ? "?overlay" : ""}#${screen.id}.${screen.key}`;
+  }
+
   function stageUrl(screen, address) {
-    return address && port ? `http://${address}:${port}/stage#${screen.id}.${screen.key}` : null;
+    return address && port ? `http://${address}:${port}${stagePath(screen)}` : null;
+  }
+
+  // On this computer an overlay opens Lumen's own page, which also shows the full slide; other computers get the words only.
+  function localStagePath(screen) {
+    return screen.kind === "overlay" ? `/slide?id=${screen.id}&key=${screen.key}` : stagePath(screen);
   }
 
   async function describeStageScreen(screenId, counts, address) {
@@ -222,8 +277,10 @@ function createRemoteServer({ getOperatorWindow }) {
   function takeQueued(itemId) {
     const item = control.removeQueued(itemId);
     if (!item) return false;
-    sendToOperator("remote:command", { command: item.command, args: item.args });
     const fromPairing = pairings.get(item.pairingId);
+    // An item whose sender has since lost the permission is dropped, not played.
+    if (!fromPairing || checkCommand(item.command, fromPairing.permissions, item.args) !== "ok") return false;
+    sendToOperator("remote:command", { command: item.command, args: item.args });
     if (fromPairing?.sessionToken && !fromPairing.paused) control.giveTo(item.pairingId);
     else control.releaseScreen();
     return true;
@@ -252,6 +309,7 @@ function createRemoteServer({ getOperatorWindow }) {
       client.end();
     }
     pairing.clients.clear();
+    stopStream(pairing.id);
   }
 
   function accessPayload(pairing) {
@@ -330,6 +388,8 @@ function createRemoteServer({ getOperatorWindow }) {
     if (pairing.clients.size >= MAX_CLIENTS_PER_PAIRING) {
       const oldest = pairing.clients.values().next().value;
       pairing.clients.delete(oldest);
+      // Tells the replaced tab why, so it doesn't reconnect and push out another one.
+      writeEvent(oldest, "ended", { reason: "replaced" });
       oldest.end();
     }
     response.writeHead(200, {
@@ -342,7 +402,10 @@ function createRemoteServer({ getOperatorWindow }) {
     writeEvent(response, "access", accessPayload(pairing));
     writeEvent(response, "submissions", pairing.submissions);
     writeEvent(response, "control", controlPayloadFor(pairing));
-    if (lastState) writeEvent(response, "state", lastState);
+    if (lastState) writeEvent(response, "state", stateFor(pairing, lastState));
+    if (lastVideoStatus) writeEvent(response, "video", lastVideoStatus);
+    writeEvent(response, "screen", screenPayload());
+    if (screenStale) refreshScreen();
     response.on("close", () => {
       pairing.clients.delete(response);
       broadcastStatus();
@@ -416,7 +479,10 @@ function createRemoteServer({ getOperatorWindow }) {
         break;
       case "take":
         if (!youControl) return sendJson(response, 403, { error: "not-in-control" });
-        if (!takeQueued(body.itemId)) return sendJson(response, 404, { error: "gone" });
+        if (!takeQueued(body.itemId)) {
+          controlChanged();
+          return sendJson(response, 404, { error: "gone" });
+        }
         break;
       case "dismiss": {
         const item = control.getUpNext().find((entry) => entry.id === body.itemId);
@@ -450,7 +516,7 @@ function createRemoteServer({ getOperatorWindow }) {
     const auth = authenticate(body.key, body.token);
     if (auth.error) return sendJson(response, auth.status, { error: auth.error });
     if (auth.pairing.paused) return sendJson(response, 423, { error: "paused" });
-    const verdict = checkQuery(body.kind, auth.pairing.permissions);
+    const verdict = checkQuery(body.kind, auth.pairing.permissions, body.params);
     if (verdict === "unknown") return sendJson(response, 400, { error: "unknown-query" });
     if (verdict === "forbidden") return sendJson(response, 403, { error: "forbidden" });
     const params = cleanQueryParams(body.kind, body.params);
@@ -467,9 +533,10 @@ function createRemoteServer({ getOperatorWindow }) {
     if (!body) return sendJson(response, 400, { error: "bad-request" });
     const auth = authenticate(body.key, body.token);
     if (auth.error) return sendJson(response, auth.status, { error: auth.error });
+    // A paused phone can't log out and back in to unlock itself; only the operator ends a pause.
+    if (auth.pairing.paused) return sendJson(response, 423, { error: "paused" });
     auth.pairing.sessionToken = null;
     auth.pairing.deviceName = null;
-    auth.pairing.paused = false;
     closeClients(auth.pairing, "logged-out");
     if (control.forgetPhone(auth.pairing.id)) controlChanged();
     sendJson(response, 200, { ok: true });
@@ -521,7 +588,16 @@ function createRemoteServer({ getOperatorWindow }) {
     return getStatus();
   }
 
+  // Answers a request that a route failed on, so the phone isn't left waiting.
   function handleRequest(request, response) {
+    Promise.resolve().then(() => routeRequest(request, response)).catch((error) => {
+      console.error("Phone remote request failed:", error);
+      if (response.headersSent) response.end();
+      else sendJson(response, 500, { error: "server-error" });
+    });
+  }
+
+  function routeRequest(request, response) {
     if (!isPrivateAddress(request.socket.remoteAddress)) {
       response.writeHead(403);
       response.end();
@@ -539,36 +615,98 @@ function createRemoteServer({ getOperatorWindow }) {
     if (request.method === "POST" && pathname === "/remote/submitSong") return handleSubmitSong(request, response);
     if (request.method === "POST" && pathname === "/remote/queue") return handleQueue(request, response);
     if (request.method === "POST" && pathname === "/remote/control") return handleControl(request, response);
+    if (request.method === "GET" && pathname === "/remote/screen") return handleScreen(url, response);
+    if (request.method === "POST" && pathname === "/remote/ink") return handleInk(request, response);
+    if (request.method === "POST" && pathname === "/remote/stream") return handleStream(request, response);
     if ((pathname === "/stage" || pathname.startsWith("/stage/")) && stage.handleRequest(request, url, pathname, response)) return;
     response.writeHead(404, PAGE_HEADERS);
     response.end();
+  }
+
+  // A full-slide source's stable address: sends OBS on to Lumen's own app, which draws the slide.
+  async function redirectToSlidePage(url, response) {
+    const screenId = url.searchParams.get("id") || "";
+    const key = url.searchParams.get("key") || "";
+    if (!stage.slideKeyMatches(screenId, key)) return sendJson(response, 401, { error: "invalid" });
+    const query = new URLSearchParams({ slide: "1", id: screenId, key, port: String(localServer.address().port) });
+    const target = await resolveAppUrl(query.toString()).catch(() => null);
+    if (!target) return sendJson(response, 503, { error: "unavailable" });
+    response.writeHead(302, { ...PAGE_HEADERS, Location: target });
+    response.end();
+  }
+
+  // An uploaded picture or video for a full-slide source, with byte ranges so videos can seek and loop.
+  async function serveSlideMedia(request, url, pathname, response) {
+    if (!mediaDir || !stage.slideKeyMatches(url.searchParams.get("id"), url.searchParams.get("key"))) {
+      return sendJson(response, 403, { error: "forbidden" });
+    }
+    let fileName;
+    try { fileName = decodeURIComponent(pathname.slice("/media/".length)); } catch { return sendJson(response, 400, { error: "bad-request" }); }
+    const resolvedPath = fileName ? resolveWithinDir(mediaDir, fileName) : null;
+    if (!resolvedPath) return sendJson(response, 403, { error: "forbidden" });
+    let size;
+    try {
+      const stats = await fs.promises.stat(resolvedPath);
+      if (!stats.isFile()) return sendJson(response, 404, { error: "not-found" });
+      size = stats.size;
+    } catch {
+      return sendJson(response, 404, { error: "not-found" });
+    }
+    const headers = { "Content-Type": mediaContentType(fileName), "Accept-Ranges": "bytes", "Access-Control-Allow-Origin": "*" };
+    const range = parseByteRange(request.headers.range, size);
+    if (range === "invalid") {
+      response.writeHead(416, { ...headers, "Content-Range": "bytes */" + size });
+      return response.end();
+    }
+    const { start, end } = range ?? { start: 0, end: size - 1 };
+    response.writeHead(range ? 206 : 200, {
+      ...headers, "Content-Length": String(size === 0 ? 0 : end - start + 1),
+      ...(range ? { "Content-Range": "bytes " + start + "-" + end + "/" + size } : {}),
+    });
+    if (size === 0) return response.end();
+    fs.createReadStream(resolvedPath, { start, end }).on("error", () => response.destroy()).pipe(response);
   }
 
   function handleLocalRequest(request, response) {
     const url = parseRequestUrl(request);
     if (!url) return sendJson(response, 400, { error: "bad-request" });
     const pathname = url.pathname.replace(/\/+$/, "") || "/";
+    if (request.method === "GET" && pathname === "/slide") return redirectToSlidePage(url, response);
+    if (request.method === "GET" && pathname.startsWith("/media/")) return serveSlideMedia(request, url, pathname, response);
     if ((pathname === "/stage" || pathname.startsWith("/stage/")) && stage.handleRequest(request, url, pathname, response, { local: true })) return;
     response.writeHead(404, PAGE_HEADERS);
     response.end();
   }
 
-  // Starts the loopback stage server on a free port the first time a window needs it.
+  function listenLocally(candidatePort) {
+    return new Promise((resolve, reject) => {
+      const candidate = http.createServer(handleLocalRequest);
+      candidate.once("error", reject);
+      candidate.listen(candidatePort, "127.0.0.1", () => resolve(candidate));
+    });
+  }
+
+  // Starts the loopback stage server the first time a window or overlay needs it, on a fixed port when one is free.
   function ensureLocalServer() {
     if (localServer) return Promise.resolve(localServer);
     if (!localStarting) {
-      localStarting = new Promise((resolve, reject) => {
-        const candidate = http.createServer(handleLocalRequest);
-        candidate.once("error", (error) => {
-          localStarting = null;
-          reject(error);
-        });
-        candidate.listen(0, "127.0.0.1", () => {
-          localServer = candidate;
-          localHeartbeatTimer = setInterval(() => stage.ping(), HEARTBEAT_MS);
-          resolve(candidate);
-        });
-      });
+      localStarting = (async () => {
+        for (let candidatePort = FIRST_LOCAL_PORT; candidatePort <= LAST_LOCAL_PORT + 1; candidatePort++) {
+          try {
+            // Past the fixed range, any free port.
+            const candidate = await listenLocally(candidatePort > LAST_LOCAL_PORT ? 0 : candidatePort);
+            localServer = candidate;
+            localHeartbeatTimer = setInterval(() => stage.ping(), HEARTBEAT_MS);
+            return candidate;
+          } catch (error) {
+            if (error.code !== "EADDRINUSE" || candidatePort > LAST_LOCAL_PORT) {
+              localStarting = null;
+              throw error;
+            }
+          }
+        }
+        throw new Error("No free local port");
+      })();
     }
     return localStarting;
   }
@@ -625,6 +763,12 @@ function createRemoteServer({ getOperatorWindow }) {
     control.reset();
     for (const pending of pendingQueries.values()) clearTimeout(pending.timer);
     pendingQueries.clear();
+    clearTimeout(screenTimer);
+    captureRun += 1;
+    screenShot = { version: 0, image: null };
+    screenStale = true;
+    if (inkSlideKey) sendInk({ slideKey: inkSlideKey, strokes: [] });
+    inkSlideKey = null;
     if (heartbeatTimer) clearInterval(heartbeatTimer);
     heartbeatTimer = null;
     if (server) {
@@ -663,8 +807,16 @@ function createRemoteServer({ getOperatorWindow }) {
     const pairing = pairings.get(pairingId);
     if (!pairing) return getStatus();
     if (typeof label === "string") pairing.label = label.trim().slice(0, 40) || pairing.label;
-    if (permissions) pairing.permissions = sanitizePermissions(permissions);
+    if (permissions) {
+      pairing.permissions = sanitizePermissions(permissions);
+      // Drops what this phone queued and may no longer play.
+      const disallowed = control.getUpNext().filter((item) => item.pairingId === pairing.id && checkCommand(item.command, pairing.permissions, item.args) !== "ok");
+      for (const item of disallowed) control.removeQueued(item.id);
+      if (disallowed.length > 0) controlChanged();
+    }
     sendAccess(pairing);
+    // Notes appear or disappear straight away when that permission changes.
+    if (lastState) for (const client of pairing.clients) writeEvent(client, "state", stateFor(pairing, lastState));
     await broadcastStatus();
     return getStatus();
   }
@@ -719,18 +871,169 @@ function createRemoteServer({ getOperatorWindow }) {
     return !!operatorWindow && event.sender === operatorWindow.webContents;
   }
 
-  // Relays the operator's live state to every connected phone.
+  // The live state as one phone may see it: speaker notes only with the notes permission.
+  function stateFor(pairing, payload) {
+    if (pairing.permissions.includes("notes") || !payload || typeof payload !== "object") return payload;
+    const withoutNote = (slide) => (slide && typeof slide === "object" ? { ...slide, note: undefined } : slide);
+    return { ...payload, current: withoutNote(payload.current), next: withoutNote(payload.next) };
+  }
+
+  // Relays the operator's live state to every connected phone, and photographs the screen once it has changed.
   function pushState(event, payload) {
     if (!isFromOperator(event)) return;
     lastState = payload;
+    if (inkSlideKey && payload?.slideKey !== inkSlideKey) {
+      sendInk({ slideKey: inkSlideKey, strokes: [] });
+      inkSlideKey = null;
+    }
     for (const pairing of pairings.values()) {
-      for (const client of pairing.clients) writeEvent(client, "state", payload);
+      for (const client of pairing.clients) writeEvent(client, "state", stateFor(pairing, payload));
+    }
+    refreshScreen();
+  }
+
+  // True while the slide on screen has a video that's playing.
+  function videoPlaying() {
+    return !!lastState?.hasVideo && lastVideoStatus?.slideKey === lastState.slideKey && lastVideoStatus.videos.some((video) => video.playing);
+  }
+
+  // Passes the audience screen's video report to every phone, for its Live tab's play bars.
+  function pushVideoStatus(status) {
+    const wasPlaying = videoPlaying();
+    lastVideoStatus = status;
+    // A video that starts playing again keeps the phones' picture moving.
+    if (!wasPlaying && videoPlaying()) refreshScreen();
+    const now = Date.now();
+    if (!videoStatusNews(status, now)) return;
+    sentVideoStatus = status;
+    sentVideoAt = now;
+    for (const pairing of pairings.values()) {
+      for (const client of pairing.clients) writeEvent(client, "video", status);
     }
   }
 
-  // Stage screen layouts come from the operator's saved prefs.
+  // True when the phones' own estimate of the video would be wrong or stale without this report.
+  function videoStatusNews(status, now) {
+    const sent = sentVideoStatus;
+    if (!sent || status.slideKey !== sent.slideKey || status.videos.length !== sent.videos.length) return true;
+    if (now - sentVideoAt >= VIDEO_EVENT_EVERY_MS) return true;
+    const elapsed = (now - sentVideoAt) / 1000;
+    return status.videos.some((video, videoIndex) => {
+      const before = sent.videos[videoIndex];
+      if (video.id !== before.id || video.playing !== before.playing || video.muted !== before.muted || video.duration !== before.duration) return true;
+      if (["left", "top", "width", "height"].some((side) => Math.abs(video.area[side] - before.area[side]) > 0.002)) return true;
+      const expected = before.time + (before.playing ? elapsed : 0);
+      return Math.abs(video.time - expected) > (before.playing ? VIDEO_DRIFT_SECONDS : 0.05);
+    });
+  }
+
+  function hasPhoneClients() {
+    for (const pairing of pairings.values()) if (pairing.clients.size > 0) return true;
+    return false;
+  }
+
+  function screenPayload() {
+    return { version: screenShot.version, available: !!screenShot.image };
+  }
+
+  // Takes one picture; true when it differs from the last one, which the phones are then told about.
+  async function captureScreen() {
+    let image = null;
+    try { image = await captureOutput(); } catch { image = null; }
+    if (image === screenShot.image || (image && screenShot.image && image.equals(screenShot.image))) return false;
+    screenShot = { version: screenShot.version + 1, image };
+    for (const pairing of pairings.values()) {
+      for (const client of pairing.clients) writeEvent(client, "screen", screenPayload());
+    }
+    return true;
+  }
+
+  // Takes new pictures of the audience screen for the phones until it settles, or waits until one connects.
+  function refreshScreen() {
+    clearTimeout(screenTimer);
+    captureRun += 1;
+    if (!hasPhoneClients() || !lastState?.isSermon) {
+      screenStale = true;
+      return;
+    }
+    screenStale = false;
+    const run = captureRun;
+    const startedAt = Date.now();
+    let unchangedCount = 0;
+    const captureStep = async () => {
+      const changed = await captureScreen();
+      if (run !== captureRun) return;
+      if (videoPlaying() && hasPhoneClients()) {
+        screenTimer = setTimeout(captureStep, VIDEO_CAPTURE_EVERY_MS);
+        return;
+      }
+      unchangedCount = changed ? 0 : unchangedCount + 1;
+      const elapsed = Date.now() - startedAt;
+      if (elapsed >= MAX_CAPTURE_RUN_MS || (elapsed >= MIN_CAPTURE_RUN_MS && unchangedCount >= 2)) return;
+      screenTimer = setTimeout(captureStep, CAPTURE_EVERY_MS);
+    };
+    screenTimer = setTimeout(captureStep, FIRST_CAPTURE_MS);
+  }
+
+  function handleScreen(url, response) {
+    const auth = authenticate(url.searchParams.get("key"), url.searchParams.get("token"));
+    if (auth.error) return sendJson(response, auth.status, { error: auth.error });
+    if (!screenShot.image) return sendJson(response, 404, { error: "no-screen" });
+    response.writeHead(200, { ...PAGE_HEADERS, "Content-Type": "image/jpeg", "Content-Length": screenShot.image.length });
+    response.end(screenShot.image);
+  }
+
+  // A phone asks for the audience screen as live video (a WebRTC offer), or says it stopped watching.
+  async function handleStream(request, response) {
+    const body = await readJsonBody(request, MAX_STREAM_BODY_BYTES);
+    if (!body) return sendJson(response, 400, { error: "bad-request" });
+    const auth = authenticate(body.key, body.token);
+    if (auth.error) return sendJson(response, auth.status, { error: auth.error });
+    if (body.stop === true) {
+      stopStream(auth.pairing.id);
+      return sendJson(response, 200, { ok: true });
+    }
+    const offer = cleanSdp(body.offer);
+    if (!offer) return sendJson(response, 400, { error: "bad-arguments" });
+    if (!lastState?.isSermon || lastState.presenting === false) return sendJson(response, 409, { error: "no-screen" });
+    const sessionToken = auth.pairing.sessionToken;
+    let answer = null;
+    try { answer = await requestStream(auth.pairing.id, offer); } catch { answer = null; }
+    if (auth.pairing.sessionToken !== sessionToken) {
+      stopStream(auth.pairing.id);
+      return sendJson(response, 401, { error: "session" });
+    }
+    if (!answer) return sendJson(response, 503, { error: "no-stream" });
+    sendJson(response, 200, { answer: withLanAddress(answer, request.socket.localAddress) });
+  }
+
+  // A phone's pen drawing for the slide on screen; drawing changes the screen, so it needs control of it.
+  async function handleInk(request, response) {
+    const body = await readJsonBody(request, MAX_INK_BODY_BYTES);
+    if (!body) return sendJson(response, 400, { error: "bad-request" });
+    const auth = authenticate(body.key, body.token);
+    if (auth.error) return sendJson(response, auth.status, { error: auth.error });
+    if (auth.pairing.paused) return sendJson(response, 423, { error: "paused" });
+    if (!auth.pairing.permissions.includes("draw")) return sendJson(response, 403, { error: "forbidden" });
+    const ink = cleanInk(body.ink);
+    if (!ink) return sendJson(response, 400, { error: "bad-arguments" });
+    if (ink.slideKey !== lastState?.slideKey) return sendJson(response, 409, { error: "slide-changed" });
+    const ownerBefore = JSON.stringify(control.getOwner());
+    if (!control.claimFor(auth.pairing.id)) {
+      const owner = control.getOwner();
+      return sendJson(response, 409, { error: "not-in-control", ownerLabel: owner ? labelOfPairing(owner.pairingId) : "another phone" });
+    }
+    sendInk(ink);
+    inkSlideKey = ink.strokes.length > 0 ? ink.slideKey : null;
+    sendJson(response, 200, { ok: true });
+    refreshScreen();
+    if (JSON.stringify(control.getOwner()) !== ownerBefore) controlChanged();
+  }
+
+  // Stage screen layouts come from the operator's saved prefs; a livestream overlay keeps the local server up for OBS.
   function setStageScreens(screens) {
     stage.setScreens(screens);
+    if (stage.hasObsSources()) ensureLocalServer().catch(() => {});
   }
 
   function pushStageState(event, payload) {
@@ -738,12 +1041,25 @@ function createRemoteServer({ getOperatorWindow }) {
     stage.pushState(payload);
   }
 
-  // Loopback address of a stage screen, for opening it in a window on this computer.
+  // The audience output's state, for full-slide sources in OBS.
+  function pushSlideState(event, payload) {
+    if (!isFromOperator(event) || !payload || typeof payload !== "object") return;
+    stage.pushOutput(payload);
+  }
+
+  // The operator's video play bar, so videos on full-slide sources keep in step.
+  function pushSlideVideo(event, command) {
+    if (!isFromOperator(event)) return;
+    const clean = cleanVideoCommand(command);
+    if (clean) stage.pushVideo(clean);
+  }
+
+  // Loopback address of a stage screen, for a window or OBS on this computer.
   async function stageLocalUrl(screenId) {
     const screen = stage.getScreen(screenId);
     if (!screen) return null;
     const { port: localPort } = (await ensureLocalServer()).address();
-    return `http://127.0.0.1:${localPort}/stage#${screen.id}.${screen.key}`;
+    return `http://127.0.0.1:${localPort}${localStagePath(screen)}`;
   }
 
   // Stops Wi-Fi sharing and the local stage server, for when Lumen closes.
@@ -763,8 +1079,8 @@ function createRemoteServer({ getOperatorWindow }) {
 
   return {
     start, stop, getStatus, createPairing, updatePairing, setPaused, disconnectPairing, deletePairing, setAddress,
-    resolveSubmission, operatorControl, setStageScreens, pushStageState, stageLocalUrl, shutdown,
-    pushState, handleQueryResult, isRunning: () => !!server,
+    resolveSubmission, operatorControl, setStageScreens, pushStageState, pushSlideState, pushSlideVideo, stageLocalUrl, shutdown,
+    pushState, pushVideoStatus, handleQueryResult, refreshScreen, isRunning: () => !!server,
   };
 }
 

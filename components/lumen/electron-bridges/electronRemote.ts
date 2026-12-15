@@ -1,18 +1,33 @@
 // Bridge for the phone remote server running in the Electron main process.
 
-export type RemotePermission = "slides" | "screen" | "songs" | "lineups" | "bible" | "bibleVersion" | "addSongs";
+import type { VideoCommand } from "../presentation/audienceVideos";
+
+export type RemotePermission = "slides" | "screen" | "songs" | "sermons" | "lineups" | "bible" | "bibleVersion" | "addSongs" | "notes" | "draw";
 
 export const REMOTE_PERMISSION_OPTIONS: { id: RemotePermission; label: string; hint: string }[] = [
   { id: "slides", label: "Slides", hint: "Next / Previous" },
   { id: "screen", label: "Blank / Black", hint: "Hide the screen" },
   { id: "songs", label: "Songs", hint: "Play any song" },
+  { id: "sermons", label: "Sermons", hint: "The sermon on screen" },
   { id: "lineups", label: "Lineups", hint: "Play lineup songs" },
   { id: "bible", label: "Bible", hint: "Show verses" },
   { id: "bibleVersion", label: "Bible version", hint: "Change translation" },
   { id: "addSongs", label: "Add songs", hint: "Send songs to your Inbox" },
+  { id: "notes", label: "Speaker notes", hint: "See sermon notes" },
+  { id: "draw", label: "Draw", hint: "Pen on the screen" },
 ];
 
 export const ALL_REMOTE_PERMISSIONS: RemotePermission[] = REMOTE_PERMISSION_OPTIONS.map((option) => option.id);
+
+// New phones get everything but speaker notes.
+export const DEFAULT_REMOTE_PERMISSIONS: RemotePermission[] = ALL_REMOTE_PERMISSIONS.filter((permission) => permission !== "notes");
+
+// Adds Draw to a saved choice that had every permission there was before Draw existed.
+export function withNewRemotePermissions(saved: RemotePermission[]): RemotePermission[] {
+  const before = ALL_REMOTE_PERMISSIONS.filter((permission) => permission !== "notes" && permission !== "draw");
+  const hadAll = before.every((permission) => saved.includes(permission));
+  return hadAll && !saved.includes("draw") ? [...saved, "draw"] : saved;
+}
 
 // Every phone gets Next/Previous and Blank/Black; they aren't checkboxes.
 export const ALWAYS_ON_REMOTE_PERMISSIONS: RemotePermission[] = ["slides", "screen"];
@@ -79,17 +94,22 @@ export const REMOTE_STATUS_OFF: RemoteStatus = { running: false, port: null, add
 export type RemoteCommand =
   | { command: "next" | "previous" | "toggleBlank" | "toggleBlack" | "clearScreen" | "showScreen"; args: Record<string, never> }
   | { command: "goToSlide"; args: { index: number } }
-  | { command: "playSong"; args: { songId: string } }
-  | { command: "playLineupEntry"; args: { lineupId: string; entryId: string } }
+  | { command: "video"; args: VideoCommand }
+  // slideIndex: the slide to start on, picked in the phone's preview.
+  | { command: "playSong"; args: { songId: string; slideIndex?: number } }
+  | { command: "playSermon"; args: { sermonId: string; slideIndex?: number } }
+  | { command: "playLineupEntry"; args: { lineupId: string; entryId: string; slideIndex?: number } }
   // translation: the Bible version the book name belongs to; switching to it shows the verse in that version.
   | { command: "playVerse"; args: { book: string; chapter: number; verseIndex: number; translation?: string } }
   | { command: "setTranslation"; args: { code: string } };
 
 export type RemoteQuery =
-  | { requestId: number; kind: "songs" | "lineups" | "bibleTranslations"; params: Record<string, never> }
+  | { requestId: number; kind: "songs" | "sermons" | "lineups" | "bibleTranslations"; params: Record<string, never> }
   // translation: browse another installed Bible version without changing the screen.
   | { requestId: number; kind: "bibleBooks"; params: { translation?: string } }
-  | { requestId: number; kind: "bibleChapter"; params: { book: string; chapter: number; translation?: string } };
+  | { requestId: number; kind: "bibleChapter"; params: { book: string; chapter: number; translation?: string } }
+  | { requestId: number; kind: "songSlides"; params: { songId: string } }
+  | { requestId: number; kind: "lineupEntrySlides"; params: { lineupId: string; entryId: string } };
 
 export type ElectronRemoteBridge = {
   getStatus: () => Promise<RemoteStatus>;

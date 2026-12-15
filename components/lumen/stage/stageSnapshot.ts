@@ -3,9 +3,11 @@ import type { Slide } from "../lumenState";
 import { transposeChord, type ChordMark } from "../song/chords.ts";
 import { transposeKey } from "../song/transpose.ts";
 import { lineupItemTitle } from "../song/lineupItems.ts";
+import type { StageTimer } from "./stageTimer.ts";
 
 export type StageLine = { text: string; chords: ChordMark[] };
 export type StageSlide = { label: string; lines: StageLine[] };
+export type StageContentKind = "song" | "bible" | "sermon";
 
 // Everything a stage screen can show; sent to every stage screen on each change.
 export type StageState = {
@@ -16,6 +18,13 @@ export type StageState = {
   nextSong: string;
   notes: string;
   message: string;
+  // endsAt is on the operator's clock; stage pages correct for their own clock with the server's time.
+  timer: Pick<StageTimer, "endsAt" | "remainingMs">;
+  // The audience sees no words (Blank, Black or not presenting); livestream overlays follow it, stage screens don't.
+  hidden: boolean;
+  contentKind: StageContentKind;
+  // The show has started (Present); OBS scene switching waits for it.
+  presenting: boolean;
 };
 
 export function toStageSlide(slide: Slide | undefined, semitones: number): StageSlide | null {
@@ -48,6 +57,10 @@ export function buildStageState(input: {
   songKey: string;
   nextSong: string;
   message: string;
+  timer?: StageTimer;
+  hidden?: boolean;
+  contentKind?: StageContentKind;
+  presenting?: boolean;
 }): StageState {
   const { current, next, semitones } = input;
   return {
@@ -58,5 +71,9 @@ export function buildStageState(input: {
     nextSong: input.nextSong,
     notes: current?.note?.trim() ?? "",
     message: input.message.trim(),
+    timer: { endsAt: input.timer?.endsAt ?? null, remainingMs: input.timer?.remainingMs ?? 0 },
+    hidden: input.hidden ?? false,
+    contentKind: input.contentKind ?? "song",
+    presenting: input.presenting ?? true,
   };
 }

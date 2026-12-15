@@ -1,10 +1,11 @@
 "use client";
 
-import type { CSSProperties, Ref } from "react";
+import { memo, type CSSProperties, type Ref } from "react";
 import { cx } from "../cx";
-import type { HighlightRange, LyricStyle } from "../data";
+import type { HighlightRange, LyricStyle, SlideAnimation, SlideTextBox } from "../data";
 import { HighlightedLine } from "./HighlightedLine";
 import { SlideCaption } from "./SlideCaption";
+import { SlideTextBoxes } from "./SlideTextBoxes";
 import {
   fitForLines, stageFontSize, stageLineStyle,
   STAGE_CANVAS_BOX, STAGE_CAPTION_BOTTOM_BOX, STAGE_CAPTION_RATIO, STAGE_LINE_GAP_BOX,
@@ -28,13 +29,26 @@ type SlideStageProps = {
   selectable?: boolean;
   // Floor for the caption size on small surfaces.
   captionMinFontSize?: string;
+  // A designed slide's placed text, shown instead of the centered lines.
+  textBoxes?: SlideTextBox[];
+  animations?: SlideAnimation[];
+  // How far Next has revealed the text boxes; unset shows them all.
+  revealStep?: number;
+  animate?: boolean;
 };
 
 // The lyric/verse lines and reference caption, sized in container-query units.
-export function SlideStage({
+export const SlideStage = memo(function SlideStage({
   lines, lineHighlights, compareVerseNumber, caption, lyricStyle, fontClassName, scale,
-  hidden = false, transitionStyle, transitionKey, stageRef, selectable = false, captionMinFontSize,
+  hidden = false, transitionStyle, transitionKey, stageRef, selectable = false, captionMinFontSize, textBoxes, animations, revealStep, animate,
 }: SlideStageProps) {
+  if (textBoxes && textBoxes.length > 0) {
+    return (
+      <div className={cx("absolute inset-0 transition-opacity duration-180 ease-in-out", hidden ? "opacity-0" : "opacity-100")}>
+        <SlideTextBoxes key={transitionKey} boxes={textBoxes} animations={animations} revealStep={revealStep} animate={animate} style={transitionStyle} className={fontClassName} />
+      </div>
+    );
+  }
   const fit = fitForLines(lines);
   const lineStyle = stageLineStyle(lyricStyle, scale, fit);
   const hasText = lines.some((line) => line.trim().length > 0);
@@ -75,4 +89,26 @@ export function SlideStage({
       />
     </>
   );
+}, sameStageProps);
+
+const sameList = <Item,>(first: readonly Item[] | undefined, second: readonly Item[] | undefined) =>
+  first === second || (!!first && !!second && first.length === second.length && first.every((item, index) => item === second[index]));
+
+const sameStyle = (first: object | undefined, second: object | undefined) => {
+  if (first === second) return true;
+  if (!first || !second) return false;
+  const firstEntries = Object.entries(first);
+  return firstEntries.length === Object.keys(second).length
+    && firstEntries.every(([key, value]) => (second as Record<string, unknown>)[key] === value);
+};
+
+// Skips a redraw when nothing changed but the identity of rebuilt lines, highlights or styles.
+function sameStageProps(previous: SlideStageProps, next: SlideStageProps): boolean {
+  for (const key of Object.keys({ ...previous, ...next }) as (keyof SlideStageProps)[]) {
+    if (previous[key] === next[key]) continue;
+    if (key === "lines" || key === "lineHighlights") { if (!sameList<unknown>(previous[key], next[key])) return false; continue; }
+    if (key === "lyricStyle" || key === "transitionStyle") { if (!sameStyle(previous[key], next[key])) return false; continue; }
+    return false;
+  }
+  return true;
 }

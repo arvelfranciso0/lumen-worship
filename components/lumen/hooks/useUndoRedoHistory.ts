@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 export type PatchFn<TState> = (next: Partial<TState> | ((previousState: TState) => Partial<TState>)) => void;
 
@@ -58,5 +58,8 @@ export function useUndoRedoHistory<TState extends Record<string, unknown>>(
     isUndoRedoApplyingRef.current = true;
   }, []);
 
-  return { undo, redo, canUndo: undoStack.length > 0, canRedo: redoStack.length > 0, markAsHydration };
+  // Every earlier or undone state still reachable by undo or redo.
+  const snapshots = useMemo(() => [...undoStack, ...redoStack], [undoStack, redoStack]);
+
+  return { undo, redo, canUndo: undoStack.length > 0, canRedo: redoStack.length > 0, markAsHydration, snapshots };
 }

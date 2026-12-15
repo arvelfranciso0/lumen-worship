@@ -5,11 +5,14 @@ import { LINEUP_FILE_EXTENSION } from "../../lineups/lineupFile";
 import { InteractiveButton } from "../../ui/Interactive";
 import { ImportIcon, NewLineupIcon } from "../../ui/icons";
 import { LineupStatusButtons } from "./LineupStatusButtons";
+import type { Lineup } from "../../data";
 import type { UseLumen } from "../../useLumen";
 
 // Lineup list view: create, import, export, delete, or open a lineup's detail.
 export function LineupList({ lumen }: { lumen: UseLumen }) {
-  const { state, patch, deleteLineup, askConfirm, openLineupImport } = lumen;
+  const { state, patch, findSong, deleteLineup, askConfirm, openLineupImport } = lumen;
+  // Entries whose song was deleted aren't shown in the lineup, so they aren't counted either.
+  const shownCount = (lineup: Lineup) => lineup.entries.filter((entry) => findSong(entry.songId)).length;
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   return (
@@ -62,14 +65,14 @@ export function LineupList({ lumen }: { lumen: UseLumen }) {
             <div
               key={lineup.id}
               onClick={() => patch({ viewingLineupId: lineup.id })}
-              className="flex items-center gap-2.5 p-[11px_12px] rounded-xl cursor-pointer border border-border bg-panel2"
+              className="flex items-center gap-2.5 p-[11px_12px] cursor-pointer border border-border bg-panel2"
             >
               <div className="flex-1 min-w-0">
                 <div className="text-[13.5px] font-semibold tracking-[-0.01em] truncate">
                   {lineup.name}
                 </div>
                 <div className="text-[12px] text-muted mt-0.5">
-                  {lineup.entries.length === 1 ? "1 song" : lineup.entries.length + " songs"}
+                  {shownCount(lineup) === 1 ? "1 song" : shownCount(lineup) + " songs"}
                 </div>
               </div>
               <LineupStatusButtons

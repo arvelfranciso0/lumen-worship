@@ -15,7 +15,7 @@ export function TransportControls({
         onClick={onPrevious}
         disabled={!canGoPrev}
         className={cx(
-          "flex-1 h-9.5 rounded-2.25 text-[13px] font-medium flex items-center justify-center gap-2.5 border",
+          "flex-1 h-9.5 text-[13px] font-medium flex items-center justify-center gap-2.5 border",
           canGoPrev
             ? "border-border2 bg-raise text-muted cursor-pointer hover:text-text hover:brightness-105"
             : "border-border bg-panel2 text-faint opacity-45 cursor-not-allowed"
@@ -28,7 +28,7 @@ export function TransportControls({
         onClick={onNext}
         disabled={!canGoNext}
         className={cx(
-          "flex-1 h-9.5 rounded-2.25 text-[13px] font-semibold flex items-center justify-center gap-2.5 border",
+          "flex-1 h-9.5 text-[13px] font-semibold flex items-center justify-center gap-2.5 border",
           canGoNext
             ? "border-transparent bg-accent text-white shadow-app-sm cursor-pointer hover:brightness-110"
             : "border-border bg-panel2 text-faint opacity-45 cursor-not-allowed"

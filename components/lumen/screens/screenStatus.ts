@@ -38,6 +38,14 @@ export function stageStatus(
   return parts.length ? { live: true, text: parts.join(" · ") } : { live: false, text: "Not showing" };
 }
 
+// A livestream overlay: how many OBS sources (or browsers) have it open.
+export function overlayStatus(screenId: string, networkStatuses: StageScreenStatus[], blanked = false): ScreenStatus {
+  const connected = networkStatuses.find((entry) => entry.id === screenId)?.connected ?? 0;
+  if (connected === 0) return { live: false, text: "Not connected" };
+  const text = connected === 1 ? "OBS connected" : connected + " connected";
+  return { live: true, text: blanked ? text + " · Hidden" : text };
+}
+
 // What each display is used for, for the Displays list.
 export function displayUses(
   displays: DisplayInfo[], outputStatus: OutputStatus, windows: StageWindowInfo[], screenNames: Record<string, string>,

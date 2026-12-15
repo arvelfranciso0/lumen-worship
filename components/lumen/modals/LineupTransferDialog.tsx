@@ -32,7 +32,7 @@ export function LineupTransferDialog({
         role="dialog"
         aria-label={title}
         onClick={(clickEvent) => clickEvent.stopPropagation()}
-        className="w-105 max-w-[92vw] max-h-[86vh] flex flex-col rounded-4 border border-border2 bg-panel shadow-app overflow-hidden animate-[fadeUp_.18s_ease_both]"
+        className="w-105 max-w-[92vw] max-h-[86vh] flex flex-col border border-border2 bg-panel shadow-app overflow-hidden animate-[fadeUp_.18s_ease_both]"
       >
         <div className="flex-none p-[18px_20px_14px] border-b border-border">
           <div className="text-[15px] font-semibold tracking-[-0.02em]">{title}</div>
@@ -46,7 +46,7 @@ export function LineupTransferDialog({
           <InteractiveButton
             onClick={close}
             disabled={busy}
-            className="h-9 px-3.5 rounded-2.25 border border-border bg-panel text-[13px] text-muted cursor-pointer hover:text-text disabled:opacity-40"
+            className="h-9 px-3.5 border border-border bg-panel text-[13px] text-muted cursor-pointer hover:text-text disabled:opacity-40"
           >
             {confirmLabel ? "Cancel" : "Close"}
           </InteractiveButton>
@@ -54,7 +54,7 @@ export function LineupTransferDialog({
             <button
               onClick={onConfirm}
               disabled={busy || confirmDisabled}
-              className="h-9 px-4 rounded-2.25 border-none bg-accent text-white text-[13px] font-semibold disabled:opacity-40 not-disabled:cursor-pointer"
+              className="h-9 px-4 border-none bg-accent text-white text-[13px] font-semibold disabled:opacity-40 not-disabled:cursor-pointer"
             >
               {confirmLabel}
             </button>

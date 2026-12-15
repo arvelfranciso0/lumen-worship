@@ -2,30 +2,34 @@
 
 import { cx } from "../cx";
 import { getElectronDisplay } from "../electron-bridges/electronDisplay";
-import { AudiencePreview, StagePreview } from "../screens/ScreenPreviews";
-import { audienceDisplayName, audienceStatus, stageStatus, type ScreenStatus } from "../screens/screenStatus";
-import type { StageScreen } from "../stage/stageLayout";
+import { AudiencePreview, LivestreamPreview, StagePreview } from "../screens/ScreenPreviews";
+import { audienceDisplayName, audienceStatus, overlayStatus, stageStatus, type ScreenStatus } from "../screens/screenStatus";
+import { isOverlay, type StageScreen } from "../stage/stageLayout";
 import type { UseLumen } from "../useLumen";
 
 type ScreenTileProps = {
   name: string;
   status: ScreenStatus;
   blanked: boolean;
+  // A livestream source hides from the stream instead of going black.
+  overlay?: boolean;
   onOpen: () => void;
   onToggleBlank: () => void;
   children: React.ReactNode;
 };
 
 // One screen's thumbnail, status dot, name and Blank toggle.
-function ScreenTile({ name, status, blanked, onOpen, onToggleBlank, children }: ScreenTileProps) {
-  const blankTitle = blanked ? "Show this screen's content again" : "Show plain black on this screen without closing it";
+function ScreenTile({ name, status, blanked, overlay = false, onOpen, onToggleBlank, children }: ScreenTileProps) {
+  const blankTitle = overlay
+    ? (blanked ? "Show it on the stream again" : "Take it off the stream")
+    : (blanked ? "Show this screen's content again" : "Show plain black on this screen without closing it");
   return (
     <div className="flex flex-col gap-1.25 min-w-0">
       <button
         onClick={onOpen}
         title={"Open " + name + " in Screens"}
         aria-label={"Open " + name + " in Screens"}
-        className="block w-full p-0 border border-border rounded-2 bg-transparent overflow-hidden cursor-pointer hover:border-border2"
+        className="block w-full p-0 border border-border bg-transparent overflow-hidden cursor-pointer hover:border-border2"
       >
         {children}
       </button>
@@ -38,11 +42,11 @@ function ScreenTile({ name, status, blanked, onOpen, onToggleBlank, children }: 
           title={blankTitle}
           aria-label={blankTitle}
           className={cx(
-            "flex-none h-5 px-1.5 rounded-1.5 border bg-transparent text-[10px] cursor-pointer transition-colors",
+            "flex-none h-5 px-1.5 border bg-transparent text-[10px] cursor-pointer transition-colors",
             blanked ? "border-warn text-warn" : "border-border text-muted hover:text-text"
           )}
         >
-          {blanked ? "Blanked" : "Blank"}
+          {overlay ? (blanked ? "Hidden" : "Hide") : blanked ? "Blanked" : "Blank"}
         </button>
       </div>
     </div>
@@ -85,12 +89,17 @@ export function StageScreensStrip({ lumen }: { lumen: UseLumen }) {
             <ScreenTile
               key={screen.id}
               name={screen.name}
-              status={stageStatus(screen.id, stageWindows, remoteStatus.stageScreens, outputStatus.displays, screen.blanked)}
+              status={isOverlay(screen)
+                ? overlayStatus(screen.id, remoteStatus.stageScreens, screen.blanked)
+                : stageStatus(screen.id, stageWindows, remoteStatus.stageScreens, outputStatus.displays, screen.blanked)}
               blanked={!!screen.blanked}
+              overlay={isOverlay(screen)}
               onOpen={() => openScreen(screen.id)}
               onToggleBlank={() => toggleBlank(screen)}
             >
-              <StagePreview screen={screen} stageState={stageState} />
+              {isOverlay(screen)
+                ? <LivestreamPreview lumen={lumen} screen={screen} />
+                : <StagePreview screen={screen} stageState={stageState} />}
             </ScreenTile>
           ))}
         </div>

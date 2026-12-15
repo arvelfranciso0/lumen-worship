@@ -20,7 +20,7 @@ const SETTINGS_SECTIONS: { id: SettingsSectionId; label: string; title: string; 
 ];
 
 const ROW_BUTTON_CLASS =
-  "h-8.5 px-3.5 rounded-2.25 border border-border bg-panel text-[13px] text-muted cursor-pointer hover:text-text";
+  "h-8.5 px-3.5 border border-border bg-panel text-[13px] text-muted cursor-pointer hover:text-text";
 
 function Toggle({ on, onToggle, label }: { on: boolean; onToggle: () => void; label: string }) {
   return (
@@ -29,7 +29,7 @@ function Toggle({ on, onToggle, label }: { on: boolean; onToggle: () => void; la
       role="switch"
       aria-checked={on}
       aria-label={label}
-      className={cx("w-11 h-6.5 flex-none rounded-5 border-none cursor-pointer p-0.75 flex", on ? "justify-end bg-accent" : "justify-start bg-border2")}
+      className={cx("w-11 h-6.5 flex-none border-none cursor-pointer p-0.75 flex", on ? "justify-end bg-accent" : "justify-start bg-border2")}
     >
       <span className="w-5 h-5 rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,.3)]" />
     </button>
@@ -50,7 +50,7 @@ function SettingRow({ title, description, children }: { title: string; descripti
 }
 
 function SettingCard({ children }: { children: React.ReactNode }) {
-  return <div className="rounded-xl border border-border bg-panel2 divide-y divide-border">{children}</div>;
+  return <div className="border border-border bg-panel2 divide-y divide-border">{children}</div>;
 }
 
 export function SettingsModal({ lumen }: { lumen: UseLumen }) {
@@ -82,7 +82,7 @@ export function SettingsModal({ lumen }: { lumen: UseLumen }) {
         role="dialog"
         aria-label="Settings"
         onClick={(clickEvent) => clickEvent.stopPropagation()}
-        className="w-210 max-w-[94vw] h-[min(620px,88vh)] flex flex-col rounded-[18px] border border-border2 bg-panel shadow-app overflow-hidden animate-[fadeUp_.18s_ease_both]"
+        className="w-210 max-w-[94vw] h-[min(620px,88vh)] flex flex-col border border-border2 bg-panel shadow-app overflow-hidden animate-[fadeUp_.18s_ease_both]"
       >
         <div className="flex-none flex items-center justify-between p-[16px_20px] border-b border-border">
           <div className="text-[16px] font-semibold tracking-[-0.02em]">Settings</div>
@@ -106,7 +106,7 @@ export function SettingsModal({ lumen }: { lumen: UseLumen }) {
                 onClick={() => setSectionId(id)}
                 aria-current={id === sectionId ? "page" : undefined}
                 className={cx(
-                  "flex items-center gap-2.5 h-9 px-3 rounded-2.25 border-none cursor-pointer text-[13px] text-left whitespace-nowrap transition-colors max-sm:flex-none",
+                  "flex items-center gap-2.5 h-9 px-3 border-none cursor-pointer text-[13px] text-left whitespace-nowrap transition-colors max-sm:flex-none",
                   id === sectionId ? "bg-accent text-white font-semibold" : "bg-transparent text-muted hover:text-text hover:bg-panel2"
                 )}
               >
@@ -136,10 +136,14 @@ export function SettingsModal({ lumen }: { lumen: UseLumen }) {
                   description="Replays the walkthrough for whichever section (Songs/Bible/Lineups) you're currently in."
                 >
                   <InteractiveButton
-                    onClick={() => patch((previousState) => ({
-                      tourSeen: { ...previousState.tourSeen, [previousState.sidebarTab]: false },
-                      tourMode: previousState.sidebarTab, tourStep: 0, settingsOpen: false,
-                    }))}
+                    onClick={() => patch((previousState) => {
+                      // The Sermons tab has no tour of its own, so it replays the Songs one.
+                      const tourMode = previousState.sidebarTab === "sermons" ? "songs" : previousState.sidebarTab;
+                      return {
+                        tourSeen: { ...previousState.tourSeen, [tourMode]: false },
+                        tourMode, sidebarTab: tourMode, tourStep: 0, settingsOpen: false,
+                      };
+                    })}
                     className={ROW_BUTTON_CLASS}
                   >
                     Replay
@@ -160,13 +164,13 @@ export function SettingsModal({ lumen }: { lumen: UseLumen }) {
                 </SettingRow>
                 {getElectronZoom() && (
                   <SettingRow title="Interface size" description="Makes buttons and text smaller or larger to fit your screen.">
-                    <div className="flex gap-1 p-0.75 rounded-2.25 border border-border bg-panel">
+                    <div className="flex gap-1 p-0.75 border border-border bg-panel">
                       {UI_SCALE_OPTIONS.map((option) => (
                         <button
                           key={option.value}
                           onClick={() => patch({ uiScale: option.value })}
                           className={cx(
-                            "h-7 px-2.5 rounded-1.75 border-none text-[12px] cursor-pointer",
+                            "h-7 px-2.5 border-none text-[12px] cursor-pointer",
                             state.uiScale === option.value ? "bg-accent-soft text-accent font-semibold" : "bg-transparent text-muted hover:text-text"
                           )}
                         >
@@ -226,7 +230,7 @@ export function SettingsModal({ lumen }: { lumen: UseLumen }) {
         </div>
 
         <div className="flex-none flex justify-end p-[12px_20px] border-t border-border">
-          <button onClick={close} className="h-9 px-5 rounded-2.25 border-none bg-accent text-white text-[13px] font-semibold cursor-pointer hover:brightness-110">
+          <button onClick={close} className="h-9 px-5 border-none bg-accent text-white text-[13px] font-semibold cursor-pointer hover:brightness-110">
             Close
           </button>
         </div>

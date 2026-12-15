@@ -27,6 +27,11 @@ body.idle { cursor: none; }
   overflow: hidden;
 }
 
+.layer {
+  position: absolute;
+  inset: 0;
+}
+
 .element {
   position: absolute;
   overflow: hidden;
@@ -40,11 +45,12 @@ body.idle { cursor: none; }
   justify-content: center;
   padding: 0.3em 0.5em;
   border: 0.08em solid currentColor;
-  border-radius: 0.3em;
   background: rgba(0, 0, 0, 0.82);
 }
 
 .element.message:empty { display: none; }
+
+.element.timer { font-variant-numeric: tabular-nums; }
 
 .line { min-height: 1.18em; }
 
@@ -74,7 +80,6 @@ body.idle { cursor: none; }
   bottom: 24px;
   transform: translateX(-50%);
   padding: 8px 14px;
-  border-radius: 8px;
   background: rgba(40, 40, 46, 0.92);
   color: #d4d4d8;
   font-size: 14px;
@@ -88,4 +93,21 @@ body.idle { cursor: none; }
   top: 12px;
   color: #71717a;
   font-size: 12px;
+}
+
+/* Livestream overlay for OBS: transparent, words centred in their box, no hints. */
+html.overlay, html.overlay body { background: transparent; }
+
+html.overlay #hint, html.overlay #status { display: none; }
+
+html.overlay .element {
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+}
+
+html.overlay .element > * { flex-shrink: 0; }
+
+html.overlay .element.has-box {
+  padding: 0.15em 0.5em;
 }

@@ -32,8 +32,8 @@ export function useOutputWindow(state: LumenState, patch: PatchFn<LumenState>) {
     if (state.outputEnabled && targetKey) {
       electronDisplay.openOutput(targetKey.split(",").map(Number), outputTitle).then((result) => {
         if (!result.ok) {
-          // Resets outputEnabled if opening the output window fails.
-          console.error("Failed to open second-monitor output window:", result.reason);
+          // Resets outputEnabled if opening fails; no reason means it was closed again before it finished opening.
+          if (result.reason) console.error("Failed to open second-monitor output window:", result.reason);
           patch({ outputEnabled: false });
           return;
         }

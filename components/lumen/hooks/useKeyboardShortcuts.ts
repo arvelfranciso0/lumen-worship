@@ -2,6 +2,8 @@
 
 import { useEffect } from "react";
 import { getElectronDisplay } from "../electron-bridges/electronDisplay";
+import { currentPresentTarget } from "../workspace/presentTarget";
+import { currentUndoTarget } from "../workspace/undoTarget";
 import type { LumenState } from "../lumenState";
 import { resolveEscape } from "./escapeAction";
 import type { PatchFn } from "./useUndoRedoHistory";
@@ -14,18 +16,26 @@ export type KeyboardShortcutHandlers = {
   stopPresenting: () => void;
   undo: () => void;
   redo: () => void;
+  // Puts the slides grid's preview on screen; null when it shows what's live.
+  goLivePreview: (() => void) | null;
 };
 
 // Input types that don't take typed text, so Escape has nothing to leave.
 const NON_TEXT_INPUT = /^(range|checkbox|radio|color|file|button)$/;
 
 // Global keyboard shortcuts: deck navigation, blank/black, undo/redo, present, search, escape-to-close.
-export function useKeyboardShortcuts({ state, go, patch, startPresenting, stopPresenting, undo, redo }: KeyboardShortcutHandlers) {
+export function useKeyboardShortcuts({ state, go, patch, startPresenting, stopPresenting, undo, redo, goLivePreview }: KeyboardShortcutHandlers) {
   useEffect(() => {
     const onKey = (keyboardEvent: KeyboardEvent) => {
       const pressedKey = keyboardEvent.key;
       const isCmdOrCtrl = keyboardEvent.metaKey || keyboardEvent.ctrlKey;
-      if (pressedKey === "F5") { keyboardEvent.preventDefault(); startPresenting(); return; }
+      if (pressedKey === "F5") {
+        keyboardEvent.preventDefault();
+        const editorTarget = currentPresentTarget();
+        if (editorTarget) editorTarget.present();
+        else startPresenting();
+        return;
+      }
       const target = keyboardEvent.target as HTMLElement | null;
       const isTyping = !!target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable);
       if (pressedKey === "Escape") {
@@ -49,12 +59,19 @@ export function useKeyboardShortcuts({ state, go, patch, startPresenting, stopPr
       }
       if (isCmdOrCtrl && (pressedKey === "z" || pressedKey === "Z")) {
         keyboardEvent.preventDefault();
-        if (keyboardEvent.shiftKey) redo(); else undo();
+        const history = currentUndoTarget() ?? { undo, redo };
+        if (keyboardEvent.shiftKey) history.redo(); else history.undo();
         return;
       }
       if (isCmdOrCtrl && (pressedKey === "y" || pressedKey === "Y")) {
         keyboardEvent.preventDefault();
-        redo();
+        (currentUndoTarget() ?? { redo }).redo();
+        return;
+      }
+      // Enter puts a previewed item on screen, unless a button or link has focus.
+      if (pressedKey === "Enter" && goLivePreview && !state.songEditorOpen && (!target || target === document.body)) {
+        keyboardEvent.preventDefault();
+        goLivePreview();
         return;
       }
       if (pressedKey === "ArrowRight" || pressedKey === " " || pressedKey === "PageDown") { keyboardEvent.preventDefault(); go(1); }
@@ -68,7 +85,7 @@ export function useKeyboardShortcuts({ state, go, patch, startPresenting, stopPr
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [state, go, patch, startPresenting, stopPresenting, undo, redo]);
+  }, [state, go, patch, startPresenting, stopPresenting, undo, redo, goLivePreview]);
 
   // Replays keys pressed on a full-screen output or stage window as if pressed here; Escape there always ends the show.
   useEffect(() => getElectronDisplay()?.onPresentationKey?.((keyPress) => {

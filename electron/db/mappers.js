@@ -16,7 +16,10 @@ function rowToLineup(row) {
 
 function rowToBackground(row) {
   // Builds the lumen-media URL with the filename in the path, not the host.
-  return { id: row.id, name: row.name, mediaType: row.media_type, url: "lumen-media://local/" + encodeURIComponent(row.file_name) };
+  return {
+    id: row.id, name: row.name, mediaType: row.media_type, url: "lumen-media://local/" + encodeURIComponent(row.file_name),
+    ...(row.for_slide ? { forSlide: true } : {}),
+  };
 }
 
 function rowToDownloadedBibleTranslation(row) {
@@ -26,4 +29,16 @@ function rowToDownloadedBibleTranslation(row) {
   };
 }
 
-module.exports = { rowToSong, rowToLineup, rowToBackground, rowToDownloadedBibleTranslation };
+const SLIDE_FITS = ["fit", "fill", "stretch"];
+
+function rowToSermon(row) {
+  return {
+    id: row.id, title: row.title || "", preacher: row.preacher || "", date: row.sermon_date || "", series: row.series || "",
+    sections: JSON.parse(row.sections || "[]"), updatedAt: row.updated_at || 0,
+    ...(SLIDE_FITS.includes(row.slide_fit) ? { slideFit: row.slide_fit } : {}),
+    ...(row.template_id ? { templateId: row.template_id } : {}),
+    ...(row.untouched_key ? { untouchedKey: row.untouched_key } : {}),
+  };
+}
+
+module.exports = { rowToSong, rowToLineup, rowToBackground, rowToDownloadedBibleTranslation, rowToSermon };

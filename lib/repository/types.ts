@@ -2,11 +2,13 @@ import type { AudienceLayers } from "@/components/lumen/electron-bridges/electro
 import type { StageScreen } from "@/components/lumen/stage/stageLayout";
 import type { BackgroundFraming } from "@/components/lumen/presentation/backgroundFraming";
 import type { RemotePermission } from "@/components/lumen/electron-bridges/electronRemote";
-import type { BibleHighlights, BibleTranslation, CustomBackground, DownloadedBibleTranslation, Lineup, LineupEntry, LayoutSizes, LayoutVisibility, LyricFontId, LyricStyle, Section, Song, TourSeenFlags } from "@/components/lumen/data";
+import type { BibleHighlights, BibleTranslation, CustomBackground, DownloadedBibleTranslation, Lineup, LineupEntry, LayoutSizes, LayoutVisibility, LyricFontId, LyricStyle, Section, Sermon, Song, TourSeenFlags } from "@/components/lumen/data";
 
 export type PersistedPrefs = Partial<{
   favs: Record<string, boolean>;
   look: string;
+  // Background behind Bible verses; null is the default (black, or white in the light theme).
+  bibleLookId: string | null;
   scale: number;
   theme: "dark" | "light" | null;
   font: LyricFontId;
@@ -27,6 +29,8 @@ export type PersistedPrefs = Partial<{
   autoUpdateEnabled: boolean;
   betaUpdatesEnabled: boolean;
   remotePermissions: RemotePermission[];
+  // Set once saved permissions have been given the Draw permission.
+  remotePermissionsVersion: number;
   // Superseded by tourSeen; no longer written or read.
   hasSeenOnboarding: boolean;
   performanceMode: boolean;
@@ -49,6 +53,7 @@ export type PersistedPrefs = Partial<{
 export type PersistedData = {
   customSongs: Song[];
   lineups: Lineup[];
+  sermons: Sermon[];
   customBackgrounds: CustomBackground[];
   downloadedBibleTranslations: DownloadedBibleTranslation[];
   songOverrides: Record<string, Section[]>;
@@ -64,6 +69,7 @@ export type NewBackgroundInput = {
   mediaType: "image" | "video";
   mimeType: string;
   data: ArrayBuffer;
+  forSlide?: boolean;
 };
 
 // Raw payload for a manually-imported Bible translation.
@@ -83,6 +89,8 @@ export interface AppRepository {
   deleteSong(id: string): Promise<void>;
   upsertLineup(lineup: Lineup): Promise<void>;
   deleteLineup(id: string): Promise<void>;
+  upsertSermon(sermon: Sermon): Promise<void>;
+  deleteSermon(id: string): Promise<void>;
   setSongOverride(songId: string, sections: Section[]): Promise<void>;
   deleteSongOverride(songId: string): Promise<void>;
   setPrefs(patch: PersistedPrefs): Promise<void>;

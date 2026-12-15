@@ -9,6 +9,8 @@ contextBridge.exposeInMainWorld("electronAPI", {
   deleteSong: (id) => ipcRenderer.invoke("repo:deleteSong", id),
   upsertLineup: (lineup) => ipcRenderer.invoke("repo:upsertLineup", lineup),
   deleteLineup: (id) => ipcRenderer.invoke("repo:deleteLineup", id),
+  upsertSermon: (sermon) => ipcRenderer.invoke("repo:upsertSermon", sermon),
+  deleteSermon: (id) => ipcRenderer.invoke("repo:deleteSermon", id),
   setSongOverride: (songId, sections) => ipcRenderer.invoke("repo:setSongOverride", songId, sections),
   deleteSongOverride: (songId) => ipcRenderer.invoke("repo:deleteSongOverride", songId),
   setPrefs: (patch) => ipcRenderer.invoke("repo:setPrefs", patch),
@@ -41,6 +43,12 @@ contextBridge.exposeInMainWorld("electronDisplay", {
   },
   closeOutput: () => ipcRenderer.invoke("output:close"),
   sendState: (payload) => ipcRenderer.send("output:state", payload),
+  sendVideoCommand: (command) => ipcRenderer.send("output:video", command),
+  onVideoStatus: (callback) => {
+    const handler = (_event, status) => callback(status);
+    ipcRenderer.on("output:video-status", handler);
+    return () => ipcRenderer.removeListener("output:video-status", handler);
+  },
   onState: (callback) => {
     const handler = (_event, payload) => callback(payload);
     ipcRenderer.on("output:state", handler);
@@ -117,6 +125,7 @@ contextBridge.exposeInMainWorld("electronStage", {
   setScreens: (screens) => ipcRenderer.invoke("stage:setScreens", screens),
   openWindow: (screenId, title, displayId) => ipcRenderer.invoke("stage:openWindow", screenId, title, displayId),
   closeWindow: (screenId) => ipcRenderer.invoke("stage:closeWindow", screenId),
+  localUrl: (screenId) => ipcRenderer.invoke("stage:localUrl", screenId),
   getWindows: () => ipcRenderer.invoke("stage:windows"),
   onWindowsChanged: (callback) => {
     const handler = (_event, windows) => callback(windows);

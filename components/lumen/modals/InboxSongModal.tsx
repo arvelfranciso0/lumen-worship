@@ -51,7 +51,7 @@ export function InboxSongModal({
         role="dialog"
         aria-label={"Song from phone: " + submission.title}
         onClick={(clickEvent) => clickEvent.stopPropagation()}
-        className="w-150 max-w-[92vw] max-h-[86vh] flex flex-col rounded-[18px] border border-border2 bg-panel shadow-app overflow-hidden animate-[fadeUp_.18s_ease_both]"
+        className="w-150 max-w-[92vw] max-h-[86vh] flex flex-col border border-border2 bg-panel shadow-app overflow-hidden animate-[fadeUp_.18s_ease_both]"
       >
         <div className="flex items-start gap-3 p-[18px_20px_14px] border-b border-border">
           <div className="flex-1 min-w-0">

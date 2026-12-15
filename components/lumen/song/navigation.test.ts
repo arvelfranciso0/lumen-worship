@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import type { BibleBook } from "../data";
 import {
   formatVerseLabel, PAST_START_INDEX, resolveAdjacentSetSong, resolveDeckStep, resolveNextVerse,
-  resolvePreviousVerse,
+  resolvePreviousVerse, slideIndexAfterSave,
 } from "./navigation.ts";
 
 function chapter(number: number, verseCount: number) {
@@ -82,6 +82,28 @@ describe("resolvePreviousVerse", () => {
   });
 });
 
+describe("slideIndexAfterSave", () => {
+  test("follows the slide on screen when slides before it are added, removed or moved", () => {
+    assert.equal(slideIndexAfterSave(1, 3, [0, 1, 2]), 1);
+    assert.equal(slideIndexAfterSave(1, 3, [null, 0, 1, 2]), 2);
+    assert.equal(slideIndexAfterSave(2, 3, [1, 2]), 1);
+    assert.equal(slideIndexAfterSave(0, 3, [1, 2, 0]), 2);
+  });
+
+  test("a removed slide hands over to the one that followed it, or to the last slide", () => {
+    assert.equal(slideIndexAfterSave(1, 3, [0, 2]), 1);
+    assert.equal(slideIndexAfterSave(1, 2, [0]), 0);
+    assert.equal(slideIndexAfterSave(2, 4, [1, 3]), 1);
+    assert.equal(slideIndexAfterSave(0, 1, [null]), 0);
+  });
+
+  test("the blank positions before the first and after the last slide stay where they are", () => {
+    assert.equal(slideIndexAfterSave(PAST_START_INDEX, 3, [0, 1]), PAST_START_INDEX);
+    assert.equal(slideIndexAfterSave(3, 3, [0, 1]), 2);
+    assert.equal(slideIndexAfterSave(3, 3, [0, 1, 2, null]), 4);
+  });
+});
+
 describe("resolveAdjacentSetSong", () => {
   const sectionCountOf = (songId: string) => ({ a: 2, b: 3, c: 1 }[songId] ?? 0);
   // Builds set entries whose ids are "<songId><occurrence>", e.g. a1, a2.
@@ -115,6 +137,12 @@ describe("resolveAdjacentSetSong", () => {
 
   test("skips over a neighbour with no slides rather than landing on an empty one", () => {
     assert.equal(resolveAdjacentSetSong(entriesOf(["a", "empty"]), "a1", "a", 1, sectionCountOf), null);
+  });
+
+  test("continues past an entry with no slides to the next one that has some", () => {
+    const withGap = entriesOf(["a", "empty", "c"]);
+    assert.deepEqual(resolveAdjacentSetSong(withGap, "a1", "a", 1, sectionCountOf), { entryId: "c1", songId: "c", idx: 0 });
+    assert.deepEqual(resolveAdjacentSetSong(withGap, "c1", "c", -1, sectionCountOf), { entryId: "a1", songId: "a", idx: 1 });
   });
 
   test("honours an overridden slide count when landing on the last slide", () => {

@@ -8,6 +8,7 @@ import { HeaderUpdatePanel } from "./header/HeaderUpdatePanel";
 import { HeaderInboxPanel } from "./header/HeaderInboxPanel";
 import { SettingsIcon } from "../ui/icons";
 import { getElectronRemote } from "../electron-bridges/electronRemote";
+import { useUndoTarget } from "../workspace/undoTarget";
 
 export function Header({ lumen, breakpoint }: { lumen: UseLumen; breakpoint: Breakpoint }) {
   const isTablet = breakpoint === "tablet";
@@ -18,11 +19,9 @@ export function Header({ lumen, breakpoint }: { lumen: UseLumen; breakpoint: Bre
     updateStatus,
     installUpdate,
     downloadUpdate,
-    undo,
-    redo,
-    canUndo,
-    canRedo,
   } = lumen;
+  // An open editor's own edits take the header's Undo and Redo.
+  const { undo, redo, canUndo, canRedo } = useUndoTarget() ?? lumen;
   const remoteAvailable = !!getElectronRemote();
 
 
@@ -71,7 +70,7 @@ export function Header({ lumen, breakpoint }: { lumen: UseLumen; breakpoint: Bre
             </InteractiveButton>
 
             {state.performanceMode && (
-              <span className="h-8.5 flex items-center px-2.5 rounded-2.25 bg-accent-soft text-accent text-[11px] font-semibold">
+              <span className="h-8.5 flex items-center px-2.5 bg-accent-soft text-accent text-[11px] font-semibold">
                 Performance
               </span>
             )}

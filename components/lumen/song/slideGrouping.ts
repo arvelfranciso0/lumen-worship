@@ -40,3 +40,13 @@ export function groupSlides<SlideType extends { label: string }>(
   });
   return groups;
 }
+
+// The slides in the same group as one slide, wherever they are in the song: the same section type when grouped by type, else the same name.
+export function sameGroupSlides(slides: { label: string }[], slideIndex: number, grouping: SlideGrouping): { label: string; indexes: number[] } {
+  const slide = slides[slideIndex];
+  if (!slide) return { label: "", indexes: [] };
+  const groupOf = (label: string) => (grouping === "type" ? sectionTypeName(label) : label);
+  const label = groupOf(slide.label);
+  const indexes = slides.flatMap((candidate, index) => (groupOf(candidate.label) === label ? [index] : []));
+  return { label, indexes };
+}

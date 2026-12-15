@@ -7,7 +7,7 @@ import { ResizeHandle } from "../layout/ResizeHandle";
 import { UploadIcon } from "../ui/icons";
 import type { UseLumen } from "../useLumen";
 
-// Docked side panel for creating/editing a lineup; closes only via Cancel or ✕.
+// Docked side panel for creating/editing a lineup; closes via Cancel or ✕, and Esc while nothing has been changed.
 export function LineupModal({ lumen }: { lumen: UseLumen }) {
   const { state, patch, allSongs, createLineup, updateLineup } = lumen;
   const [name, setName] = useState("");
@@ -42,9 +42,13 @@ export function LineupModal({ lumen }: { lumen: UseLumen }) {
     ? allSongs.filter((song) => (song.title + " " + song.artist + " " + song.tags.join(" ")).toLowerCase().includes(normalizedQuery))
     : allSongs;
 
+  const songIds = Object.keys(selected).filter((songId) => selected[songId]);
+  const savedSongIds = editingLineup ? editingLineup.entries.map((entry) => entry.songId) : [];
+  const changed = name !== (editingLineup?.name ?? "")
+    || songIds.length !== new Set(savedSongIds).size || songIds.some((songId) => !savedSongIds.includes(songId));
+
   const submit = () => {
     if (!name.trim()) { setError("Give this lineup a name."); return; }
-    const songIds = Object.keys(selected).filter((songId) => selected[songId]);
     if (editingLineup) updateLineup(editingLineup.id, name.trim(), songIds);
     else createLineup(name.trim(), songIds);
   };
@@ -53,6 +57,11 @@ export function LineupModal({ lumen }: { lumen: UseLumen }) {
     <aside
       style={{ width: state.layoutSizes.lineupEditorWidth }}
       className="fixed top-0 right-0 bottom-0 z-110 max-w-full flex"
+      onKeyDown={(keyEvent) => {
+        if (keyEvent.key !== "Escape" || changed) return;
+        keyEvent.stopPropagation();
+        close();
+      }}
     >
       <ResizeHandle
         axis="horizontal"
@@ -76,11 +85,13 @@ export function LineupModal({ lumen }: { lumen: UseLumen }) {
 
         <div className="p-[18px_20px] flex flex-col gap-3 flex-1 min-h-0">
           <input
+            autoFocus
             data-tour="lineup-name"
+            aria-label="Lineup name"
             value={name}
             onChange={(changeEvent) => { setName(changeEvent.target.value); setError(""); }}
             placeholder="Lineup name — e.g. Sunday AM"
-            className="flex-none h-9 px-2.5 rounded-2 border border-border bg-panel2 text-text text-[13px] outline-none"
+            className="flex-none h-9 px-2.5 border border-border bg-panel2 text-text text-[13px] outline-none"
           />
 
           <InteractiveInput
@@ -88,7 +99,7 @@ export function LineupModal({ lumen }: { lumen: UseLumen }) {
             value={query}
             onChange={(changeEvent) => setQuery(changeEvent.target.value)}
             placeholder="Search songs, artists, tags"
-            className="flex-none h-8.5 px-2.5 rounded-2 border border-border bg-panel2 text-[13px] outline-none focus:border-accent focus:shadow-[0_0_0_3px_var(--accent-soft)]"
+            className="flex-none h-8.5 px-2.5 border border-border bg-panel2 text-[13px] outline-none focus:border-accent focus:shadow-[0_0_0_3px_var(--accent-soft)]"
           />
 
           <div className="flex-none flex items-center justify-between">
@@ -106,7 +117,7 @@ export function LineupModal({ lumen }: { lumen: UseLumen }) {
             </InteractiveButton>
           </div>
 
-          <div data-tour="lineup-songs" className="flex-1 min-h-0 flex flex-col gap-1 border border-border rounded-xl bg-panel2 p-1.5 overflow-y-auto">
+          <div data-tour="lineup-songs" className="flex-1 min-h-0 flex flex-col gap-1 border border-border bg-panel2 p-1.5 overflow-y-auto">
             {filteredSongs.length === 0 && (
               <div className="p-[20px_10px] text-center text-[12.5px] text-muted">
                 No songs match “{query}”.
@@ -119,12 +130,12 @@ export function LineupModal({ lumen }: { lumen: UseLumen }) {
                   key={song.id}
                   onClick={() => toggleSong(song.id)}
                   className={cx(
-                    "flex-none flex items-center gap-2.5 w-full p-[8px_9px] rounded-2 border text-text cursor-pointer text-left",
+                    "flex-none flex items-center gap-2.5 w-full p-[8px_9px] border text-text cursor-pointer text-left",
                     isSelected ? "border-accent bg-accent-soft" : "border-transparent bg-transparent"
                   )}
                 >
                   <span className={cx(
-                    "w-4 h-4 rounded-1 flex-none flex items-center justify-center text-[11px] text-white border",
+                    "w-4 h-4 flex-none flex items-center justify-center text-[11px] text-white border",
                     isSelected ? "border-accent bg-accent" : "border-border2 bg-transparent"
                   )}>
                     {isSelected ? "✓" : ""}
@@ -147,11 +158,11 @@ export function LineupModal({ lumen }: { lumen: UseLumen }) {
         <div className="flex justify-end gap-2.25 p-[14px_20px] border-t border-border bg-panel2">
           <InteractiveButton
             onClick={close}
-            className="h-9 px-3.5 rounded-2.25 border border-border bg-panel text-[13px] text-muted cursor-pointer hover:text-text"
+            className="h-9 px-3.5 border border-border bg-panel text-[13px] text-muted cursor-pointer hover:text-text"
           >
             Cancel
           </InteractiveButton>
-          <button data-tour="lineup-create" onClick={submit} className="h-9 px-4 rounded-2.25 border-none bg-accent text-white text-[13px] font-semibold cursor-pointer">
+          <button data-tour="lineup-create" onClick={submit} className="h-9 px-4 border-none bg-accent text-white text-[13px] font-semibold cursor-pointer">
             {editingLineup ? "Save changes" : "Create lineup"}
           </button>
         </div>

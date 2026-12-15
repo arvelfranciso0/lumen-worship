@@ -1,9 +1,9 @@
 import type { AppRepository, PersistedData } from "./types";
 
-type SavedContent = Pick<PersistedData, "customSongs" | "lineups" | "songOverrides" | "songMetaOverrides">;
+type SavedContent = Pick<PersistedData, "customSongs" | "lineups" | "sermons" | "songOverrides" | "songMetaOverrides">;
 type ContentWriter = Pick<
   AppRepository,
-  "upsertSong" | "deleteSong" | "upsertLineup" | "deleteLineup"
+  "upsertSong" | "deleteSong" | "upsertLineup" | "deleteLineup" | "upsertSermon" | "deleteSermon"
   | "setSongOverride" | "deleteSongOverride" | "setSongMetaOverride" | "deleteSongMetaOverride"
 >;
 
@@ -21,7 +21,7 @@ function writeChanges<TRecord>(
 const byId = <TRecord extends { id: string }>(records: TRecord[]) =>
   Object.fromEntries(records.map((record) => [record.id, record]));
 
-// Saves the songs and lineups an undo or redo changed; everything else it touches is saved with prefs.
+// Saves the songs, lineups, and sermons an undo or redo changed; everything else it touches is saved with prefs.
 export async function saveReplayedContent(repository: ContentWriter, before: SavedContent, replayed: Partial<SavedContent>) {
   const after = { ...before, ...replayed };
   await Promise.all([
@@ -29,6 +29,8 @@ export async function saveReplayedContent(repository: ContentWriter, before: Sav
       (_songId, song) => repository.upsertSong(song), (songId) => repository.deleteSong(songId)),
     ...writeChanges(byId(before.lineups), byId(after.lineups),
       (_lineupId, lineup) => repository.upsertLineup(lineup), (lineupId) => repository.deleteLineup(lineupId)),
+    ...writeChanges(byId(before.sermons), byId(after.sermons),
+      (_sermonId, sermon) => repository.upsertSermon(sermon), (sermonId) => repository.deleteSermon(sermonId)),
     ...writeChanges(before.songOverrides, after.songOverrides,
       (songId, sections) => repository.setSongOverride(songId, sections), (songId) => repository.deleteSongOverride(songId)),
     ...writeChanges(before.songMetaOverrides, after.songMetaOverrides,

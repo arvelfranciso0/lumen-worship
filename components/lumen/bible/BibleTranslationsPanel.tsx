@@ -8,7 +8,7 @@ import type { UseLumen } from "../useLumen";
 // Panel for importing and managing downloaded Bible translations.
 export function BibleTranslationsPanel({ lumen }: { lumen: UseLumen }) {
   const {
-    state, patch, importBibleTranslation, removeBibleTranslation, openBibleDownloadsPage, bibleImportError,
+    state, patch, importBibleTranslation, removeBibleTranslation, openBibleDownloadsPage, bibleImportError, askConfirm,
   } = lumen;
   const bibleFileInputRef = useRef<HTMLInputElement>(null);
   const close = () => patch({ bibleTranslationsPanelOpen: false });
@@ -27,7 +27,7 @@ export function BibleTranslationsPanel({ lumen }: { lumen: UseLumen }) {
     >
       <div
         onClick={(clickEvent) => clickEvent.stopPropagation()}
-        className="w-105 max-w-[92vw] max-h-[86vh] flex flex-col rounded-[18px] border border-border2 bg-panel shadow-app overflow-hidden animate-[fadeUp_.18s_ease_both]"
+        className="w-105 max-w-[92vw] max-h-[86vh] flex flex-col border border-border2 bg-panel shadow-app overflow-hidden animate-[fadeUp_.18s_ease_both]"
       >
         <div className="flex items-center justify-between p-[18px_20px_14px] border-b border-border">
           <div className="text-[16px] font-semibold tracking-[-0.02em]">Bible Translations</div>
@@ -63,12 +63,12 @@ export function BibleTranslationsPanel({ lumen }: { lumen: UseLumen }) {
             />
           </div>
           {bibleImportError && (
-            <div className="p-[10px_12px] border border-danger rounded-xl bg-panel2 text-[12px] text-danger">
+            <div className="p-[10px_12px] border border-danger bg-panel2 text-[12px] text-danger">
               {bibleImportError}
             </div>
           )}
           {state.downloadedTranslations.length === 0 ? (
-            <div className="p-[12px_14px] border border-border rounded-xl bg-panel2 text-[12.5px] text-muted leading-normal">
+            <div className="p-[12px_14px] border border-border bg-panel2 text-[12.5px] text-muted leading-normal">
               No translations imported yet. Download one from the translations page, then import the file here.
             </div>
           ) : (
@@ -76,14 +76,19 @@ export function BibleTranslationsPanel({ lumen }: { lumen: UseLumen }) {
               {state.downloadedTranslations.map((translation) => (
                 <div
                   key={translation.code}
-                  className="flex items-center justify-between p-[10px_12px] border border-border rounded-xl bg-panel2"
+                  className="flex items-center justify-between p-[10px_12px] border border-border bg-panel2"
                 >
                   <div>
                     <div className="text-[13px] font-medium">{translation.name}</div>
                     <div className="text-[12px] text-muted mt-0.5">{(translation.sizeBytes / (1024 * 1024)).toFixed(1)} MB</div>
                   </div>
                   <button
-                    onClick={() => removeBibleTranslation(translation.code)}
+                    onClick={() => askConfirm({
+                      title: "Remove this translation?",
+                      body: translation.name + (translation.code === state.trans ? " is the version in use now." : "") + " You can import it again later.",
+                      confirmLabel: "Remove", danger: true,
+                      onConfirm: () => removeBibleTranslation(translation.code),
+                    })}
                     className="w-7 h-7 flex-none flex items-center justify-center border-none bg-transparent p-0 cursor-pointer transition-colors text-muted text-[13px] hover:text-text"
                     title="Remove translation"
                   >

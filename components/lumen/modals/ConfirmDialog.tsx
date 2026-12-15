@@ -25,8 +25,11 @@ export function ConfirmDialog({ lumen }: { lumen: UseLumen }) {
       className="fixed inset-0 z-140 bg-[rgba(6,6,8,.6)] backdrop-blur-[6px] flex items-center justify-center"
     >
       <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-label={dialog.title}
         onClick={(e) => e.stopPropagation()}
-        className="w-90 max-w-[92vw] flex flex-col rounded-[16px] border border-border2 bg-panel shadow-app overflow-hidden animate-[fadeUp_.18s_ease_both]"
+        className="w-90 max-w-[92vw] flex flex-col border border-border2 bg-panel shadow-app overflow-hidden animate-[fadeUp_.18s_ease_both]"
       >
         <div className="p-[20px_20px_16px]">
           <div className="text-[15px] font-semibold tracking-[-0.02em]">{dialog.title}</div>
@@ -35,14 +38,14 @@ export function ConfirmDialog({ lumen }: { lumen: UseLumen }) {
         <div className="flex justify-end gap-2.25 p-[14px_20px] border-t border-border bg-panel2">
           <InteractiveButton
             onClick={close}
-            className="h-9 px-3.5 rounded-2.25 border border-border bg-panel text-[13px] text-muted cursor-pointer hover:text-text"
+            className="h-9 px-3.5 border border-border bg-panel text-[13px] text-muted cursor-pointer hover:text-text"
           >
             Cancel
           </InteractiveButton>
           <button
             onClick={confirm}
             className={cx(
-              "h-9 px-4 rounded-2.25 border-none text-[13px] font-semibold cursor-pointer text-white",
+              "h-9 px-4 border-none text-[13px] font-semibold cursor-pointer text-white",
               dialog.danger ? "bg-danger" : "bg-accent"
             )}
           >
