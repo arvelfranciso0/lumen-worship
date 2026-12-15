@@ -13,9 +13,8 @@ import { LookBackground } from "./LookBackground";
 import { SlideCaption } from "./SlideCaption";
 import { SlideTextBoxes } from "./SlideTextBoxes";
 import {
-  lyricStyleOn,
-  stageFontSize, stageLineStyle,
-  STAGE_CANVAS_SCREEN, STAGE_CAPTION_BOTTOM_SCREEN, STAGE_CAPTION_RATIO, STAGE_LINE_GAP_SCREEN,
+  lyricStyleOn, stageLineStyle, VERSE_NUMBER_CLASS,
+  STAGE_CANVAS_SCREEN, STAGE_CAPTION_EDGE_SCREEN, STAGE_LINE_GAP_SCREEN,
 } from "./stage";
 import { BLANK_LOOK } from "../sampleLooks";
 import { DEFAULT_TRANSITION_MS, useSlideTransition } from "../hooks/useSlideTransition";
@@ -99,6 +98,7 @@ export function AudienceSlide({ outputState, ink = null, screenHeight = 1080, se
   const {
     lines, lineHighlights, look, black, hidden, lyricStyle, fontClassName, scale, fit, caption,
     slideKey, transitionType, transitionDurationMs, performanceMode, compare, layers, videoPlayback, textBoxes, animations, revealStep, imageUrls,
+    textLayout,
   } = outputState;
   const showTextBoxes = !hidden && layers?.text !== false && !!textBoxes && textBoxes.length > 0;
   const showText = layers?.text !== false;
@@ -110,7 +110,7 @@ export function AudienceSlide({ outputState, ink = null, screenHeight = 1080, se
     ? ""
     : compare ? compare.caption : caption;
   const shownLyricStyle = lyricStyleOn(lyricStyle, layers?.background === false || seeThrough ? BLANK_LOOK : look);
-  const lineStyle = stageLineStyle(shownLyricStyle, scale, fit, "vw");
+  const lineStyle = stageLineStyle(shownLyricStyle, scale, fit, "vw", textLayout);
 
   return (
     <SlideSoundContext.Provider value={sound}>
@@ -136,7 +136,12 @@ export function AudienceSlide({ outputState, ink = null, screenHeight = 1080, se
             ))
           ) : (
             stageLines.map((line, lineIndex) => (
-              <div key={lineIndex} style={lineStyle}>
+              <div
+                key={lineIndex}
+                data-verse-number={lineIndex === 0 ? textLayout?.verseNumber : undefined}
+                className={lineIndex === 0 && textLayout?.verseNumber ? VERSE_NUMBER_CLASS : undefined}
+                style={lineStyle}
+              >
                 <HighlightedLine line={line} highlights={lineHighlights?.[lineIndex]} />
               </div>
             ))
@@ -147,9 +152,11 @@ export function AudienceSlide({ outputState, ink = null, screenHeight = 1080, se
         caption={stageCaption}
         lyricStyle={shownLyricStyle}
         fontClassName={fontClassName}
-        baseFontSize={stageFontSize(scale, fit, "vw")}
-        ratio={STAGE_CAPTION_RATIO}
-        bottom={STAGE_CAPTION_BOTTOM_SCREEN}
+        scale={scale}
+        fit={fit}
+        unit="vw"
+        layout={textLayout}
+        edge={STAGE_CAPTION_EDGE_SCREEN}
       />
       {/* A phone's pen drawing stays only on the slide it was drawn on. */}
       {ink && ink.slideKey === slideKey && !black && <InkLayer ink={ink} screenHeight={screenHeight} />}

@@ -1,5 +1,6 @@
 "use client";
 
+import { ColorInput } from "../ui/ColorInput";
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { cx } from "../cx";
 import { InteractiveButton } from "../ui/Interactive";
@@ -11,6 +12,7 @@ import { SLIDE_GROUPINGS } from "../song/slideGrouping";
 import { isLineupItemSongId } from "../song/lineupItems";
 import { isSermonSongId } from "../sermons/sermons";
 import { BackgroundDropdown } from "./BackgroundDropdown";
+import { BibleDesignDropdown } from "./BibleDesignDropdown";
 
 const GROUP_CLASS = "flex-none flex items-center gap-2";
 
@@ -39,7 +41,7 @@ function useWrapsToRows(containerRef: RefObject<HTMLDivElement | null>) {
   return wraps;
 }
 
-// Main toolbar: song details, highlight tools for selected words, slide grouping, the slide background, and song actions.
+// Main toolbar: song details, highlight tools for selected words, slide grouping, the slide background, the Bible text design, and song actions.
 export function MainPanelToolbar({ lumen }: { lumen: UseLumen }) {
   const { state, patch, applyLiveHighlight, removeLiveHighlight, bible } = lumen;
   const selection = state.liveSelection;
@@ -63,11 +65,9 @@ export function MainPanelToolbar({ lumen }: { lumen: UseLumen }) {
               className="relative flex-none w-7.5 h-7.5 border border-border overflow-hidden cursor-pointer"
               style={{ background: state.highlightColor }}
             >
-              <input
-                type="color"
+              <ColorInput
                 value={state.highlightColor}
-                onChange={(changeEvent) => {
-                  const color = changeEvent.target.value;
+                onChange={(color) => {
                   patch({ highlightColor: color });
                   applyLiveHighlight(selection, color);
                 }}
@@ -122,6 +122,12 @@ export function MainPanelToolbar({ lumen }: { lumen: UseLumen }) {
         <>
           <ToolbarDivider grow={!wraps} />
           <BackgroundDropdown lumen={lumen} />
+          {bible && (
+            <>
+              <ToolbarDivider grow={!wraps} />
+              <BibleDesignDropdown lumen={lumen} />
+            </>
+          )}
         </>
       )}
       {!bible && !isLineupItemSongId(lumen.song.id) && (

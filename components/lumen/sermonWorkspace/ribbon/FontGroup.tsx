@@ -1,5 +1,6 @@
 "use client";
 
+import { ColorInput } from "../../ui/ColorInput";
 import { useState } from "react";
 import { cx } from "../../cx";
 import { LYRIC_FONTS, type LyricFontId } from "../../data";
@@ -11,7 +12,7 @@ import {
   ChangeCaseIcon, CharacterSpacingIcon, ClearFormattingIcon, GrowFontIcon, ShrinkFontIcon,
 } from "../../workspace/ribbonIcons";
 
-const STANDARD_COLORS = ["#c00000", "#ff0000", "#ffc000", "#ffff00", "#92d050", "#00b050", "#00b0f0", "#0070c0", "#002060", "#7030a0"];
+export const STANDARD_COLORS = ["#c00000", "#ff0000", "#ffc000", "#ffff00", "#92d050", "#00b050", "#00b0f0", "#0070c0", "#002060", "#7030a0"];
 
 // Puts the focus back in the text being typed in, after a ribbon field took it.
 export function refocusEditedText(editor: SermonEditor) {
@@ -68,7 +69,7 @@ function FontSizeBox({ size, disabled, title, onSize }: { size: number | undefin
   );
 }
 
-function ColorSwatch({ color, label, onPick }: { color: string; label: string; onPick: () => void }) {
+export function ColorSwatch({ color, label, onPick }: { color: string; label: string; onPick: () => void }) {
   return (
     <button
       role="menuitem"
@@ -179,11 +180,10 @@ export function FontGroup({ editor, hint }: { editor: SermonEditor; hint: string
                 </div>
                 <label className={cx(MENU_ITEM_CLASS, "relative")}>
                   More Colors…
-                  <input
-                    type="color"
+                  <ColorInput
                     value={format?.color ?? "#ffffff"}
                     aria-label="More colors"
-                    onChange={(changeEvent) => setColor(changeEvent.target.value)}
+                    onChange={(color) => setColor(color)}
                     className="absolute inset-0 opacity-0 cursor-pointer"
                   />
                 </label>

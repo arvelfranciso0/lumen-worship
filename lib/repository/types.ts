@@ -1,6 +1,7 @@
 import type { AudienceLayers } from "@/components/lumen/electron-bridges/electronDisplay";
 import type { StageScreen } from "@/components/lumen/stage/stageLayout";
 import type { BackgroundFraming } from "@/components/lumen/presentation/backgroundFraming";
+import type { BibleDesign } from "@/components/lumen/bible/bibleDesign";
 import type { RemotePermission } from "@/components/lumen/electron-bridges/electronRemote";
 import type { BibleHighlights, BibleTranslation, CustomBackground, DownloadedBibleTranslation, Lineup, LineupEntry, LayoutSizes, LayoutVisibility, LyricFontId, LyricStyle, Section, Sermon, Song, TourSeenFlags } from "@/components/lumen/data";
 
@@ -9,6 +10,8 @@ export type PersistedPrefs = Partial<{
   look: string;
   // Background behind Bible verses; null is the default (black, or white in the light theme).
   bibleLookId: string | null;
+  // Font, size, color, alignment, reference and verse numbers of every Bible verse; cleaned on load.
+  bibleDesign: BibleDesign;
   scale: number;
   theme: "dark" | "light" | null;
   font: LyricFontId;

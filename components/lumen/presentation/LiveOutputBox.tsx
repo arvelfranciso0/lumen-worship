@@ -89,6 +89,7 @@ export function LiveOutputBox({
           animate
           lineHighlights={cur.lineHighlights}
           compareVerseNumber={cur.compare?.verseNumber}
+          textLayout={cur.textLayout}
           caption={audienceLayers.caption ? cur.caption : ""}
           lyricStyle={lyricStyleOn(lyricStyle, curLook)}
           fontClassName={fontClassName}

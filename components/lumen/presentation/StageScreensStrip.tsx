@@ -13,13 +13,27 @@ type ScreenTileProps = {
   blanked: boolean;
   // A livestream source hides from the stream instead of going black.
   overlay?: boolean;
+  // The picture's shape, kept while it's offline.
+  aspectRatio: string | number;
+  // What the offline picture says; "Offline" unless given.
+  offlineTitle?: string;
   onOpen: () => void;
   onToggleBlank: () => void;
   children: React.ReactNode;
 };
 
-// One screen's thumbnail, status dot, name and Blank toggle.
-function ScreenTile({ name, status, blanked, overlay = false, onOpen, onToggleBlank, children }: ScreenTileProps) {
+// Shown in place of a screen's picture while nothing is showing that screen.
+function OfflinePreview({ title, detail, aspectRatio }: { title: string; detail: string; aspectRatio: string | number }) {
+  return (
+    <div className="w-full flex flex-col items-center justify-center gap-0.5 px-2 bg-black text-center" style={{ aspectRatio }}>
+      <span className="text-[11px] font-semibold text-white/55">{title}</span>
+      <span className="max-w-full text-[10px] text-white/35 truncate">{detail}</span>
+    </div>
+  );
+}
+
+// One screen's thumbnail, status dot, name and Blank toggle; the thumbnail follows what's live only while the screen is showing.
+function ScreenTile({ name, status, blanked, overlay = false, aspectRatio, offlineTitle = "Offline", onOpen, onToggleBlank, children }: ScreenTileProps) {
   const blankTitle = overlay
     ? (blanked ? "Show it on the stream again" : "Take it off the stream")
     : (blanked ? "Show this screen's content again" : "Show plain black on this screen without closing it");
@@ -31,7 +45,7 @@ function ScreenTile({ name, status, blanked, overlay = false, onOpen, onToggleBl
         aria-label={"Open " + name + " in Screens"}
         className="block w-full p-0 border border-border bg-transparent overflow-hidden cursor-pointer hover:border-border2"
       >
-        {children}
+        {status.live ? children : <OfflinePreview title={offlineTitle} detail={status.text} aspectRatio={aspectRatio} />}
       </button>
       <div className="flex items-center gap-1.5 min-w-0" title={status.text}>
         <span className={cx("w-1.5 h-1.5 rounded-full flex-none", status.live ? (blanked ? "bg-warn" : "bg-ok") : "bg-border2")} />
@@ -53,7 +67,7 @@ function ScreenTile({ name, status, blanked, overlay = false, onOpen, onToggleBl
   );
 }
 
-// Collapsible thumbnails of the main output and every stage screen, with status and a quick Blank toggle.
+// Collapsible thumbnails of the main output and every stage screen, with status and a quick Blank toggle; offline screens show no picture.
 export function StageScreensStrip({ lumen }: { lumen: UseLumen }) {
   const { state, patch, stageState, stageWindows, remoteStatus, outputStatus } = lumen;
   if (!getElectronDisplay() || state.stageScreens.length === 0) return null;
@@ -80,6 +94,8 @@ export function StageScreensStrip({ lumen }: { lumen: UseLumen }) {
             name={audienceDisplayName(state.audienceName)}
             status={audienceStatus(outputStatus, state.outputEnabled, state.outputDisplayIds)}
             blanked={state.black}
+            aspectRatio={lumen.outputAspectRatio}
+            offlineTitle={lumen.isPresenting ? "Offline" : "Not presenting"}
             onOpen={() => openScreen("audience")}
             onToggleBlank={() => patch((previousState) => ({ black: !previousState.black, blank: false }))}
           >
@@ -94,6 +110,7 @@ export function StageScreensStrip({ lumen }: { lumen: UseLumen }) {
                 : stageStatus(screen.id, stageWindows, remoteStatus.stageScreens, outputStatus.displays, screen.blanked)}
               blanked={!!screen.blanked}
               overlay={isOverlay(screen)}
+              aspectRatio="16 / 9"
               onOpen={() => openScreen(screen.id)}
               onToggleBlank={() => toggleBlank(screen)}
             >

@@ -250,8 +250,12 @@ box the same size (`designFromPlain` with a font size, `PLAIN_TEXT_AREA`). `useL
 Song ▾); the app's tab bar stays above the song workspace and asks before discarding unsaved changes
 (`songWorkspace/songEditorLeave.ts`); closing the window asks too, and waits for a running import (`hooks/useCloseGuard.ts`, `hooks/closeHold.ts`).
 Global search (`search/globalSearch.ts`) covers songs (by title, artist, tags, CCLI or any lyric line, which the result then quotes), sermons, Bible verses, lineups and backgrounds; its background results open the Media tab.
-Sermon slides and Bible verses (unless `bibleLookId` is set) use `defaultSongStyle` /
-`defaultLyricFamily`.
+Sermon slides use `defaultSongStyle` / `defaultLyricFamily`. Bible verses use `state.bibleDesign` (persisted pref, `bible/bibleDesign.ts`),
+set from the Bible toolbar's Text ▾ (`layout/BibleDesignDropdown.tsx`): font, size, Change Case (the editors' `changeCase`, applied to the
+verse text by `bibleVerseSlide`), color, outline, alignment, line spacing, the reference's
+place, size, book names and translation, and verse numbers. `bibleVerseSlide` builds every verse slide; each carries a `Slide.textLayout`
+(`SlideTextLayout` in `presentation/stage.ts`, also sent in `OutputState`) that every renderer passes to `stageLineStyle`, `fitForLines` and
+`SlideCaption`; its `fitToArea` sizes a verse by its whole length so long ones shrink to fit, never past the chosen size.
 Slide pictures (`SlideStage`, `SlideTextBoxView`, the editors' `SlidePictureView` and the grid's `SlideCardPicture`) are memoized, so pass them stable props, not objects rebuilt on every render.
 `setSongMetaOverride` saves the whole merged patch, because both backends replace the stored patch.
 
@@ -410,6 +414,10 @@ in `state.layoutSizes` and persist through the same `prefs` mechanism described 
 - Square corners everywhere: no `rounded-*` classes or `border-radius` on boxes, buttons, inputs, menus, cards or
   screen pictures, in the app and in the phone and stage pages. Only true circles stay round (`rounded-full` /
   `50%` on status dots, switch knobs, round handles, swatches and round icon buttons).
+
+- Color pickers use `ui/ColorInput.tsx`, never a bare `<input type="color">`: the native picker fires on every step of a
+  drag, and ColorInput passes the color on at most every 120 ms. `useUndoRedoHistory` makes changes to the same keys less than
+  800 ms apart one undo step.
 
 - Libraries are allowed. Add a well-maintained npm package when it saves real work or handles a
   file format properly (e.g. PDF, `.docx`, `.pptx`, zip), instead of hand-rolling it. Existing

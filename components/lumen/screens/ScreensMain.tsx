@@ -1,5 +1,6 @@
 "use client";
 
+import { ColorInput } from "../ui/ColorInput";
 import { useState } from "react";
 import { cx } from "../cx";
 import { getElectronRemote } from "../electron-bridges/electronRemote";
@@ -386,10 +387,9 @@ function StageScreenPanel({ lumen, screen, actions }: { lumen: UseLumen; screen:
         {!overlay && (
           <label className="flex items-center gap-1.5 text-[12px] text-muted">
             Background
-            <input
-              type="color"
+            <ColorInput
               value={screen.background}
-              onChange={(changeEvent) => updateScreen((current) => ({ ...current, background: changeEvent.target.value }))}
+              onChange={(color) => updateScreen((current) => ({ ...current, background: color }))}
               className="w-9 h-8 border border-border bg-panel2 p-0.5 cursor-pointer"
             />
           </label>

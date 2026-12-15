@@ -264,7 +264,8 @@ export function RibbonGallery({ label, columns, activeIndex, tall = false, more,
   );
 }
 
-// A number box with a label, for sizes, times and percentages.
+// A number box with a label, for sizes, times and percentages; what's typed applies while in range and can't go past the
+// maximum, a number under the minimum shows a red outline while typing, and Enter or leaving the box raises it to the minimum.
 export function RibbonNumber({ label, value, onChange, min, max, step, suffix, disabled, width = "w-[72px]", title }: {
   label: string;
   value: number;
@@ -277,6 +278,17 @@ export function RibbonNumber({ label, value, onChange, min, max, step, suffix, d
   width?: string;
   title?: string;
 }) {
+  // The text being typed, kept even when it's out of range or empty, until it's committed.
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = () => {
+    if (draft === null) return;
+    const committed = Number(draft);
+    if (draft.trim() !== "" && Number.isFinite(committed)) onChange(Math.min(max, Math.max(min, committed)));
+    setDraft(null);
+  };
+  const typed = draft === null || draft.trim() === "" ? null : Number(draft);
+  const notAllowed = typed !== null && !(Number.isFinite(typed) && typed >= min && typed <= max);
+  const allowedText = "Allowed: " + min + "–" + max + (suffix ?? "");
   return (
     <label className={cx("flex items-center gap-1.5 text-[11.5px] text-muted whitespace-nowrap", disabled && "opacity-40")} title={title}>
       {label}
@@ -284,14 +296,27 @@ export function RibbonNumber({ label, value, onChange, min, max, step, suffix, d
         min={min}
         max={max}
         step={step}
-        value={Math.round(value * 100) / 100}
+        value={draft ?? Math.round(value * 100) / 100}
         disabled={disabled}
+        aria-invalid={notAllowed || undefined}
+        title={notAllowed ? "Not allowed. " + allowedText : undefined}
         onChange={(changeEvent) => {
           const next = changeEvent.target.valueAsNumber;
-          if (Number.isFinite(next)) onChange(Math.min(max, Math.max(min, next)));
+          if (Number.isFinite(next) && next > max) {
+            setDraft(String(max));
+            onChange(max);
+            return;
+          }
+          setDraft(changeEvent.target.value);
+          if (Number.isFinite(next) && next >= min) onChange(next);
         }}
+        onBlur={commit}
+        onKeyDown={(keyEvent) => { if (keyEvent.key === "Enter") keyEvent.currentTarget.blur(); }}
         wrapperClassName={width}
-        className="h-6.5 pl-1.5 border border-border bg-panel text-[12px] text-text text-right outline-none focus:border-accent"
+        className={cx(
+          "h-6.5 pl-1.5 border bg-panel text-[12px] text-text text-right",
+          notAllowed ? "border-danger outline-1 outline-danger" : "outline-none border-border focus:border-accent"
+        )}
       />
       {suffix}
     </label>

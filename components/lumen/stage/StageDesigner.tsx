@@ -1,5 +1,6 @@
 "use client";
 
+import { ColorInput } from "../ui/ColorInput";
 import { useEffect, useRef, useState } from "react";
 import { cx } from "../cx";
 import { CornerHandles } from "./CornerHandles";
@@ -55,10 +56,9 @@ function BarSettings({ element, onChange }: { element: StageElement; onChange: (
         <>
           <label className="flex items-center justify-between text-[12px] text-muted">
             Bar color
-            <input
-              type="color"
+            <ColorInput
               value={bar.color}
-              onChange={(changeEvent) => onChange((current) => ({ ...current, box: { ...bar, color: changeEvent.target.value } }))}
+              onChange={(color) => onChange((current) => ({ ...current, box: { ...bar, color } }))}
               className="w-10 h-7 border border-border bg-panel2 p-0.5 cursor-pointer"
             />
           </label>
@@ -371,10 +371,9 @@ export function StageDesigner({
                 </div>
                 <label className="flex items-center justify-between text-[12px] text-muted">
                   Color
-                  <input
-                    type="color"
+                  <ColorInput
                     value={selected.color}
-                    onChange={(changeEvent) => updateElement(selected.kind, (element) => ({ ...element, color: changeEvent.target.value }))}
+                    onChange={(color) => updateElement(selected.kind, (element) => ({ ...element, color }))}
                     className="w-10 h-7 border border-border bg-panel2 p-0.5 cursor-pointer"
                   />
                 </label>

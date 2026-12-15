@@ -396,6 +396,7 @@ const SlideCardPicture = memo(function SlideCardPicture({ slide, look, lyricStyl
         animations={slide.animations}
         lineHighlights={slide.lineHighlights}
         compareVerseNumber={slide.compare?.verseNumber}
+        textLayout={slide.textLayout}
         caption={slide.caption}
         lyricStyle={lyricStyleOn(lyricStyle, look)}
         fontClassName={fontClassName}

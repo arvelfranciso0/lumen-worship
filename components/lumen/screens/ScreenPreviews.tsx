@@ -53,6 +53,7 @@ export function AudiencePreview({ lumen, children, showIdle = false, seeThrough 
         revealStep={lumen.revealStep}
         lineHighlights={cur.lineHighlights}
         compareVerseNumber={cur.compare?.verseNumber}
+        textLayout={cur.textLayout}
         caption={layers.caption ? cur.caption : ""}
         lyricStyle={lyricStyleOn(lumen.lyricStyle, seeThrough ? BLANK_LOOK : curLook)}
         fontClassName={lyricFamily}

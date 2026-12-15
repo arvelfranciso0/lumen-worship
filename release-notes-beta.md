@@ -2,15 +2,15 @@
 
 **New**
 
-- **Slide notes** — Write a note for the worship team on any song slide, such as "Drums build here". Click the pencil icon on the slide. To show notes on a stage screen, open it in the **Screens** tab and tick **Slide notes**. The congregation never sees them.
-- **Search by lyrics** — The search box in the **Songs** tab now finds words inside the lyrics, not only the title, artist and tags.
+- **Style your Bible verses**: a new **Text** menu next to **Background** on the Bible tab sets the font, size, case, color, outline, alignment and line spacing of every verse.
+- **The reference your way**: show the reference at the top or bottom of the screen, or hide it. You can also set its size, use full book names ("Genesis 1:1") or short ones ("GEN 1:1"), and show or hide the translation.
+- **Verse numbers**: show a small verse number before the text.
+- **Long verses fit**: a long verse now shrinks to fit the screen, and a short one stays at the size you chose. The reference keeps its size.
 
 **Fixed**
 
-- **Adding a song while presenting** — The new song now goes to your library without changing what's on screen. Moving to another song no longer clears the one you're typing.
-- **Esc** — Pressing Esc on the laptop now closes the open window or leaves the text box first, instead of ending the presentation right away. It no longer closes the song or lineup editor, so you don't lose unsaved work.
-- **Undo and redo** — Undone and redone changes to songs and lineups now stay that way after you restart Lumen.
-- **Messages to the team** — Messages no longer cover the lyrics on new **Worship team** and **Confidence** stage screens.
-- **Keyboard shortcuts** — Pressing **?** now opens the shortcuts list, and shortcuts show **Ctrl** instead of the Mac symbol.
+- **Screens list**: a stage screen or livestream that isn't open anywhere now shows **Offline** in the Screens list under Live output, instead of sample words.
+- **Number boxes**: you can now delete a number and type a new one. A number that's too small gets a red outline until you press Enter, and then it changes to the smallest allowed value. You can't type a number above the largest allowed value.
+- **Color picker**: dragging in the color picker no longer slows Lumen down or shows an error. Undo puts back the color from before the whole drag in one step.
 
-⚠️ This is a beta. Test it with your own phones and monitors before a service, and please report anything broken.
+⚠️ This is a beta. Test the new Bible styles on your own projector and stage screens before a service, and please report anything broken.

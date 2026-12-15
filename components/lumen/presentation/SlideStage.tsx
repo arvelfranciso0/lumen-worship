@@ -7,8 +7,8 @@ import { HighlightedLine } from "./HighlightedLine";
 import { SlideCaption } from "./SlideCaption";
 import { SlideTextBoxes } from "./SlideTextBoxes";
 import {
-  fitForLines, stageFontSize, stageLineStyle,
-  STAGE_CANVAS_BOX, STAGE_CAPTION_BOTTOM_BOX, STAGE_CAPTION_RATIO, STAGE_LINE_GAP_BOX,
+  fitForLines, stageLineStyle, VERSE_NUMBER_CLASS,
+  STAGE_CANVAS_BOX, STAGE_CAPTION_EDGE_BOX, STAGE_LINE_GAP_BOX, type SlideTextLayout,
 } from "./stage";
 
 type SlideStageProps = {
@@ -35,12 +35,14 @@ type SlideStageProps = {
   // How far Next has revealed the text boxes; unset shows them all.
   revealStep?: number;
   animate?: boolean;
+  // Alignment, spacing, caption place and verse number of the centered lines.
+  textLayout?: SlideTextLayout;
 };
 
 // The lyric/verse lines and reference caption, sized in container-query units.
 export const SlideStage = memo(function SlideStage({
   lines, lineHighlights, compareVerseNumber, caption, lyricStyle, fontClassName, scale,
-  hidden = false, transitionStyle, transitionKey, stageRef, selectable = false, captionMinFontSize, textBoxes, animations, revealStep, animate,
+  hidden = false, transitionStyle, transitionKey, stageRef, selectable = false, captionMinFontSize, textBoxes, animations, revealStep, animate, textLayout,
 }: SlideStageProps) {
   if (textBoxes && textBoxes.length > 0) {
     return (
@@ -49,8 +51,8 @@ export const SlideStage = memo(function SlideStage({
       </div>
     );
   }
-  const fit = fitForLines(lines);
-  const lineStyle = stageLineStyle(lyricStyle, scale, fit);
+  const fit = fitForLines(lines, scale, textLayout);
+  const lineStyle = stageLineStyle(lyricStyle, scale, fit, "cqw", textLayout);
   const hasText = lines.some((line) => line.trim().length > 0);
   const visibleCaption = hidden || !hasText ? "" : caption;
 
@@ -70,6 +72,8 @@ export const SlideStage = memo(function SlideStage({
             <div
               key={lineIndex}
               data-line-index={selectable && !compareVerseNumber ? lineIndex : undefined}
+              data-verse-number={lineIndex === 0 && !compareVerseNumber ? textLayout?.verseNumber : undefined}
+              className={lineIndex === 0 && !compareVerseNumber && textLayout?.verseNumber ? VERSE_NUMBER_CLASS : undefined}
               style={lineStyle}
             >
               {compareVerseNumber && <span className="text-[0.55em] align-super mr-[0.25em]">{compareVerseNumber}</span>}
@@ -82,10 +86,11 @@ export const SlideStage = memo(function SlideStage({
         caption={visibleCaption}
         lyricStyle={lyricStyle}
         fontClassName={fontClassName}
-        baseFontSize={stageFontSize(scale, fit)}
-        ratio={STAGE_CAPTION_RATIO}
+        scale={scale}
+        fit={fit}
+        layout={textLayout}
         minFontSize={captionMinFontSize}
-        bottom={STAGE_CAPTION_BOTTOM_BOX}
+        edge={STAGE_CAPTION_EDGE_BOX}
       />
     </>
   );
@@ -107,7 +112,7 @@ function sameStageProps(previous: SlideStageProps, next: SlideStageProps): boole
   for (const key of Object.keys({ ...previous, ...next }) as (keyof SlideStageProps)[]) {
     if (previous[key] === next[key]) continue;
     if (key === "lines" || key === "lineHighlights") { if (!sameList<unknown>(previous[key], next[key])) return false; continue; }
-    if (key === "lyricStyle" || key === "transitionStyle") { if (!sameStyle(previous[key], next[key])) return false; continue; }
+    if (key === "lyricStyle" || key === "transitionStyle" || key === "textLayout") { if (!sameStyle(previous[key], next[key])) return false; continue; }
     return false;
   }
   return true;

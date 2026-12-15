@@ -13,6 +13,8 @@ import type { StageScreen } from "./stage/stageLayout";
 import { DEFAULT_TIMER_MS, idleTimer, type StageTimer } from "./stage/stageTimer";
 import type { AudienceLayers } from "./electron-bridges/electronDisplay";
 import type { BackgroundFraming } from "./presentation/backgroundFraming";
+import type { SlideTextLayout } from "./presentation/stage";
+import { DEFAULT_BIBLE_DESIGN, type BibleDesign } from "./bible/bibleDesign";
 import { DEFAULT_REMOTE_PERMISSIONS, type RemotePermission } from "./electron-bridges/electronRemote";
 
 export type Mode = "songs" | "bible" | "lineups";
@@ -58,6 +60,8 @@ export type LumenState = {
   look: string;
   // Background behind Bible verses; null is the default (black, or white in the light theme).
   bibleLookId: string | null;
+  // Font, size, color, alignment, reference and verse numbers of every Bible verse.
+  bibleDesign: BibleDesign;
   scale: number;
   presenting: boolean;
   blank: boolean;
@@ -208,6 +212,8 @@ export type Slide = {
   animations?: SlideAnimation[]; transition?: SlideTransition; backgroundDim?: number;
   // Bible Compare only: both translations' wording of a verse, with the shared superscript verse number.
   compare?: { verseNumber: string };
+  // Bible only: how the verse and its reference are laid out.
+  textLayout?: SlideTextLayout;
 };
 
 // Slide shown while blanked: no lines, label, or caption.
@@ -220,13 +226,13 @@ export const HISTORY_TRACKED_KEYS: (keyof LumenState)[] = [
   "songOverrides", "songMetaOverrides", "setEntries", "setName", "lyricStyle",
   "bibleHighlights", "favs", "lineups", "lineupSongLooks",
   "customSongs", "sermons", "font", "scale", "transitionType", "transitionDurationMs",
-  "backgroundFraming", "backgroundDim",
+  "backgroundFraming", "backgroundDim", "bibleDesign",
 ];
 
 export const INITIAL_STATE: LumenState = {
   query: "", chip: "All", sort: "Recent", songId: "s3", idx: 2,
   favs: { s1: true, s3: true, s6: true },
-  look: "aurora", bibleLookId: null, scale: 1, presenting: false, blank: false, black: false, reveal: { key: "", step: 0 },
+  look: "aurora", bibleLookId: null, bibleDesign: DEFAULT_BIBLE_DESIGN, scale: 1, presenting: false, blank: false, black: false, reveal: { key: "", step: 0 },
   settingsOpen: false, font: DEFAULT_LYRIC_FONT, theme: null,
   mode: "songs", book: "Genesis", chapter: 1, trans: DEFAULT_TRANSLATION,
   setEntries: ["s1", "s3", "s4", "s6"].map((songId) => ({ id: "entry-" + songId, songId })), liveEntryId: null, liveLineupId: null,

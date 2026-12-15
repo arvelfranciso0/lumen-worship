@@ -37,11 +37,13 @@ export function VerticalAlignIcon({ path }: { path: string }) {
 }
 
 // Left, center, right and justified; align is what shows as on, and null turns the buttons off.
-export function HorizontalAlignButtons({ align, onAlign, hint, where = "" }: {
+export function HorizontalAlignButtons({ align, onAlign, hint, where = "", shortcuts = true }: {
   align: TextAlign | null;
   onAlign: (align: TextAlign) => void;
   hint?: string;
   where?: string;
+  // Names the editors' keyboard shortcuts in the tooltips.
+  shortcuts?: boolean;
 }) {
   return (
     <div className="flex items-center gap-0.5">
@@ -51,7 +53,7 @@ export function HorizontalAlignButtons({ align, onAlign, hint, where = "" }: {
           iconOnly
           keepFocus
           label={alignment.label}
-          title={align ? alignment.label + " (" + alignment.shortcut + ")" + where : hint}
+          title={align ? alignment.label + (shortcuts ? " (" + alignment.shortcut + ")" : "") + where : hint}
           icon={<AlignIcon lines={alignment.lines} />}
           active={align === alignment.value}
           disabled={!align}

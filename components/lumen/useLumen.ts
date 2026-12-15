@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  bibleHighlightKey, bookAbbreviation, fontClassOf, isCustomBackground, LOOKS, SONGS, type Sermon, type Song,
+  bibleHighlightKey, fontClassOf, isCustomBackground, LOOKS, SONGS, type Sermon, type Song,
   type Section, type SongStyle,
 } from "./data";
 import { SYSTEM_SONG_STYLE } from "./song/songStyle";
+import { bibleVerseSlide } from "./bible/bibleDesign";
 import { getRepository } from "@/lib/repository";
 import { saveReplayedContent } from "@/lib/repository/saveReplayedContent";
 import { lineupItemSong } from "./song/lineupItems";
@@ -211,17 +212,18 @@ export function useLumen(props: LumenProps = {}) {
   // The live song's own design, else Lumen's design on black (white in the light theme), its words colored to suit each
   // slide's background (`lyricStyleOn`); Bible verses use the latter unless a Bible background is picked.
   const defaultSongStyle = useMemo<SongStyle>(() => ({ ...SYSTEM_SONG_STYLE, lookId: sermonDefaultLook.id }), [sermonDefaultLook.id]);
-  // Bible verses show the background picked for them, with Lumen's white text, else the default.
+  // Bible verses show the background picked for them, else the default, in the Bible design's font, style and size.
   const pickedBibleLook = state.bibleLookId ? allLooks.find((lookEntry) => lookEntry.id === state.bibleLookId) : undefined;
-  const bibleSongStyle = useMemo<SongStyle | null>(
-    () => (pickedBibleLook ? { ...SYSTEM_SONG_STYLE, lookId: pickedBibleLook.id } : null),
-    [pickedBibleLook]
+  const { font: bibleFont, lyricStyle: bibleLyricStyle, scale: bibleScale } = state.bibleDesign;
+  const bibleSongStyle = useMemo<SongStyle>(
+    () => ({ font: bibleFont, lyricStyle: bibleLyricStyle, scale: bibleScale, lookId: pickedBibleLook?.id ?? sermonDefaultLook.id }),
+    [bibleFont, bibleLyricStyle, bibleScale, pickedBibleLook, sermonDefaultLook.id]
   );
   // The design and background a song or the Bible is drawn with.
   const designOf = useCallback((songEntry: Song, isBible: boolean) => {
     const ownStyle = !isBible && songEntry.style ? songEntry.style : null;
     const bibleLook = isBible ? pickedBibleLook : undefined;
-    const style = ownStyle ?? (isBible ? bibleSongStyle : null) ?? defaultSongStyle;
+    const style = ownStyle ?? (isBible ? bibleSongStyle : defaultSongStyle);
     const designLook = (ownStyle && allLooks.find((lookEntry) => lookEntry.id === ownStyle.lookId)) || bibleLook || defaultLook;
     return { ownStyle, style, look: designLook };
   }, [pickedBibleLook, bibleSongStyle, defaultSongStyle, allLooks, defaultLook]);
@@ -279,32 +281,17 @@ export function useLumen(props: LumenProps = {}) {
 
   const slides = useMemo<Slide[]>(() => {
     if (state.mode === "bible") {
-      return passage.map((verseText, verseIndex) => {
-        const key = bibleHighlightKey(state.trans, state.book, state.chapter, vnum(verseIndex));
-        const verseLabel = String(vlabel(verseIndex));
-        // Compact reference caption ("PSA 23:2 KJV").
-        const reference = bookAbbreviation(state.book, bibleLanguage) + " " + state.chapter + ":" + verseLabel + " ";
-        const compareText = compareTextAt(state.book, state.chapter, verseIndex);
-        if (compareText && compareTranslationBCode) {
-          return {
-            label: "v" + verseLabel, lines: [verseText, compareText],
-            // The compared translation has no highlight store; highlights are keyed by the primary reference.
-            lineHighlights: [state.bibleHighlights[key] ?? [], []],
-            slideNumber: verseIndex + 1,
-            caption: reference + shortTransLabel(state.trans) + " - " + shortTransLabel(compareTranslationBCode),
-            compare: { verseNumber: verseLabel },
-          };
-        }
-        return {
-          label: "v" + verseLabel, lines: [verseText], lineHighlights: [state.bibleHighlights[key] ?? []],
-          slideNumber: verseIndex + 1,
-          caption: reference + shortTransLabel(state.trans),
-        };
-      });
+      return passage.map((verseText, verseIndex) => bibleVerseSlide({
+        design: state.bibleDesign, book: state.book, chapter: state.chapter, verseIndex, verseLabel: String(vlabel(verseIndex)),
+        text: verseText, compareText: compareTextAt(state.book, state.chapter, verseIndex),
+        language: bibleLanguage, translationLabel: shortTransLabel(state.trans),
+        compareLabel: compareTranslationBCode ? shortTransLabel(compareTranslationBCode) : undefined,
+        highlights: state.bibleHighlights[bibleHighlightKey(state.trans, state.book, state.chapter, vnum(verseIndex))] ?? [],
+      }));
     }
     return slidesOfSong(song);
   }, [
-    state.mode, passage, vnum, vlabel, state.trans, state.book, state.chapter, state.bibleHighlights,
+    state.mode, passage, vnum, vlabel, state.trans, state.book, state.chapter, state.bibleHighlights, state.bibleDesign,
     song, bibleLanguage, compareTextAt, compareTranslationBCode,
   ]);
 
@@ -409,26 +396,15 @@ export function useLumen(props: LumenProps = {}) {
     const chapter = book?.chapters.find((entry) => entry.number === position.chapter);
     const verse = chapter?.verses[position.verseIndex];
     if (!verse) return undefined;
-    const label = formatVerseLabel(verse);
-    const key = bibleHighlightKey(state.trans, position.book, position.chapter, verse.number);
-    const reference = bookAbbreviation(position.book, bibleLanguage) + " " + position.chapter + ":" + label + " ";
     // Compare applies across boundaries too, so Next up matches what go() will show.
-    const compareText = compareTextAt(position.book, position.chapter, position.verseIndex);
-    if (compareText && compareTranslationBCode) {
-      return {
-        label: "v" + label, lines: [verse.text, compareText],
-        lineHighlights: [state.bibleHighlights[key] ?? [], []],
-        slideNumber: position.verseIndex + 1,
-        caption: reference + shortTransLabel(state.trans) + " - " + shortTransLabel(compareTranslationBCode),
-        compare: { verseNumber: String(label) },
-      };
-    }
-    return {
-      label: "v" + label, lines: [verse.text], lineHighlights: [state.bibleHighlights[key] ?? []],
-      slideNumber: position.verseIndex + 1,
-      caption: reference + shortTransLabel(state.trans),
-    };
-  }, [bibleBooks, state.trans, state.bibleHighlights, bibleLanguage, compareTextAt, compareTranslationBCode]);
+    return bibleVerseSlide({
+      design: state.bibleDesign, book: position.book, chapter: position.chapter, verseIndex: position.verseIndex,
+      verseLabel: String(formatVerseLabel(verse)), text: verse.text, compareText: compareTextAt(position.book, position.chapter, position.verseIndex),
+      language: bibleLanguage, translationLabel: shortTransLabel(state.trans),
+      compareLabel: compareTranslationBCode ? shortTransLabel(compareTranslationBCode) : undefined,
+      highlights: state.bibleHighlights[bibleHighlightKey(state.trans, position.book, position.chapter, verse.number)] ?? [],
+    });
+  }, [bibleBooks, state.trans, state.bibleHighlights, state.bibleDesign, bibleLanguage, compareTextAt, compareTranslationBCode]);
 
   // Builds a preview Slide for a neighbouring song in the running set.
   const setSongSlideAt = useCallback((neighbour: SetSongPosition | null): Slide | undefined => {
@@ -609,7 +585,7 @@ export function useLumen(props: LumenProps = {}) {
   }, [allSongs, songSearchText, state.query, state.chip, state.favs, state.sort]);
 
   // Computed here for the audience output window; other surfaces derive their own via fitForLines.
-  const fit = fitForLines(cur.lines);
+  const fit = fitForLines(cur.lines, lyricScale, cur.textLayout);
 
   // ---- Second-monitor audience output (Electron only) ----
 
@@ -685,6 +661,7 @@ export function useLumen(props: LumenProps = {}) {
       animations: cur.animations,
       revealStep,
       imageUrls: hidden ? undefined : usedImageUrls(cur.textBoxes, slideImageUrls(allLooks)),
+      textLayout: cur.textLayout,
     };
     electronDisplay.sendState(payload);
   }, [

@@ -84,6 +84,7 @@ export function PreviewThumbnail({
           animations={slide?.animations}
           lineHighlights={slide?.lineHighlights}
           compareVerseNumber={slide?.compare?.verseNumber}
+          textLayout={slide?.textLayout}
           caption={slide?.caption ?? ""}
           lyricStyle={lyricStyleOn(lyricStyle, look)}
           fontClassName={fontClassName}

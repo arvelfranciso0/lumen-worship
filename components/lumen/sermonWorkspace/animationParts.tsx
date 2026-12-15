@@ -1,5 +1,6 @@
 "use client";
 
+import { ColorInput } from "../ui/ColorInput";
 import { cx } from "../cx";
 import { NumberField } from "../ui/NumberField";
 import type { AnimationAfter, AnimationLasting, AnimationSequence, SlideAnimation, SlideTextBox } from "../data";
@@ -111,9 +112,8 @@ export function EffectOptionsFields({ animation, onChange }: {
       {animation.effect === "fontColor" && (
         <label className={rowClass}>
           Font color
-          <input
-            type="color" value={animation.color ?? DEFAULT_FONT_COLOR}
-            onChange={(changeEvent) => set("color", changeEvent.target.value)}
+          <ColorInput value={animation.color ?? DEFAULT_FONT_COLOR}
+            onChange={(color) => set("color", color)}
             className="w-10 h-7 border border-border bg-panel2 p-0.5 cursor-pointer"
           />
         </label>
@@ -157,9 +157,8 @@ export function EffectOptionsFields({ animation, onChange }: {
       {animation.effect === "colorPulse" && (
         <label className={rowClass}>
           Pulse color
-          <input
-            type="color" value={animation.color ?? DEFAULT_PULSE_COLOR}
-            onChange={(changeEvent) => set("color", changeEvent.target.value)}
+          <ColorInput value={animation.color ?? DEFAULT_PULSE_COLOR}
+            onChange={(color) => set("color", color)}
             className="w-10 h-7 border border-border bg-panel2 p-0.5 cursor-pointer"
           />
         </label>
@@ -194,9 +193,8 @@ export function EffectOptionsFields({ animation, onChange }: {
       {animation.after === "dim" && (
         <label className={rowClass}>
           Dim color
-          <input
-            type="color" value={animation.dimColor ?? DEFAULT_DIM_COLOR}
-            onChange={(changeEvent) => set("dimColor", changeEvent.target.value)}
+          <ColorInput value={animation.dimColor ?? DEFAULT_DIM_COLOR}
+            onChange={(color) => set("dimColor", color)}
             className="w-10 h-7 border border-border bg-panel2 p-0.5 cursor-pointer"
           />
         </label>

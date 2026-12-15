@@ -11,8 +11,8 @@ import { sendLiveVideoCommand } from "../hooks/useLiveVideo";
 import { SlideCaption } from "./SlideCaption";
 import {
   lyricStyleOn,
-  fitForLines, stageFontSize, stageLineStyle,
-  STAGE_CANVAS_SCREEN, STAGE_CAPTION_BOTTOM_SCREEN, STAGE_CAPTION_RATIO, STAGE_LINE_GAP_SCREEN,
+  fitForLines, stageLineStyle, VERSE_NUMBER_CLASS,
+  STAGE_CANVAS_SCREEN, STAGE_CAPTION_EDGE_SCREEN, STAGE_LINE_GAP_SCREEN,
 } from "./stage";
 import type { UseLumen } from "../useLumen";
 import { useSlideTransition } from "../hooks/useSlideTransition";
@@ -25,9 +25,10 @@ export function PresentationOverlay({ lumen }: { lumen: UseLumen }) {
   const effectiveLook = slideBackgroundOf(cur, allLooks, look);
   const hasTextBoxes = !!cur.textBoxes && cur.textBoxes.length > 0;
   const stageLines = hidden || hasTextBoxes ? [] : cur.lines;
-  const fit = fitForLines(cur.lines);
+  const fit = fitForLines(cur.lines, lumen.lyricScale, cur.textLayout);
   const lyricStyle = lyricStyleOn(lumen.lyricStyle, effectiveLook);
-  const lineStyle = stageLineStyle(lyricStyle, lumen.lyricScale, fit, "vw");
+  const lineStyle = stageLineStyle(lyricStyle, lumen.lyricScale, fit, "vw", cur.textLayout);
+  const verseNumber = cur.compare ? undefined : cur.textLayout?.verseNumber;
   // The slide's caption, suppressed when the slide has no visible text.
   const stageCaption = hidden || !cur.lines.some((line) => line.trim().length > 0) ? "" : cur.caption;
   return (
@@ -55,7 +56,12 @@ export function PresentationOverlay({ lumen }: { lumen: UseLumen }) {
       <div className={cx(STAGE_CANVAS_SCREEN, lumen.lyricFamily)}>
         <div key={idx} style={slideTransitionStyle} className={cx("flex flex-col items-center", STAGE_LINE_GAP_SCREEN)}>
           {stageLines.map((line, lineIndex) => (
-            <div key={lineIndex} style={lineStyle}>
+            <div
+              key={lineIndex}
+              data-verse-number={lineIndex === 0 ? verseNumber : undefined}
+              className={lineIndex === 0 && verseNumber ? VERSE_NUMBER_CLASS : undefined}
+              style={lineStyle}
+            >
               {/* Bible Compare prefixes each line with the shared verse number. */}
               {cur.compare && <span className="text-[0.55em] align-super mr-[0.25em]">{cur.compare.verseNumber}</span>}
               <HighlightedLine line={line} highlights={cur.lineHighlights?.[lineIndex]} />
@@ -67,9 +73,11 @@ export function PresentationOverlay({ lumen }: { lumen: UseLumen }) {
         caption={stageCaption}
         lyricStyle={lyricStyle}
         fontClassName={lumen.lyricFamily}
-        baseFontSize={stageFontSize(lumen.lyricScale, fit, "vw")}
-        ratio={STAGE_CAPTION_RATIO}
-        bottom={STAGE_CAPTION_BOTTOM_SCREEN}
+        scale={lumen.lyricScale}
+        fit={fit}
+        unit="vw"
+        layout={cur.textLayout}
+        edge={STAGE_CAPTION_EDGE_SCREEN}
       />
       <div className="absolute bottom-[18px] right-[22px] font-mono text-[11px] text-[rgba(255,255,255,.16)]">Esc</div>
       <AudienceVideoBar slideKey={lumen.live.song.id + "|" + idx} onCommand={sendLiveVideoCommand} />

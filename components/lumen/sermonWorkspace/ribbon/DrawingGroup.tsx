@@ -1,5 +1,6 @@
 "use client";
 
+import { ColorInput } from "../../ui/ColorInput";
 import type { ReactNode } from "react";
 import { cx } from "../../cx";
 import type { SlideShape, SlideTextBox } from "../../data";
@@ -82,11 +83,10 @@ export function ColorChoices({ themeColors, noneLabel, current, onPick, close }:
       <button role="menuitem" onClick={() => pick(undefined)} className={MENU_ITEM_CLASS}>{noneLabel}</button>
       <label className={cx(MENU_ITEM_CLASS, "relative")}>
         More Colors…
-        <input
-          type="color"
+        <ColorInput
           value={current ?? "#4472c4"}
           aria-label="More colors"
-          onChange={(changeEvent) => onPick(changeEvent.target.value)}
+          onChange={onPick}
           className="absolute inset-0 opacity-0 cursor-pointer"
         />
       </label>
