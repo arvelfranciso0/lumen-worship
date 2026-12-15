@@ -15,7 +15,7 @@ export function BackgroundTile({ lookOption, active, onPick, size, defaultLook }
       aria-label={lookOption ? "Background " + lookOption.name : "Default background"}
       title={lookOption ? lookOption.name : "Default: " + defaultLook.name}
       className={cx(
-        "relative flex-none aspect-video rounded-1 overflow-hidden border cursor-pointer p-0 bg-panel2",
+        "relative flex-none aspect-video overflow-hidden border cursor-pointer p-0 bg-panel2",
         size === "small" ? "h-6 snap-start" : "w-full",
         active ? "border-accent ring-2 ring-accent" : "border-border hover:border-border2"
       )}

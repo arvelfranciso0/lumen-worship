@@ -65,7 +65,7 @@ export function LineupList({ lumen }: { lumen: UseLumen }) {
             <div
               key={lineup.id}
               onClick={() => patch({ viewingLineupId: lineup.id })}
-              className="flex items-center gap-2.5 p-[11px_12px] rounded-xl cursor-pointer border border-border bg-panel2"
+              className="flex items-center gap-2.5 p-[11px_12px] cursor-pointer border border-border bg-panel2"
             >
               <div className="flex-1 min-w-0">
                 <div className="text-[13.5px] font-semibold tracking-[-0.01em] truncate">

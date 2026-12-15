@@ -30,7 +30,7 @@ const CLOSED_PANELS = { mediaTabOpen: false, screensTabOpen: false, phonesTabOpe
 
 // Icon tabs share the width equally and the active tab takes what its label needs; wide tabs size to their labels.
 const tabClassName = (isActive: boolean, wide: boolean) => cx(
-  "h-7.5 flex items-center justify-center gap-1.5 rounded-1.5 border-none cursor-pointer text-[12px] transition-colors",
+  "h-7.5 flex items-center justify-center gap-1.5 border-none cursor-pointer text-[12px] transition-colors",
   wide ? "flex-none px-3" : isActive ? "flex-[0_1_auto] min-w-0 px-2.5" : "flex-[1_1_0] min-w-7 px-1",
   isActive ? "bg-accent text-white font-semibold" : "bg-transparent text-muted font-medium hover:text-text hover:bg-raise"
 );

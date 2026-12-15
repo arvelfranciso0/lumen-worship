@@ -70,7 +70,7 @@ export function Header({ lumen, breakpoint }: { lumen: UseLumen; breakpoint: Bre
             </InteractiveButton>
 
             {state.performanceMode && (
-              <span className="h-8.5 flex items-center px-2.5 rounded-2.25 bg-accent-soft text-accent text-[11px] font-semibold">
+              <span className="h-8.5 flex items-center px-2.5 bg-accent-soft text-accent text-[11px] font-semibold">
                 Performance
               </span>
             )}

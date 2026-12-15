@@ -22,7 +22,7 @@ export function OperatorNotes({
           value={notes}
           onChange={(changeEvent) => onChangeNotes(changeEvent.target.value)}
           placeholder="Service reminders, cues, announcements…"
-          className="w-full h-20 rounded-2 border border-border bg-panel2 text-text text-[12px] p-2 resize-y box-border outline-none"
+          className="w-full h-20 border border-border bg-panel2 text-text text-[12px] p-2 resize-y box-border outline-none"
         />
       )}
     </div>

@@ -242,7 +242,7 @@ export function SongWorkspace({ lumen }: { lumen: UseLumen }) {
           {tab === "lyrics" && (
             <div className="flex-1 min-h-0 overflow-y-auto">
               <div className="max-w-245 mx-auto p-[24px_28px] flex gap-4 items-start max-[900px]:flex-col">
-                <div className="w-80 flex-none max-[900px]:w-full p-4 rounded-xl border border-border bg-panel">
+                <div className="w-80 flex-none max-[900px]:w-full p-4 border border-border bg-panel">
                   <div className={SECTION_HEADING_CLASS}>Details</div>
                   <SongEditorMetadataFields
                     title={form.title}
@@ -261,7 +261,7 @@ export function SongWorkspace({ lumen }: { lumen: UseLumen }) {
                     onCcliChange={form.setCcli}
                   />
                 </div>
-                <div className="flex-1 min-w-0 max-[900px]:w-full p-4 rounded-xl border border-border bg-panel">
+                <div className="flex-1 min-w-0 max-[900px]:w-full p-4 border border-border bg-panel">
                   <div className={SECTION_HEADING_CLASS}>Lyrics</div>
                   <SongEditorLyricsField
                     lyricsText={form.lyricsText}

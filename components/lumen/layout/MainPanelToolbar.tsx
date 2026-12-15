@@ -60,7 +60,7 @@ export function MainPanelToolbar({ lumen }: { lumen: UseLumen }) {
             <span className="text-[11px] text-faint">Highlight</span>
             <label
               title="Highlight color"
-              className="relative flex-none w-7.5 h-7.5 rounded-2 border border-border overflow-hidden cursor-pointer"
+              className="relative flex-none w-7.5 h-7.5 border border-border overflow-hidden cursor-pointer"
               style={{ background: state.highlightColor }}
             >
               <input
@@ -76,13 +76,13 @@ export function MainPanelToolbar({ lumen }: { lumen: UseLumen }) {
             </label>
             <InteractiveButton
               onClick={() => applyLiveHighlight(selection, state.highlightColor)}
-              className="h-6.5 px-2 rounded-1.5 border border-border bg-panel text-muted text-[11px] cursor-pointer hover:text-text"
+              className="h-6.5 px-2 border border-border bg-panel text-muted text-[11px] cursor-pointer hover:text-text"
             >
               Apply
             </InteractiveButton>
             <InteractiveButton
               onClick={() => removeLiveHighlight(selection)}
-              className="h-6.5 px-2 rounded-1.5 border border-border bg-panel text-muted text-[11px] cursor-pointer hover:text-text"
+              className="h-6.5 px-2 border border-border bg-panel text-muted text-[11px] cursor-pointer hover:text-text"
             >
               Clear
             </InteractiveButton>
@@ -100,7 +100,7 @@ export function MainPanelToolbar({ lumen }: { lumen: UseLumen }) {
                   key={grouping.id}
                   onClick={() => { patch({ slideGrouping: grouping.id }); close(); }}
                   className={cx(
-                    "flex items-start gap-2.5 w-full p-[7px_9px] rounded-2 border-none cursor-pointer text-left",
+                    "flex items-start gap-2.5 w-full p-[7px_9px] border-none cursor-pointer text-left",
                     isActive ? "bg-accent-soft" : "bg-transparent hover:bg-panel2"
                   )}
                 >

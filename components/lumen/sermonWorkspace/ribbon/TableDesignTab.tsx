@@ -82,7 +82,7 @@ export function TableDesignTab({ editor }: { editor: SermonEditor }) {
               aria-label={choice.label}
               aria-pressed={choiceIndex === activeStyle}
               className={cx(
-                "p-0.5 rounded-1 border-2 bg-transparent cursor-pointer snap-start",
+                "p-0.5 border-2 bg-transparent cursor-pointer snap-start",
                 choiceIndex === activeStyle ? "border-accent" : "border-transparent hover:border-border2"
               )}
             >
@@ -131,7 +131,7 @@ export function TableDesignTab({ editor }: { editor: SermonEditor }) {
       <RibbonGroup label="Text">
         <RibbonMenu
           large
-          icon={<span className="flex flex-col items-center leading-none"><span className="text-[17px] font-bold">A</span><span className="w-5 h-1 rounded-full" style={{ background: table.color }} /></span>}
+          icon={<span className="flex flex-col items-center leading-none"><span className="text-[17px] font-bold">A</span><span className="w-5 h-1" style={{ background: table.color }} /></span>}
           label="Text Fill"
           title="Color of the table's text (header text follows the style)"
           panelClassName="w-52"
@@ -156,7 +156,7 @@ export function TableDesignTab({ editor }: { editor: SermonEditor }) {
               </MenuChoice>
             ))}
           </RibbonMenu>
-          <RibbonMenu icon={<span className="w-4 h-0.75 bg-current rounded-full" />} label={(table.outlineWidth ?? 1) + " pt"} title="Pen Weight" panelClassName="w-44">
+          <RibbonMenu icon={<span className="w-4 h-0.75 bg-current" />} label={(table.outlineWidth ?? 1) + " pt"} title="Pen Weight" panelClassName="w-44">
             {(close) => (
               <MenuSection title="Pen Weight">
                 {OUTLINE_WEIGHTS.map((weight) => (
@@ -166,7 +166,7 @@ export function TableDesignTab({ editor }: { editor: SermonEditor }) {
                     checked={(table.outlineWidth ?? 1) === weight}
                     onPick={() => { change((box) => ({ ...box, outlineWidth: weight })); close(); }}
                   >
-                    <span className="w-12 bg-current rounded-full" style={{ height: Math.max(1, weight * 1.3) + "px" }} />
+                    <span className="w-12 bg-current" style={{ height: Math.max(1, weight * 1.3) + "px" }} />
                   </MenuChoice>
                 ))}
               </MenuSection>

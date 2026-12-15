@@ -98,7 +98,7 @@ export function LineupDetail({
               onChange={(changeEvent) => setNameDraft(changeEvent.target.value)}
               onBlur={commitRename}
               onKeyDown={(keyEvent) => { if (keyEvent.key === "Enter") commitRename(); if (keyEvent.key === "Escape") { keyEvent.stopPropagation(); setNameDraft(lineup.name); setRenaming(false); } }}
-              className="w-full h-6.5 px-1.5 rounded-1.5 border border-accent bg-panel2 text-[15px] font-semibold text-text outline-none"
+              className="w-full h-6.5 px-1.5 border border-accent bg-panel2 text-[15px] font-semibold text-text outline-none"
             />
           ) : (
             <button
@@ -129,7 +129,7 @@ export function LineupDetail({
               <button
                 key={type}
                 onClick={() => { addItem(type); close(); }}
-                className="flex items-start gap-2.5 w-full p-[7px_9px] rounded-2 border-none bg-transparent cursor-pointer text-left hover:bg-panel2"
+                className="flex items-start gap-2.5 w-full p-[7px_9px] border-none bg-transparent cursor-pointer text-left hover:bg-panel2"
               >
                 <Icon className="w-4 h-4 flex-none mt-0.5 text-muted" />
                 <span className="flex-1 min-w-0">
@@ -154,7 +154,7 @@ export function LineupDetail({
       {lineupSongs.length === 0 ? (
         <div
           className={cx(
-            "flex flex-col items-center gap-2 text-center p-[24px_18px] text-muted rounded-xl border border-dashed",
+            "flex flex-col items-center gap-2 text-center p-[24px_18px] text-muted border border-dashed",
             draggedLibrarySongId ? "border-accent bg-accent-soft" : "border-transparent"
           )}
         >
@@ -196,7 +196,7 @@ export function LineupDetail({
                 onClick={() => patch((previousState) => previewPatch(previousState, "lineups", target))}
                 title={[lineupSong.title, lineupSong.artist, lineupSong.key && "Key " + lineupSong.key, lineupSong.bpm].filter(Boolean).join(" · ")}
                 className={cx(
-                  "flex items-center gap-2 p-[8px_10px] rounded-xl cursor-pointer border select-none",
+                  "flex items-center gap-2 p-[8px_10px] cursor-pointer border select-none",
                   on ? "border-accent bg-accent-soft shadow-[0_0_0_3px_var(--accent-soft)]" : "border-border bg-panel2 shadow-none",
                   isDragging && "opacity-40"
                 )}
@@ -219,7 +219,7 @@ export function LineupDetail({
                         if (keyEvent.key === "Enter") commitEntryRename(entry.id);
                         if (keyEvent.key === "Escape") setRenamingEntryId(null);
                       }}
-                      className="flex-1 min-w-0 h-6 px-1.5 rounded-1.5 border border-accent bg-panel2 text-[13px] font-semibold text-text outline-none"
+                      className="flex-1 min-w-0 h-6 px-1.5 border border-accent bg-panel2 text-[13px] font-semibold text-text outline-none"
                     />
                   ) : (
                     <span className="flex-none max-w-[70%] text-[13.5px] font-semibold tracking-[-0.01em] truncate">
@@ -312,7 +312,7 @@ export function LineupDetail({
               value={libraryQuery}
               onChange={(changeEvent) => setLibraryQuery(changeEvent.target.value)}
               placeholder="Search songs and sermons"
-              className="h-7.5 px-2 rounded-2 border border-border bg-panel2 text-[12px] outline-none"
+              className="h-7.5 px-2 border border-border bg-panel2 text-[12px] outline-none"
             />
             <div className="flex flex-col gap-1 overflow-y-auto" style={{ height: state.layoutSizes.lineupLibraryHeight }}>
               {filteredLibrary.map((songEntry) => (
@@ -321,7 +321,7 @@ export function LineupDetail({
                   draggable
                   onDragStart={() => setDraggedLibrarySongId(songEntry.id)}
                   onDragEnd={() => setDraggedLibrarySongId(null)}
-                  className="flex items-center gap-2 p-[7px_8px] rounded-2 border border-border bg-panel2 cursor-grab active:cursor-grabbing"
+                  className="flex items-center gap-2 p-[7px_8px] border border-border bg-panel2 cursor-grab active:cursor-grabbing"
                 >
                   {isSermonSongId(songEntry.id) && <SermonsTabIcon className="w-3.5 h-3.5 flex-none text-accent" />}
                   <span className="flex-1 min-w-0 truncate text-[12.5px]">{songEntry.title}</span>

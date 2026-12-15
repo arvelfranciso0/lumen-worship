@@ -44,7 +44,7 @@ function TemplateCard({ lumen, display, template, onOpen, active, className }: {
   const slides = useMemo(() => template.build({ ...PREVIEW_DETAILS, title: template.name, series: template.name }), [template]);
   return (
     <button onClick={() => onOpen(template.id)} title={template.description} aria-current={active || undefined} className={cx(CARD_CLASS, className)}>
-      <div className={cx("rounded-1.5 overflow-hidden border", active ? "border-accent ring-2 ring-accent" : "border-border group-hover:border-accent")}>
+      <div className={cx("overflow-hidden border", active ? "border-accent ring-2 ring-accent" : "border-border group-hover:border-accent")}>
         <SlidePicture lumen={lumen} display={display} section={slides[0]} slideFit="fit" className="w-full" />
       </div>
       <div className="min-w-0">
@@ -83,7 +83,7 @@ export function TemplateGallery({ lumen, display, onPick, oneRow, activeId, useL
     <button key="blank" onClick={() => onPick(null)} title="A sermon with one title slide" aria-current={activeId === "blank" || undefined} className={cx(CARD_CLASS, className)}>
       <div
         className={cx(
-          "w-full rounded-1.5 border bg-panel2 flex items-center justify-center text-[34px] font-light text-accent",
+          "w-full border bg-panel2 flex items-center justify-center text-[34px] font-light text-accent",
           activeId === "blank" ? "border-accent ring-2 ring-accent" : "border-border group-hover:border-accent"
         )}
         style={{ aspectRatio: lumen.outputAspectRatio }}
@@ -129,7 +129,7 @@ export function SermonMoreButton({ title, onMenu, className }: { title: string; 
         const rect = clickEvent.currentTarget.getBoundingClientRect();
         onMenu({ x: rect.left, y: rect.bottom + 4 });
       }}
-      className={cx("w-8 h-8 flex-none flex items-center justify-center rounded-1.5 border-none bg-transparent text-[16px] leading-none text-faint cursor-pointer group-hover:text-muted hover:bg-panel2 hover:text-text", className)}
+      className={cx("w-8 h-8 flex-none flex items-center justify-center border-none bg-transparent text-[16px] leading-none text-faint cursor-pointer group-hover:text-muted hover:bg-panel2 hover:text-text", className)}
     >
       ⋯
     </button>
@@ -162,12 +162,12 @@ export function SermonGrid({ lumen, display, onOpen, onMenu }: { lumen: UseLumen
         onChange={(changeEvent) => patch({ sermonQuery: changeEvent.target.value })}
         placeholder="Search title, preacher, series, or text"
         aria-label="Search sermons"
-        className="h-9 max-w-md px-3 rounded-2.25 border border-border bg-panel text-[13px] outline-none focus:border-accent"
+        className="h-9 max-w-md px-3 border border-border bg-panel text-[13px] outline-none focus:border-accent"
       />
       {visibleSermons.length === 0 ? (
         <div className="flex flex-col items-center gap-2 text-center py-16 text-muted">
           <div className="text-[13px] font-semibold text-text">No sermons found</div>
-          <button onClick={() => patch({ sermonQuery: "" })} className="mt-1 h-7.5 px-3 rounded-2 border border-border bg-panel text-[12px] text-muted cursor-pointer hover:text-text">
+          <button onClick={() => patch({ sermonQuery: "" })} className="mt-1 h-7.5 px-3 border border-border bg-panel text-[12px] text-muted cursor-pointer hover:text-text">
             Clear search
           </button>
         </div>
@@ -183,16 +183,16 @@ export function SermonGrid({ lumen, display, onOpen, onMenu }: { lumen: UseLumen
                 <button
                   onClick={() => onOpen(sermon.id)}
                   title={"Open " + title}
-                  className="w-full flex flex-col gap-2 p-2 rounded-3 border border-border bg-panel text-left cursor-pointer hover:border-accent hover:shadow-app"
+                  className="w-full flex flex-col gap-2 p-2 border border-border bg-panel text-left cursor-pointer hover:border-accent hover:shadow-app"
                 >
-                  <div className="relative rounded-1.5 overflow-hidden">
+                  <div className="relative overflow-hidden">
                     {sermon.sections[0] && <SlidePicture lumen={lumen} display={display} section={sermon.sections[0]} slideFit={sermon.slideFit ?? "fit"} className="w-full" />}
                     {live && <LiveBadge className="absolute top-1.5 right-1.5" />}
                   </div>
                   <div className="px-1 pr-9 min-w-0">
                     <div className="flex items-center gap-1.5 text-[13.5px] font-semibold">
                       <span className="truncate">{title}</span>
-                      {hasUnsavedEdits(editsOf(state.sermonEdits, sermon)) && <span className="flex-none px-1.5 rounded-1 bg-warn/20 text-warn text-[9.5px] font-bold uppercase tracking-[.06em] leading-4">Unsaved</span>}
+                      {hasUnsavedEdits(editsOf(state.sermonEdits, sermon)) && <span className="flex-none px-1.5 bg-warn/20 text-warn text-[9.5px] font-bold uppercase tracking-[.06em] leading-4">Unsaved</span>}
                     </div>
                     <div className="text-[11.5px] text-muted truncate">
                       {[subtitle, slideCount === 1 ? "1 slide" : slideCount + " slides"].filter(Boolean).join(" · ")}

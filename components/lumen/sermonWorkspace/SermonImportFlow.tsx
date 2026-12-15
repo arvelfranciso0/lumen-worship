@@ -8,7 +8,7 @@ import type { UseLumen } from "../useLumen";
 
 type Pending = { fileName: string; contents: LineupFileContents } | { fileName: string; error: string };
 
-const BUTTON_CLASS = "h-8.5 px-3.5 rounded-2.25 text-[12.5px] cursor-pointer";
+const BUTTON_CLASS = "h-8.5 px-3.5 text-[12.5px] cursor-pointer";
 
 // Picks a sermon file, asks what to do when this computer already has a different copy, then opens the sermon.
 export function useSermonImportFlow(lumen: UseLumen) {
@@ -63,7 +63,7 @@ export function useSermonImportFlow(lumen: UseLumen) {
       />
       {showDialog && pending && (
         <div className="fixed inset-0 z-160 bg-[rgba(6,6,8,.6)] backdrop-blur-[4px] flex items-center justify-center p-6" onKeyDown={(keyEvent) => keyEvent.stopPropagation()}>
-          <div role="dialog" aria-label="Import sermon" className="w-full max-w-[440px] rounded-4 border border-border2 bg-panel shadow-app p-5 flex flex-col gap-3 animate-[fadeUp_.18s_ease_both]">
+          <div role="dialog" aria-label="Import sermon" className="w-full max-w-[440px] border border-border2 bg-panel shadow-app p-5 flex flex-col gap-3 animate-[fadeUp_.18s_ease_both]">
             <div className="text-[15px] font-semibold">Import sermon</div>
             {"error" in pending ? (
               <>

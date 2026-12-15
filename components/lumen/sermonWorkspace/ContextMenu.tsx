@@ -69,7 +69,7 @@ export function ContextMenu({ position, entries, label, onClose }: {
         aria-label={label}
         onKeyDown={onKeyDown}
         onContextMenu={(mouseEvent) => mouseEvent.preventDefault()}
-        className="fixed z-150 min-w-56 rounded-xl border border-border2 bg-panel shadow-app p-1.5 flex flex-col gap-0.5"
+        className="fixed z-150 min-w-56 border border-border2 bg-panel shadow-app p-1.5 flex flex-col gap-0.5"
         style={{ left: position.x, top: position.y }}
       >
         {entries.map((entry, entryIndex) => entry === "separator" ? (

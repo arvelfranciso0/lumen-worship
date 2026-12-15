@@ -7,7 +7,7 @@ import { cx } from "../../cx";
 export function HeaderBrand({ isDesktop }: { isDesktop: boolean }) {
   return (
     <div className={cx("flex items-center gap-2.5 flex-none", isDesktop ? "w-73.5" : "w-auto")}>
-      <div className="w-6.5 h-6.5 rounded-2">
+      <div className="w-6.5 h-6.5">
         <Image src={"/lumen.png"} width={200} height={200} alt="Lume" />
       </div>
       {isDesktop && (
@@ -15,7 +15,7 @@ export function HeaderBrand({ isDesktop }: { isDesktop: boolean }) {
           <div className="text-[15px] font-semibold tracking-[-0.01em]">
             Lumen Worship
           </div>
-          <div className="font-mono text-[10px] text-faint border border-border p-[2px_5px] rounded-[5px]">
+          <div className="font-mono text-[10px] text-faint border border-border p-[2px_5px]">
             v{process.env.NEXT_PUBLIC_APP_VERSION}
           </div>
         </>

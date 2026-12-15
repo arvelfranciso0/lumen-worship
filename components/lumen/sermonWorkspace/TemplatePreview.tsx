@@ -15,7 +15,7 @@ function TemplateSlides({ lumen, display, slides }: { lumen: UseLumen; display: 
   const [shownIndex, setShownIndex] = useState(0);
   return (
     <>
-      <div className="rounded-2 overflow-hidden border border-border">
+      <div className="overflow-hidden border border-border">
         <SlidePicture lumen={lumen} display={display} section={slides[shownIndex]} slideFit="fit" className="w-full" />
       </div>
       <div role="listbox" aria-label="Template slides" className="flex gap-2 overflow-x-auto pb-1">
@@ -27,7 +27,7 @@ function TemplateSlides({ lumen, display, slides }: { lumen: UseLumen; display: 
             aria-label={"Slide " + (slideIndex + 1) + ": " + slide.label}
             onClick={() => setShownIndex(slideIndex)}
             className={cx(
-              "w-28 flex-none p-0 rounded-1.5 overflow-hidden border-2 bg-transparent cursor-pointer",
+              "w-28 flex-none p-0 overflow-hidden border-2 bg-transparent cursor-pointer",
               slideIndex === shownIndex ? "border-accent" : "border-transparent hover:border-border2"
             )}
           >

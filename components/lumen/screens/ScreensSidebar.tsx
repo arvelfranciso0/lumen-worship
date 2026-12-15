@@ -44,7 +44,7 @@ function RenameField({ name, onDone }: { name: string; onDone: (name: string | n
         if (keyEvent.key === "Escape") finish(null);
       }}
       aria-label="Screen name"
-      className="flex-1 min-w-0 h-7 px-2 rounded-1.5 border border-border bg-panel text-[13px] font-medium outline-none focus:border-accent"
+      className="flex-1 min-w-0 h-7 px-2 border border-border bg-panel text-[13px] font-medium outline-none focus:border-accent"
     />
   );
 }
@@ -59,7 +59,7 @@ function ScreenRow({
 }) {
   if (renaming) {
     return (
-      <div className="w-full flex items-center gap-2.5 p-[5px_10px] rounded-2.25 border border-accent bg-accent-soft">
+      <div className="w-full flex items-center gap-2.5 p-[5px_10px] border border-accent bg-accent-soft">
         <StatusDot live={status.live} />
         <RenameField name={name} onDone={(value) => onRename?.(value)} />
       </div>
@@ -74,7 +74,7 @@ function ScreenRow({
       } : undefined}
       aria-current={selected ? "true" : undefined}
       className={cx(
-        "w-full flex items-center gap-2.5 p-[7px_10px] rounded-2.25 border text-left cursor-pointer transition-colors",
+        "w-full flex items-center gap-2.5 p-[7px_10px] border text-left cursor-pointer transition-colors",
         selected ? "border-accent bg-accent-soft" : "border-transparent bg-transparent hover:bg-panel2"
       )}
     >
@@ -133,7 +133,7 @@ export function ScreensSidebar({ lumen }: { lumen: UseLumen }) {
           onClick={() => select("overview")}
           aria-current={view === "overview" ? "true" : undefined}
           className={cx(
-            "h-9 px-3 rounded-2.25 border text-[13px] text-left cursor-pointer transition-colors",
+            "h-9 px-3 border text-[13px] text-left cursor-pointer transition-colors",
             view === "overview" ? "border-accent bg-accent-soft font-semibold" : "border-transparent bg-transparent text-muted hover:text-text hover:bg-panel2"
           )}
         >
@@ -179,7 +179,7 @@ export function ScreensSidebar({ lumen }: { lumen: UseLumen }) {
                 key={preset.id}
                 onClick={() => addScreen(preset.id)}
                 title={preset.description}
-                className="h-8 px-3 rounded-2 border border-dashed border-border2 bg-transparent text-[12px] text-muted text-left cursor-pointer hover:text-text hover:border-accent"
+                className="h-8 px-3 border border-dashed border-border2 bg-transparent text-[12px] text-muted text-left cursor-pointer hover:text-text hover:border-accent"
               >
                 + Stage screen: {preset.label}
               </button>
@@ -187,7 +187,7 @@ export function ScreensSidebar({ lumen }: { lumen: UseLumen }) {
             <button
               onClick={addOverlay}
               title="Lyrics and Bible verses as a lower third, and the real sermon slide beside the camera, for OBS"
-              className="h-8 px-3 rounded-2 border border-dashed border-border2 bg-transparent text-[12px] text-muted text-left cursor-pointer hover:text-text hover:border-accent"
+              className="h-8 px-3 border border-dashed border-border2 bg-transparent text-[12px] text-muted text-left cursor-pointer hover:text-text hover:border-accent"
             >
               + Livestream (OBS)
             </button>
@@ -213,14 +213,14 @@ export function ScreensSidebar({ lumen }: { lumen: UseLumen }) {
           <button
             onClick={() => getElectronStage()?.identifyDisplays().catch(() => {})}
             title="Show each display's number on it for a few seconds"
-            className="h-6.5 px-2 rounded-1.5 border border-border bg-panel2 text-[11.5px] text-muted cursor-pointer hover:text-text"
+            className="h-6.5 px-2 border border-border bg-panel2 text-[11.5px] text-muted cursor-pointer hover:text-text"
           >
             Identify
           </button>
         </div>
         {outputStatus.displays.map((display) => (
-          <div key={display.id} className="flex items-center gap-2 p-[6px_10px] rounded-2 bg-panel2 border border-border">
-            <span className="w-6 h-6 flex-none rounded-1.5 bg-raise flex items-center justify-center text-[11px] font-semibold">
+          <div key={display.id} className="flex items-center gap-2 p-[6px_10px] bg-panel2 border border-border">
+            <span className="w-6 h-6 flex-none bg-raise flex items-center justify-center text-[11px] font-semibold">
               {outputStatus.displays.indexOf(display) + 1}
             </span>
             <span className="flex-1 min-w-0">
@@ -237,7 +237,7 @@ export function ScreensSidebar({ lumen }: { lumen: UseLumen }) {
           </div>
         )}
         {electronRemote && (
-          <div className="mt-1.5 flex items-center gap-2.5 p-[9px_10px] rounded-2.25 border border-border bg-panel2">
+          <div className="mt-1.5 flex items-center gap-2.5 p-[9px_10px] border border-border bg-panel2">
             <span className="flex-1 min-w-0">
               <span className="block text-[12.5px] font-medium">Wi-Fi sharing</span>
               <span className="block text-[11px] text-muted">Phone remotes, and stage screens on other devices</span>
@@ -248,7 +248,7 @@ export function ScreensSidebar({ lumen }: { lumen: UseLumen }) {
               aria-checked={remoteStatus.running}
               aria-label="Wi-Fi sharing"
               title={remoteStatus.running ? "Stop sharing: phones and other devices disconnect. Screens on this computer stay on." : "Share over Wi-Fi"}
-              className={cx("w-10 h-6 flex-none rounded-5 border-none cursor-pointer p-0.75 flex", remoteStatus.running ? "justify-end bg-accent" : "justify-start bg-border2")}
+              className={cx("w-10 h-6 flex-none border-none cursor-pointer p-0.75 flex", remoteStatus.running ? "justify-end bg-accent" : "justify-start bg-border2")}
             >
               <span className="w-4.5 h-4.5 rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,.3)]" />
             </button>

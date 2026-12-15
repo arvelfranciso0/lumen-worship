@@ -41,7 +41,7 @@ export function SermonList({ lumen, canEdit }: { lumen: UseLumen; canEdit: boole
             onChange={(changeEvent) => patch({ sermonQuery: changeEvent.target.value })}
             placeholder="Search title, preacher, series, or text"
             aria-label="Search sermons"
-            className="h-8 px-2.5 rounded-2 border border-border bg-panel2 text-[12.5px] outline-none focus:border-accent"
+            className="h-8 px-2.5 border border-border bg-panel2 text-[12.5px] outline-none focus:border-accent"
           />
         )}
       </div>
@@ -59,7 +59,7 @@ export function SermonList({ lumen, canEdit }: { lumen: UseLumen; canEdit: boole
             <div className="text-[13px] font-semibold text-text">No sermons found</div>
             <InteractiveButton
               onClick={() => patch({ sermonQuery: "" })}
-              className="mt-1 h-7.5 px-3 rounded-2 border border-border bg-panel2 text-[12px] text-muted cursor-pointer hover:text-text hover:bg-raise"
+              className="mt-1 h-7.5 px-3 border border-border bg-panel2 text-[12px] text-muted cursor-pointer hover:text-text hover:bg-raise"
             >
               Clear search
             </InteractiveButton>
@@ -79,7 +79,7 @@ export function SermonList({ lumen, canEdit }: { lumen: UseLumen; canEdit: boole
                   onClick={() => patch((previousState) => previewPatch(previousState, "sermons", target))}
                   title={[sermon.title, subtitle].filter(Boolean).join(" · ")}
                   className={cx(
-                    "group flex items-center gap-2 p-[8px_10px] rounded-xl cursor-pointer border select-none",
+                    "group flex items-center gap-2 p-[8px_10px] cursor-pointer border select-none",
                     on ? "border-accent bg-accent-soft shadow-[0_0_0_3px_var(--accent-soft)]" : "border-border bg-panel2 shadow-none"
                   )}
                 >

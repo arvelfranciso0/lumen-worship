@@ -38,7 +38,7 @@ function ListTile({ label, active, onPick, children }: { label: string; active: 
       title={label}
       onClick={onPick}
       className={cx(
-        "h-14 flex flex-col justify-center gap-0.5 px-2 rounded-1.5 border bg-panel2 text-[11px] text-text cursor-pointer hover:border-accent",
+        "h-14 flex flex-col justify-center gap-0.5 px-2 border bg-panel2 text-[11px] text-text cursor-pointer hover:border-accent",
         active ? "border-accent" : "border-border"
       )}
     >

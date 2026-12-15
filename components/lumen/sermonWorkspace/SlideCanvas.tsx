@@ -836,7 +836,7 @@ export function SlideCanvas({ lumen, editor, showStepBadges }: { lumen: UseLumen
                 )}
                 {boxLabels.length > 0 && (
                   <span
-                    className="absolute left-0 -top-5 px-1.5 h-4.5 flex items-center rounded-1 bg-accent text-white text-[10px] font-semibold whitespace-nowrap"
+                    className="absolute left-0 -top-5 px-1.5 h-4.5 flex items-center bg-accent text-white text-[10px] font-semibold whitespace-nowrap"
                     title="Which press of Next plays this box's animations; ⚡ plays as the slide appears"
                   >
                     {boxLabels.join(" · ")}

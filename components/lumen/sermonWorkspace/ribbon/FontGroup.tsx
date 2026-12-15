@@ -33,7 +33,7 @@ function FontSizeBox({ size, disabled, title, onSize }: { size: number | undefin
   return (
     <div
       title={title ?? "Font size, in points"}
-      className={cx("h-6.5 flex items-center rounded-1.25 border border-border bg-panel focus-within:border-accent", disabled && "opacity-40")}
+      className={cx("h-6.5 flex items-center border border-border bg-panel focus-within:border-accent", disabled && "opacity-40")}
     >
       <input
         type="text"
@@ -75,7 +75,7 @@ function ColorSwatch({ color, label, onPick }: { color: string; label: string; o
       title={label}
       aria-label={label}
       onClick={onPick}
-      className="w-5 h-5 rounded-0.75 border border-border2 cursor-pointer hover:outline-2 hover:outline-accent"
+      className="w-5 h-5 border border-border2 cursor-pointer hover:outline-2 hover:outline-accent"
       style={{ background: color }}
     />
   );
@@ -104,7 +104,7 @@ export function FontGroup({ editor, hint }: { editor: SermonEditor; hint: string
               pick((shown) => ({ ...shown, font }));
               refocusEditedText(editor);
             }}
-            className="w-34 h-6.5 px-1 rounded-1.25 border border-border bg-panel text-[12px] text-text"
+            className="w-34 h-6.5 px-1 border border-border bg-panel text-[12px] text-text"
           >
             <option value="">Same as lyrics</option>
             {LYRIC_FONTS.map((font) => <option key={font.id} value={font.id}>{font.name}</option>)}
@@ -159,14 +159,14 @@ export function FontGroup({ editor, hint }: { editor: SermonEditor; hint: string
             icon={(
               <span className="flex flex-col items-center leading-none">
                 <span className="font-semibold text-[12.5px]">A</span>
-                <span className="w-3.5 h-0.75 rounded-full" style={{ background: format?.color ?? "#888888" }} />
+                <span className="w-3.5 h-0.75" style={{ background: format?.color ?? "#888888" }} />
               </span>
             )}
           >
             {(close) => (
               <>
                 <button role="menuitem" onClick={() => { setColor(null); close(); }} className={MENU_ITEM_CLASS}>
-                  <span className="w-4 h-4 rounded-0.75 border border-border2" style={{ background: editor.textColor }} />
+                  <span className="w-4 h-4 border border-border2" style={{ background: editor.textColor }} />
                   Automatic
                 </button>
                 <div className="px-2.5 pt-1 text-[11px] text-faint">Theme Colors</div>

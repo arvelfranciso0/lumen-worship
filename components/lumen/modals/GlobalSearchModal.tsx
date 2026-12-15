@@ -79,7 +79,7 @@ export function GlobalSearchModal({ lumen }: { lumen: UseLumen }) {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-130 max-w-[92vw] max-h-[60vh] flex flex-col rounded-[18px] border border-border2 bg-panel shadow-app overflow-hidden animate-[fadeUp_.18s_ease_both]"
+        className="w-130 max-w-[92vw] max-h-[60vh] flex flex-col border border-border2 bg-panel shadow-app overflow-hidden animate-[fadeUp_.18s_ease_both]"
       >
         <div className="p-3 border-b border-border">
           <InteractiveInput
@@ -92,7 +92,7 @@ export function GlobalSearchModal({ lumen }: { lumen: UseLumen }) {
             aria-controls="global-search-results"
             aria-activedescendant={results.length > 0 ? RESULT_ID_PREFIX + highlightedIndex : undefined}
             placeholder="Search songs, sermons, Bible verses, lineups, backgrounds…"
-            className="w-full h-10 px-3 rounded-2.25 border border-border bg-panel2 text-text text-[14px] outline-none focus:border-accent"
+            className="w-full h-10 px-3 border border-border bg-panel2 text-text text-[14px] outline-none focus:border-accent"
           />
         </div>
         <div id="global-search-results" role="listbox" className="overflow-y-auto flex-1 p-1.5">
@@ -109,11 +109,11 @@ export function GlobalSearchModal({ lumen }: { lumen: UseLumen }) {
                 aria-selected={resultIndex === highlightedIndex}
                 onClick={() => select(result)}
                 className={cx(
-                  "flex items-center gap-2.5 w-full text-left p-[9px_10px] rounded-2 border-none cursor-pointer hover:bg-panel2",
+                  "flex items-center gap-2.5 w-full text-left p-[9px_10px] border-none cursor-pointer hover:bg-panel2",
                   resultIndex === highlightedIndex ? "bg-panel2" : "bg-transparent",
                 )}
               >
-                <span className="text-[10px] font-mono text-faint border border-border rounded-1.5 px-1.5 py-0.5 flex-none">
+                <span className="text-[10px] font-mono text-faint border border-border px-1.5 py-0.5 flex-none">
                   {KIND_LABEL[result.kind]}
                 </span>
                 <span className="flex-1 min-w-0 truncate text-[13px] text-text">{result.title}</span>

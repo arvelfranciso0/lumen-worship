@@ -103,7 +103,7 @@ export function PlaybackTab({ editor }: { editor: SermonEditor }) {
             value={startsAutomatically(playback, !!videoBox) ? "auto" : "click"}
             onChange={(changeEvent) => set({ autoStart: changeEvent.target.value === "auto" })}
             title="When Clicked On waits for Play on the live controls, the audience screen or a phone"
-            className="w-36 h-6.5 px-1 rounded-1.25 border border-border bg-panel text-[12px] text-text"
+            className="w-36 h-6.5 px-1 border border-border bg-panel text-[12px] text-text"
           >
             <option value="click">When Clicked On</option>
             <option value="auto">Automatically</option>

@@ -59,7 +59,7 @@ function BarSettings({ element, onChange }: { element: StageElement; onChange: (
               type="color"
               value={bar.color}
               onChange={(changeEvent) => onChange((current) => ({ ...current, box: { ...bar, color: changeEvent.target.value } }))}
-              className="w-10 h-7 rounded-1.5 border border-border bg-panel2 p-0.5 cursor-pointer"
+              className="w-10 h-7 border border-border bg-panel2 p-0.5 cursor-pointer"
             />
           </label>
           <label className="flex flex-col gap-1 text-[12px] text-muted">
@@ -311,7 +311,7 @@ export function StageDesigner({
                       <div
                         key={kind}
                         className={cx(
-                          "flex items-center gap-2 h-8 px-2 rounded-2 border text-[12.5px]",
+                          "flex items-center gap-2 h-8 px-2 border text-[12.5px]",
                           kind === selectedKind ? "border-accent bg-accent-soft" : "border-transparent"
                         )}
                       >
@@ -353,14 +353,14 @@ export function StageDesigner({
                 </label>
                 <div className="flex flex-col gap-1 text-[12px] text-muted">
                   Align
-                  <div className="flex gap-1 p-0.75 rounded-2.25 border border-border bg-panel2">
+                  <div className="flex gap-1 p-0.75 border border-border bg-panel2">
                     {ALIGN_OPTIONS.map((option) => (
                       <button
                         key={option.value}
                         onClick={() => updateElement(selected.kind, (element) => ({ ...element, align: option.value }))}
                         aria-pressed={selected.align === option.value}
                         className={cx(
-                          "flex-1 h-7 rounded-1.75 border-none text-[12px] cursor-pointer",
+                          "flex-1 h-7 border-none text-[12px] cursor-pointer",
                           selected.align === option.value ? "bg-accent-soft text-accent font-semibold" : "bg-transparent text-muted hover:text-text"
                         )}
                       >
@@ -375,7 +375,7 @@ export function StageDesigner({
                     type="color"
                     value={selected.color}
                     onChange={(changeEvent) => updateElement(selected.kind, (element) => ({ ...element, color: changeEvent.target.value }))}
-                    className="w-10 h-7 rounded-1.5 border border-border bg-panel2 p-0.5 cursor-pointer"
+                    className="w-10 h-7 border border-border bg-panel2 p-0.5 cursor-pointer"
                   />
                 </label>
                 {overlay && <BarSettings element={selected} onChange={(update) => updateElement(selected.kind, update)} />}

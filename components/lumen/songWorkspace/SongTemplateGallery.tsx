@@ -36,7 +36,7 @@ function TemplatePicture({ look, style, sample, moving, textSize = 15 }: { look:
   );
 }
 
-const PICTURE_CLASS = "relative w-full aspect-video rounded-1.5 overflow-hidden border cursor-pointer p-0 bg-black flex flex-col";
+const PICTURE_CLASS = "relative w-full aspect-video overflow-hidden border cursor-pointer p-0 bg-black flex flex-col";
 
 const sampleOf = (template: SongTemplate) => SONG_TEMPLATE_SAMPLES[template.label] ?? template.name;
 

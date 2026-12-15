@@ -214,7 +214,7 @@ export function DesignTab({ lumen, editor, themes, slideSize = true }: {
             ))}
           </RibbonGallery>
         ) : (
-          <div className="h-[57px] w-[150px] flex items-center justify-center px-3 rounded-1.5 border border-dashed border-border text-[11px] text-faint text-center">
+          <div className="h-[57px] w-[150px] flex items-center justify-center px-3 border border-dashed border-border text-[11px] text-faint text-center">
             Pick a theme to see its variants
           </div>
         )}

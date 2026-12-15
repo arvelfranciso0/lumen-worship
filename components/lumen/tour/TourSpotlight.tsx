@@ -11,7 +11,7 @@ export function TourSpotlight({ targetRect }: { targetRect: Box | null }) {
   return (
     <>
       <div
-        className="absolute rounded-2xl pointer-events-none animate-[lumenTourPulse_2s_ease-in-out_infinite]"
+        className="absolute pointer-events-none animate-[lumenTourPulse_2s_ease-in-out_infinite]"
         style={{
           top: targetRect.top - SPOTLIGHT_PADDING, left: targetRect.left - SPOTLIGHT_PADDING,
           width: targetRect.width + SPOTLIGHT_PADDING * 2, height: targetRect.height + SPOTLIGHT_PADDING * 2,

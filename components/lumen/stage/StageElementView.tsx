@@ -79,7 +79,7 @@ function overlayStyle(element: StageElement, overlay: OverlaySettings): React.CS
     display: "flex", flexDirection: "column", justifyContent: "safe center",
     fontFamily: OVERLAY_FONTS.find((font) => font.id === overlay.font)?.stack,
     textShadow: overlayTextShadow(overlay),
-    ...(element.box ? { background: boxBackground(element.box), padding: "0.15em 0.5em", borderRadius: "0.12em" } : {}),
+    ...(element.box ? { background: boxBackground(element.box), padding: "0.15em 0.5em" } : {}),
   };
 }
 
@@ -125,7 +125,7 @@ export const StageElementView = memo(function StageElementView({
         ...(element.kind === "timer" ? { fontVariantNumeric: "tabular-nums" } : {}),
         ...(overlay ? overlayStyle(element, overlay) : {}),
         ...(element.kind === "message" ? {
-          display: "flex", alignItems: "center", padding: "0.3em 0.5em", border: "0.08em solid currentColor", borderRadius: "0.3em",
+          display: "flex", alignItems: "center", padding: "0.3em 0.5em", border: "0.08em solid currentColor",
           justifyContent: { left: "flex-start", center: "center", right: "flex-end" }[element.align],
         } : {}),
       }}

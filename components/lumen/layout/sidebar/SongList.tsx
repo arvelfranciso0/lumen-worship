@@ -51,7 +51,7 @@ export function SongList({ lumen }: { lumen: UseLumen }) {
           <div className="text-[12px] leading-normal">Try a different search term or filter.</div>
           <InteractiveButton
             onClick={() => patch({ query: "", chip: "All" })}
-            className="mt-1 h-7.5 px-3 rounded-2 border border-border bg-panel2 text-[12px] text-muted cursor-pointer hover:text-text hover:bg-raise"
+            className="mt-1 h-7.5 px-3 border border-border bg-panel2 text-[12px] text-muted cursor-pointer hover:text-text hover:bg-raise"
           >
             Clear filters
           </InteractiveButton>
@@ -73,7 +73,7 @@ export function SongList({ lumen }: { lumen: UseLumen }) {
               }}
               title={[songEntry.title, songEntry.artist, songEntry.bpm, songEntry.tags.join(", ")].filter(Boolean).join(" · ")}
               className={cx(
-                "p-[8px_10px] rounded-xl cursor-pointer border select-none",
+                "p-[8px_10px] cursor-pointer border select-none",
                 on
                   ? "border-accent bg-accent-soft shadow-[0_0_0_3px_var(--accent-soft)]"
                   : "border-border bg-panel2 shadow-none"

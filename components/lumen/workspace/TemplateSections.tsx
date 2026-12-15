@@ -35,7 +35,7 @@ export function TemplateSections<Item>({ sections, renderCard, leading, ariaLabe
               <button
                 onClick={toggle}
                 aria-expanded={open}
-                className="ml-auto h-7 px-2.5 rounded-1.5 border-none bg-transparent text-[12px] font-semibold text-accent cursor-pointer hover:bg-accent/10"
+                className="ml-auto h-7 px-2.5 border-none bg-transparent text-[12px] font-semibold text-accent cursor-pointer hover:bg-accent/10"
               >
                 {open ? "Show less" : "Show more"}
               </button>

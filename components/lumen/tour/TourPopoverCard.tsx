@@ -30,7 +30,7 @@ export function TourPopoverCard({
   return (
     <div
       ref={popoverRef}
-      className="absolute w-75 max-w-[calc(100vw-32px)] rounded-2xl border border-border2 bg-panel shadow-app pointer-events-auto animate-[fadeUp_.18s_ease_both]"
+      className="absolute w-75 max-w-[calc(100vw-32px)] border border-border2 bg-panel shadow-app pointer-events-auto animate-[fadeUp_.18s_ease_both]"
       style={{ top: placement.top, left: placement.left }}
     >
       {placement.arrow && (
@@ -55,13 +55,13 @@ export function TourPopoverCard({
           <div className="flex items-center gap-2">
             <InteractiveButton
               onClick={onSkip}
-              className="h-7.5 px-2.5 rounded-2 border-none bg-transparent text-[12px] text-muted cursor-pointer hover:text-text"
+              className="h-7.5 px-2.5 border-none bg-transparent text-[12px] text-muted cursor-pointer hover:text-text"
             >
               Skip
             </InteractiveButton>
             <button
               onClick={onNext}
-              className="h-7.5 px-3 rounded-2 border-none bg-accent text-white text-[12px] font-semibold cursor-pointer"
+              className="h-7.5 px-3 border-none bg-accent text-white text-[12px] font-semibold cursor-pointer"
             >
               {isLastStep ? "Done" : "Next"}
             </button>

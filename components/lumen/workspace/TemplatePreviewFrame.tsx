@@ -46,13 +46,13 @@ export function TemplatePreviewFrame({ name, label, description, details, useLab
       <div
         role="dialog"
         aria-label={"Template preview: " + name}
-        className="w-full max-w-[1040px] max-h-[90vh] rounded-4 border border-border2 bg-panel shadow-app flex overflow-hidden animate-[fadeUp_.18s_ease_both]"
+        className="w-full max-w-[1040px] max-h-[90vh] border border-border2 bg-panel shadow-app flex overflow-hidden animate-[fadeUp_.18s_ease_both]"
       >
         <div className="flex-1 min-w-0 flex flex-col gap-3 p-5 bg-bg overflow-hidden">{children}</div>
         <div className="w-[270px] flex-none flex flex-col gap-2.5 p-5 border-l border-border">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold tracking-[.08em] uppercase text-accent">{label}</span>
-            <button onClick={onClose} aria-label="Close preview" className="w-7 h-7 rounded-1.5 border-none bg-transparent text-muted cursor-pointer hover:bg-panel2 hover:text-text">✕</button>
+            <button onClick={onClose} aria-label="Close preview" className="w-7 h-7 border-none bg-transparent text-muted cursor-pointer hover:bg-panel2 hover:text-text">✕</button>
           </div>
           <h2 className="m-0 text-[19px] font-semibold tracking-[-0.02em]">{name}</h2>
           <p className="m-0 text-[13px] leading-normal text-muted">{description}</p>
@@ -61,7 +61,7 @@ export function TemplatePreviewFrame({ name, label, description, details, useLab
           <button
             autoFocus
             onClick={onUse}
-            className="h-10 rounded-2 border-none bg-accent text-white text-[13.5px] font-semibold cursor-pointer hover:brightness-110"
+            className="h-10 border-none bg-accent text-white text-[13.5px] font-semibold cursor-pointer hover:brightness-110"
           >
             {useLabel}
           </button>

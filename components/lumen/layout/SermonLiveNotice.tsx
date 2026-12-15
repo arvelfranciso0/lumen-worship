@@ -30,7 +30,7 @@ export function SermonLiveNotice({ lumen }: { lumen: UseLumen }) {
         </p>
         <button
           onClick={openInSermons}
-          className="mt-1 h-8 px-3.5 rounded-2 border border-border2 bg-panel2 text-[12.5px] font-medium text-text cursor-pointer hover:bg-raise"
+          className="mt-1 h-8 px-3.5 border border-border2 bg-panel2 text-[12.5px] font-medium text-text cursor-pointer hover:bg-raise"
         >
           Open in Sermons
         </button>

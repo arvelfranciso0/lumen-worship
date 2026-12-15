@@ -17,7 +17,7 @@ export function OverlayStyleSettings({ lumen, screen }: { lumen: UseLumen; scree
   }));
 
   return (
-    <section className="flex flex-col rounded-xl border border-border bg-panel2">
+    <section className="flex flex-col border border-border bg-panel2">
       <div className="p-[10px_12px] border-b border-border text-[13px] font-semibold">How the words look</div>
       <div className="divide-y divide-border">
         <SettingRow label="Font">
@@ -85,14 +85,14 @@ export function OverlayOutputBar({ lumen, screen }: { lumen: UseLumen; screen: S
   const [showOther, setShowOther] = useState(false);
   const network = remoteStatus.stageScreens.find((entry) => entry.id === screen.id);
   return (
-    <section className="flex flex-col rounded-xl border border-border bg-panel2">
+    <section className="flex flex-col border border-border bg-panel2">
       <div className="flex items-center gap-2 flex-wrap p-[10px_12px] border-b border-border">
         <span className="text-[13px] font-semibold">Add it to OBS</span>
       </div>
 
       <div className="flex flex-col gap-3 p-3">
         <div className="flex items-center gap-2 min-w-0">
-          <code className="flex-1 min-w-0 truncate px-2.5 py-1.5 rounded-2 border border-border bg-panel text-[12px]" title={localUrl ?? undefined}>
+          <code className="flex-1 min-w-0 truncate px-2.5 py-1.5 border border-border bg-panel text-[12px]" title={localUrl ?? undefined}>
             {localUrl ?? "Getting the address…"}
           </code>
           {localUrl && <CopyButton text={localUrl} label="Copy address" />}

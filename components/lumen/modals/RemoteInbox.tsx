@@ -24,7 +24,7 @@ export function RemoteInbox({
       {submissions.map((submission) => {
         const slideCount = parseLyricsBlock(submission.lyrics).length;
         return (
-          <div key={submission.id} className="flex items-center gap-2 p-[10px_12px] rounded-xl border border-accent bg-accent-soft">
+          <div key={submission.id} className="flex items-center gap-2 p-[10px_12px] border border-accent bg-accent-soft">
             <button
               onClick={() => onOpen(submission)}
               title="View song details"

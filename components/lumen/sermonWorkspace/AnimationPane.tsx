@@ -7,7 +7,7 @@ import { boxSnippet, starClassOf, stepLabels } from "./animationParts";
 import type { SermonEditor } from "./useSermonEditor";
 
 const SMALL_BUTTON_CLASS =
-  "h-6 min-w-6 px-1 flex items-center justify-center rounded-1.25 border-none bg-transparent text-[11px] text-muted cursor-pointer hover:text-text disabled:opacity-30 disabled:cursor-default";
+  "h-6 min-w-6 px-1 flex items-center justify-center border-none bg-transparent text-[11px] text-muted cursor-pointer hover:text-text disabled:opacity-30 disabled:cursor-default";
 
 // PowerPoint's Animation Pane: every animation on the slide in play order, numbered by the Next press that plays it.
 export function AnimationPane({ editor, onClose }: { editor: SermonEditor; onClose: () => void }) {
@@ -38,7 +38,7 @@ export function AnimationPane({ editor, onClose }: { editor: SermonEditor; onClo
           <button
             onClick={() => (editor.preview ? editor.stopPreview() : editor.startPreview(selectedAnimation ? firstStepOf(selectedAnimation.id) : 0))}
             disabled={animations.length === 0}
-            className="h-6.5 px-2 rounded-1.5 border border-border bg-panel2 text-[11.5px] text-text cursor-pointer hover:border-accent disabled:opacity-40 disabled:cursor-default"
+            className="h-6.5 px-2 border border-border bg-panel2 text-[11.5px] text-text cursor-pointer hover:border-accent disabled:opacity-40 disabled:cursor-default"
           >
             {editor.preview ? "■ Stop" : selectedAnimation ? "▶ Play From" : "▶ Play All"}
           </button>
@@ -51,7 +51,7 @@ export function AnimationPane({ editor, onClose }: { editor: SermonEditor; onClo
           <button
             onClick={editor.stepPreview}
             disabled={editor.preview.step >= timeline.steps}
-            className="h-6 px-2 rounded-1.25 border border-border bg-panel2 text-[11.5px] text-text cursor-pointer disabled:opacity-40 disabled:cursor-default"
+            className="h-6 px-2 border border-border bg-panel2 text-[11.5px] text-text cursor-pointer disabled:opacity-40 disabled:cursor-default"
           >
             Next ▸
           </button>
@@ -73,7 +73,7 @@ export function AnimationPane({ editor, onClose }: { editor: SermonEditor; onClo
                 <li
                   key={animation.id}
                   className={cx(
-                    "group flex items-center gap-1 pl-1 pr-0.5 py-0.5 rounded-1.5 border",
+                    "group flex items-center gap-1 pl-1 pr-0.5 py-0.5 border",
                     selected ? "border-accent bg-accent-soft" : "border-transparent hover:bg-raise"
                   )}
                 >

@@ -14,7 +14,7 @@ import { BibleIcon } from "../../workspace/ribbonIcons";
 const MAX_OTHER_BOOKS = 6;
 
 const LINK_CLASS = "border-none bg-transparent p-0 text-[11px] text-accent cursor-pointer hover:underline disabled:opacity-40 disabled:cursor-default disabled:no-underline";
-const OPTION_CLASS = "border-none bg-transparent rounded-1.5 text-left text-[12.5px] text-text cursor-pointer hover:bg-raise";
+const OPTION_CLASS = "border-none bg-transparent text-left text-[12.5px] text-text cursor-pointer hover:bg-raise";
 
 // The verses ticked by hand for one typed reference; anchor is where a Shift-click range starts.
 type Choice = { key: string; indexes: number[]; anchor: number | null };
@@ -97,7 +97,7 @@ export function BibleVersesMenu({ lumen, slideImport }: { lumen: UseLumen; slide
                 onKeyDown={(keyEvent) => { keyEvent.stopPropagation(); if (keyEvent.key === "Enter") confirm(); }}
                 placeholder={"Search, e.g. John 3:16-18 (" + translation + ")"}
                 aria-label="Search Bible verses"
-                className="flex-1 min-w-0 h-8 px-2.5 rounded-2 border border-border bg-panel2 text-[12.5px] text-text outline-none focus:border-accent"
+                className="flex-1 min-w-0 h-8 px-2.5 border border-border bg-panel2 text-[12.5px] text-text outline-none focus:border-accent"
               />
             </div>
             <div className={error ? "text-[12px] text-danger" : "text-[11.5px] text-faint"} role={error ? "alert" : undefined}>
@@ -161,7 +161,7 @@ export function BibleVersesMenu({ lumen, slideImport }: { lumen: UseLumen; slide
                         onClick={copy}
                         disabled={!passage}
                         title="Copy the ticked verses, then paste them (Ctrl+V) on a slide"
-                        className="flex-none h-7 px-3 rounded-2 border-none bg-accent text-white text-[12px] font-semibold disabled:opacity-40 not-disabled:cursor-pointer"
+                        className="flex-none h-7 px-3 border-none bg-accent text-white text-[12px] font-semibold disabled:opacity-40 not-disabled:cursor-pointer"
                       >
                         {copiedKey === selectionKey && passage ? "Copied ✓" : "Copy"}
                       </button>
@@ -184,7 +184,7 @@ export function BibleVersesMenu({ lumen, slideImport }: { lumen: UseLumen; slide
                         <label
                           key={verseIndex}
                           data-verse-index={verseIndex}
-                          className={cx("flex items-start gap-2.5 px-2 py-1.5 rounded-1.5 cursor-pointer select-none hover:bg-raise", chosen.includes(verseIndex) && "bg-panel2")}
+                          className={cx("flex items-start gap-2.5 px-2 py-1.5 cursor-pointer select-none hover:bg-raise", chosen.includes(verseIndex) && "bg-panel2")}
                         >
                           <span className="flex-none min-w-6 pt-px text-right text-[11px] font-semibold text-accent tabular-nums">{verseLabelOf(verse)}</span>
                           <span className={cx("flex-1 min-w-0 text-[12px] leading-snug break-words", verse.text.trim() ? "text-text" : "text-faint")}>

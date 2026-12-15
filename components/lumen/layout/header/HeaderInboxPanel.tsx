@@ -78,7 +78,7 @@ export function HeaderInboxPanel({ lumen }: { lumen: UseLumen }) {
           <div onClick={close} className="fixed inset-0 z-90" />
           <div
             onClick={(clickEvent) => clickEvent.stopPropagation()}
-            className="absolute top-[calc(100%+10px)] right-0 z-100 w-100 max-w-[90vw] max-h-[70vh] flex flex-col rounded-2xl border border-border2 bg-panel shadow-app overflow-hidden"
+            className="absolute top-[calc(100%+10px)] right-0 z-100 w-100 max-w-[90vw] max-h-[70vh] flex flex-col border border-border2 bg-panel shadow-app overflow-hidden"
           >
             <div className="flex-none p-[14px_16px_10px] border-b border-border">
               <div className="text-[15px] font-semibold tracking-[-0.01em]">Song inbox</div>

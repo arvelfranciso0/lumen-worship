@@ -37,7 +37,7 @@ export function BibleComparePanel({ lumen }: { lumen: UseLumen }) {
         <select
           value={state.trans}
           onChange={(changeEvent) => patch({ trans: changeEvent.target.value })}
-          className="flex-1 h-7 rounded-1.75 border border-border bg-panel2 text-text text-[11.5px] px-2"
+          className="flex-1 h-7 border border-border bg-panel2 text-text text-[11.5px] px-2"
         >
           {translationOptions.map((entry) => (
             <option key={entry.code} value={entry.code}>{shortTransLabel(entry.code)}</option>
@@ -46,7 +46,7 @@ export function BibleComparePanel({ lumen }: { lumen: UseLumen }) {
         <select
           value={translationBCode ?? ""}
           onChange={(changeEvent) => patch({ compareMode: { verseIndex: lumen.idx, translationB: changeEvent.target.value } })}
-          className="flex-1 h-7 rounded-1.75 border border-border bg-panel2 text-text text-[11.5px] px-2"
+          className="flex-1 h-7 border border-border bg-panel2 text-text text-[11.5px] px-2"
         >
           <option value="" disabled>Compare with…</option>
           {translationOptions.filter((entry) => entry.code !== state.trans).map((entry) => (
@@ -57,7 +57,7 @@ export function BibleComparePanel({ lumen }: { lumen: UseLumen }) {
           <button
             onClick={() => patch({ compareMode: null })}
             title="Stop comparing"
-            className="h-7 px-2 rounded-1.75 border border-border bg-panel2 text-muted text-[11px] cursor-pointer"
+            className="h-7 px-2 border border-border bg-panel2 text-muted text-[11px] cursor-pointer"
           >
             ✕
           </button>
@@ -71,11 +71,11 @@ export function BibleComparePanel({ lumen }: { lumen: UseLumen }) {
           <div className="text-[11.5px] text-danger">Couldn&apos;t load that translation.</div>
         ) : verseA && verseB ? (
           <div className="grid grid-cols-1 gap-2">
-            <div className="border border-border rounded-2.25 p-2.25 bg-panel2">
+            <div className="border border-border p-2.25 bg-panel2">
               <div className="text-[10px] font-bold tracking-[.06em] text-accent mb-1.5">{shortTransLabel(state.trans)}</div>
               <div className="text-[11.5px] leading-[1.6]">{verseA.text}</div>
             </div>
-            <div className="border border-border rounded-2.25 p-2.25 bg-panel2">
+            <div className="border border-border p-2.25 bg-panel2">
               <div className="text-[10px] font-bold tracking-[.06em] text-accent mb-1.5">{shortTransLabel(translationBCode)}</div>
               <div className="text-[11.5px] leading-[1.6]">{verseB.text}</div>
             </div>

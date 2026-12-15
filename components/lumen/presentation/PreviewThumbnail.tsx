@@ -18,13 +18,13 @@ const VARIANT_STYLES: Record<
   previous: {
     labelClassName: "text-faint",
     boundaryBadgeClassName: "text-faint border-border",
-    boxClassName: "rounded-2 opacity-60",
+    boxClassName: "opacity-60",
     badgeTextClassName: "text-white/85",
   },
   next: {
     labelClassName: "text-accent",
     boundaryBadgeClassName: "text-warn border-warn",
-    boxClassName: "rounded-2.5 border-2 border-accent box-border",
+    boxClassName: "border-2 border-accent box-border",
     badgeTextClassName: "text-white/90",
   },
 };
@@ -55,7 +55,7 @@ export function PreviewThumbnail({
         {!slide && boundaryLabel && (
           <span
             className={cx(
-              "text-[8.5px] font-bold tracking-wider uppercase border rounded-full px-1.25 py-px min-w-0 truncate",
+              "text-[8.5px] font-bold tracking-wider uppercase border px-1.25 py-px min-w-0 truncate",
               variantStyle.boundaryBadgeClassName
             )}
           >
@@ -71,7 +71,7 @@ export function PreviewThumbnail({
         {slide && (
           <div
             className={cx(
-              "absolute top-1.25 left-1.5 text-[8px] font-bold tracking-[.06em] uppercase bg-[rgba(0,0,0,.5)] px-1.25 py-px rounded-1 z-2 max-w-[60%] truncate",
+              "absolute top-1.25 left-1.5 text-[8px] font-bold tracking-[.06em] uppercase bg-[rgba(0,0,0,.5)] px-1.25 py-px z-2 max-w-[60%] truncate",
               variantStyle.badgeTextClassName
             )}
           >

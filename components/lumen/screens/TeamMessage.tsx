@@ -4,7 +4,7 @@ import { useState } from "react";
 import { cx } from "../cx";
 
 const BUTTON_CLASS =
-  "h-8 px-3 rounded-2 border border-border bg-panel2 text-[12.5px] text-muted cursor-pointer transition-colors hover:text-text disabled:opacity-40 disabled:cursor-default";
+  "h-8 px-3 border border-border bg-panel2 text-[12.5px] text-muted cursor-pointer transition-colors hover:text-text disabled:opacity-40 disabled:cursor-default";
 
 // Message to the team: shown on every stage screen that has the Message piece.
 export function TeamMessage({ message, onShow }: { message: string; onShow: (message: string) => void }) {
@@ -30,7 +30,7 @@ export function TeamMessage({ message, onShow }: { message: string; onShow: (mes
         maxLength={140}
         aria-label="Message to the team"
         placeholder="e.g. Repeat the chorus"
-        className="w-full p-2 rounded-2 border border-border bg-panel2 text-[12.5px] resize-none outline-none focus:border-accent"
+        className="w-full p-2 border border-border bg-panel2 text-[12.5px] resize-none outline-none focus:border-accent"
       />
       <div className="flex gap-1.5">
         <button

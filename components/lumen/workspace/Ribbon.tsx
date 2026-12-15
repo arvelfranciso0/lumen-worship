@@ -39,7 +39,7 @@ export function Ribbon<TabId extends string>({ label, tabs, activeTab, onSelect,
                 onMouseDown={(mouseEvent) => mouseEvent.preventDefault()}
                 onClick={() => onSelect(tab.id)}
                 className={cx(
-                  "relative flex-none h-7.5 px-3.5 -mb-px rounded-t-2 border border-b-0 text-[12.5px] cursor-pointer transition-colors",
+                  "relative flex-none h-7.5 px-3.5 -mb-px border border-b-0 text-[12.5px] cursor-pointer transition-colors",
                   active
                     ? "bg-panel2 border-border font-semibold z-1 after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:bg-panel2"
                     : "bg-transparent border-transparent hover:bg-raise",
@@ -48,7 +48,7 @@ export function Ribbon<TabId extends string>({ label, tabs, activeTab, onSelect,
                     : tab.contextual ? "text-warn/80 hover:text-warn" : tab.backstage ? "text-accent font-semibold hover:bg-accent/10" : "text-muted hover:text-text"
                 )}
               >
-                {active && <span className={cx("absolute inset-x-2 top-0 h-0.5 rounded-b-full", tab.contextual ? "bg-warn" : "bg-accent")} />}
+                {active && <span className={cx("absolute inset-x-2 top-0 h-0.5", tab.contextual ? "bg-warn" : "bg-accent")} />}
                 {tab.label}
               </button>
             );

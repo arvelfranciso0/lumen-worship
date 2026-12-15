@@ -47,7 +47,7 @@ function SermonNameField({ editor }: { editor: SermonEditor }) {
         onBlur={commit}
         onKeyDown={onKeyDown}
         aria-label="Sermon name"
-        className="h-10 px-3 rounded-2 border border-border bg-panel2 text-text text-[16px] font-semibold outline-none hover:border-border2 focus:border-accent"
+        className="h-10 px-3 border border-border bg-panel2 text-text text-[16px] font-semibold outline-none hover:border-border2 focus:border-accent"
       />
     </label>
   );
@@ -70,7 +70,7 @@ function RenameSermonDialog({ name, onRename, onCancel }: { name: string; onRena
         role="dialog"
         aria-label="Rename sermon"
         onSubmit={(submitEvent) => { submitEvent.preventDefault(); submit(); }}
-        className="w-full max-w-[400px] rounded-4 border border-border2 bg-panel shadow-app p-5 flex flex-col gap-3 animate-[fadeUp_.18s_ease_both]"
+        className="w-full max-w-[400px] border border-border2 bg-panel shadow-app p-5 flex flex-col gap-3 animate-[fadeUp_.18s_ease_both]"
       >
         <div className="text-[15px] font-semibold tracking-[-0.02em]">Rename sermon</div>
         <input
@@ -79,13 +79,13 @@ function RenameSermonDialog({ name, onRename, onCancel }: { name: string; onRena
           onFocus={(focusEvent) => focusEvent.currentTarget.select()}
           onChange={(changeEvent) => setDraft(changeEvent.target.value)}
           aria-label="Sermon name"
-          className="h-9 px-2.5 rounded-2 border border-border bg-panel2 text-text text-[13px] outline-none focus:border-accent"
+          className="h-9 px-2.5 border border-border bg-panel2 text-text text-[13px] outline-none focus:border-accent"
         />
         <div className="flex justify-end gap-2 pt-1">
-          <button type="button" onClick={onCancel} className="h-9 px-3.5 rounded-2.25 border border-border bg-panel text-[13px] text-muted cursor-pointer hover:text-text">
+          <button type="button" onClick={onCancel} className="h-9 px-3.5 border border-border bg-panel text-[13px] text-muted cursor-pointer hover:text-text">
             Cancel
           </button>
-          <button type="submit" className="h-9 px-4 rounded-2.25 border-none bg-accent text-white text-[13px] font-semibold cursor-pointer">
+          <button type="submit" className="h-9 px-4 border-none bg-accent text-white text-[13px] font-semibold cursor-pointer">
             Rename
           </button>
         </div>
@@ -108,7 +108,7 @@ function RailButton({ icon, label, active, onClick, disabled }: { icon: ReactNod
       disabled={disabled}
       aria-current={active ? "page" : undefined}
       className={cx(
-        "w-full flex items-center gap-3 h-10 px-3 rounded-2 border-none text-left text-[13px] cursor-pointer disabled:opacity-50 disabled:cursor-default",
+        "w-full flex items-center gap-3 h-10 px-3 border-none text-left text-[13px] cursor-pointer disabled:opacity-50 disabled:cursor-default",
         active ? "bg-accent/15 text-accent font-semibold" : "bg-transparent text-text hover:bg-raise"
       )}
     >
@@ -228,7 +228,7 @@ export function SermonBackstage({ lumen, sermonDocument }: { lumen: UseLumen; se
       <div className="flex-1 min-w-0 overflow-y-auto">
         <div className="max-w-[1100px] mx-auto p-[28px_36px] flex flex-col gap-6">
           {exportError && (
-            <div role="alert" className="flex items-center gap-2 px-3 py-2 rounded-2 border border-danger/40 bg-danger/10 text-[12.5px] text-danger">
+            <div role="alert" className="flex items-center gap-2 px-3 py-2 border border-danger/40 bg-danger/10 text-[12.5px] text-danger">
               <span className="flex-1">{exportError}</span>
               <button onClick={() => setExportError("")} aria-label="Dismiss" className="border-none bg-transparent text-muted cursor-pointer hover:text-text">✕</button>
             </div>
@@ -260,22 +260,22 @@ export function SermonBackstage({ lumen, sermonDocument }: { lumen: UseLumen; se
                         const live = lumen.isPresenting && state.mode === "songs" && state.songId === sermon.id;
                         const title = editedTitleOf(state.sermonEdits, sermon) || "Untitled sermon";
                         return (
-                          <div key={sermon.id} role="row" className="group flex items-center rounded-2 hover:bg-raise" onContextMenu={sermonMenuOnRightClick(sermon.id, requestMenu)}>
+                          <div key={sermon.id} role="row" className="group flex items-center hover:bg-raise" onContextMenu={sermonMenuOnRightClick(sermon.id, requestMenu)}>
                             <button
                               onClick={() => openSermon(sermon.id)}
                               title={"Open " + title}
                               className="flex-1 min-w-0 grid grid-cols-[1fr_180px] gap-4 items-center px-3 py-2 border-none bg-transparent text-left cursor-pointer"
                             >
                               <span role="cell" className="flex items-center gap-3 min-w-0">
-                                <span aria-hidden="true" className="w-16 flex-none rounded-1 overflow-hidden border border-border">
+                                <span aria-hidden="true" className="w-16 flex-none overflow-hidden border border-border">
                                   {sermon.sections[0] && <SlidePicture lumen={lumen} display={display} section={sermon.sections[0]} slideFit={sermon.slideFit ?? "fit"} className="w-full" />}
                                 </span>
                                 <span className="min-w-0">
                                   <span className="flex items-center gap-1.5 text-[13px] font-semibold">
                                     <span className="truncate">{title}</span>
-                                    {isOpen && <span className="flex-none px-1.5 rounded-1 bg-accent/15 text-accent text-[9.5px] font-bold uppercase tracking-[.06em] leading-4">Open</span>}
+                                    {isOpen && <span className="flex-none px-1.5 bg-accent/15 text-accent text-[9.5px] font-bold uppercase tracking-[.06em] leading-4">Open</span>}
                                     {live && <LiveBadge />}
-                                    {hasUnsavedEdits(editsOf(state.sermonEdits, sermon)) && <span className="flex-none px-1.5 rounded-1 bg-warn/20 text-warn text-[9.5px] font-bold uppercase tracking-[.06em] leading-4">Unsaved</span>}
+                                    {hasUnsavedEdits(editsOf(state.sermonEdits, sermon)) && <span className="flex-none px-1.5 bg-warn/20 text-warn text-[9.5px] font-bold uppercase tracking-[.06em] leading-4">Unsaved</span>}
                                   </span>
                                   <span className="block text-[11.5px] text-muted truncate">{sermonSubtitle(sermon) || (sermon.sections.length === 1 ? "1 slide" : sermon.sections.length + " slides")}</span>
                                 </span>
@@ -305,7 +305,7 @@ export function SermonBackstage({ lumen, sermonDocument }: { lumen: UseLumen; se
             <>
               <div className="flex items-end justify-between gap-4 flex-wrap">
                 <PageHeading>Open</PageHeading>
-                <button onClick={importFlow.pick} disabled={importFlow.busy} className="h-9 px-3.5 rounded-2.25 border border-border bg-panel text-[13px] text-text cursor-pointer hover:bg-raise disabled:opacity-50">
+                <button onClick={importFlow.pick} disabled={importFlow.busy} className="h-9 px-3.5 border border-border bg-panel text-[13px] text-text cursor-pointer hover:bg-raise disabled:opacity-50">
                   {importFlow.busy ? "Importing…" : "Import sermon…"}
                 </button>
               </div>
@@ -324,11 +324,11 @@ export function SermonBackstage({ lumen, sermonDocument }: { lumen: UseLumen; se
                     <dt className="text-muted">Modified</dt><dd className="m-0">{modifiedLabel(sermonDocument.sermon.updatedAt, now)}</dd>
                   </dl>
                   <div className="flex gap-2">
-                    <button onClick={() => confirmDelete(sermonDocument.sermon.id)} className="h-9 px-3.5 rounded-2.25 border border-border bg-panel text-[13px] text-danger cursor-pointer hover:bg-raise">Delete sermon</button>
+                    <button onClick={() => confirmDelete(sermonDocument.sermon.id)} className="h-9 px-3.5 border border-border bg-panel text-[13px] text-danger cursor-pointer hover:bg-raise">Delete sermon</button>
                   </div>
                 </div>
                 {sermonDocument.sermon.sections[0] && (
-                  <div className="w-[320px] flex-none rounded-2 overflow-hidden border border-border self-start">
+                  <div className="w-[320px] flex-none overflow-hidden border border-border self-start">
                     <SlidePicture lumen={lumen} display={display} section={sermonDocument.sermon.sections[0]} slideFit={sermonDocument.sermon.slideFit ?? "fit"} className="w-full" />
                   </div>
                 )}
@@ -339,12 +339,12 @@ export function SermonBackstage({ lumen, sermonDocument }: { lumen: UseLumen; se
           {page === "export" && sermonDocument && (
             <>
               <PageHeading>Export</PageHeading>
-              <div className="max-w-[560px] rounded-3 border border-border bg-panel p-5 flex gap-4">
+              <div className="max-w-[560px] border border-border bg-panel p-5 flex gap-4">
                 <span className="w-8 h-8 flex-none text-accent"><ExportFileIcon /></span>
                 <div className="flex-1 min-w-0 flex flex-col gap-3">
                   <div className="text-[14px] font-semibold">Export sermon</div>
-                  <div aria-label="Sermon to export" className="flex items-center gap-3 p-2.5 rounded-2 border border-border bg-panel2">
-                    <span aria-hidden="true" className="w-24 flex-none rounded-1 overflow-hidden border border-border">
+                  <div aria-label="Sermon to export" className="flex items-center gap-3 p-2.5 border border-border bg-panel2">
+                    <span aria-hidden="true" className="w-24 flex-none overflow-hidden border border-border">
                       {sermonDocument.sermon.sections[0] && <SlidePicture lumen={lumen} display={display} section={sermonDocument.sermon.sections[0]} slideFit={sermonDocument.sermon.slideFit ?? "fit"} className="w-full" />}
                     </span>
                     <span className="min-w-0">
@@ -359,7 +359,7 @@ export function SermonBackstage({ lumen, sermonDocument }: { lumen: UseLumen; se
                     Saves the sermon open now as a {SERMON_FILE_EXTENSION} file, with the pictures and videos its slides show, to open in Lumen on another computer.
                     To export another sermon, right-click it in Recent or Open.
                   </div>
-                  <button onClick={() => exportSermon(sermonDocument.sermon.id)} className="self-start h-9 px-4 rounded-2.25 border-none bg-accent text-white text-[13px] font-semibold cursor-pointer">Export sermon…</button>
+                  <button onClick={() => exportSermon(sermonDocument.sermon.id)} className="self-start h-9 px-4 border-none bg-accent text-white text-[13px] font-semibold cursor-pointer">Export sermon…</button>
                 </div>
               </div>
             </>

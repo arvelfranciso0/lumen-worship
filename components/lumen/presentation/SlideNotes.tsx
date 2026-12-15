@@ -4,7 +4,7 @@ import { cx } from "../cx";
 
 function NoteCard({ heading, text, muted }: { heading: string; text: string; muted?: boolean }) {
   return (
-    <div className="rounded-2 border border-border bg-panel2 px-3 py-2">
+    <div className="border border-border bg-panel2 px-3 py-2">
       <div className="text-[10.5px] font-semibold tracking-[.06em] uppercase text-faint mb-1">✎ {heading}</div>
       <p className={cx("m-0 text-[13px] leading-normal whitespace-pre-wrap break-words", muted ? "text-muted" : "text-text")}>{text}</p>
     </div>

@@ -18,7 +18,7 @@ export function ThemeTile({ name, hint, look, style, colors, active, onPick, siz
       aria-label={"Theme " + name}
       title={hint ?? name}
       className={cx(
-        "relative flex-none aspect-video rounded-1 overflow-hidden border cursor-pointer p-0 bg-panel2 flex flex-col",
+        "relative flex-none aspect-video overflow-hidden border cursor-pointer p-0 bg-panel2 flex flex-col",
         size === "small" ? "h-[51px] snap-start" : "w-full",
         active ? "border-accent ring-2 ring-accent" : "border-border hover:border-border2"
       )}

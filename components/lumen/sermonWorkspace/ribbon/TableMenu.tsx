@@ -38,7 +38,7 @@ export function TableMenu({ editor }: { editor: SermonEditor }) {
                   onMouseEnter={() => setSize({ rows, columns })}
                   onFocus={() => setSize({ rows, columns })}
                   onClick={() => { editor.addTable(rows, columns); setSize({ rows: 0, columns: 0 }); close(); }}
-                  className={cx("w-4 h-4 p-0 rounded-0.5 border cursor-pointer", lit ? "border-accent bg-accent/35" : "border-border2 bg-panel2")}
+                  className={cx("w-4 h-4 p-0 border cursor-pointer", lit ? "border-accent bg-accent/35" : "border-border2 bg-panel2")}
                 />
               );
             })}

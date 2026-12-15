@@ -16,7 +16,7 @@ export const KIND_GROUPS: { kind: EffectKind; label: string; starClass: string }
   { kind: "exit", label: "Exit", starClass: "text-[#f85149]" },
 ];
 const BLANK_STAR_CLASS = "text-accent";
-const FIELD_CLASS = "h-7 px-1.5 rounded-1.5 border border-border bg-panel2 text-[12px] text-text outline-none focus:border-accent";
+const FIELD_CLASS = "h-7 px-1.5 border border-border bg-panel2 text-[12px] text-text outline-none focus:border-accent";
 const REPEAT_OPTIONS: { value: string; label: string }[] = [
   { value: "1", label: "None" }, { value: "2", label: "2 times" }, { value: "3", label: "3 times" }, { value: "4", label: "4 times" },
   { value: "5", label: "5 times" }, { value: "10", label: "10 times" }, { value: "untilNext", label: "Until next Next" },
@@ -113,7 +113,7 @@ export function EffectOptionsFields({ animation, onChange }: {
           <input
             type="color" value={animation.color ?? DEFAULT_FONT_COLOR}
             onChange={(changeEvent) => set("color", changeEvent.target.value)}
-            className="w-10 h-7 rounded-1.5 border border-border bg-panel2 p-0.5 cursor-pointer"
+            className="w-10 h-7 border border-border bg-panel2 p-0.5 cursor-pointer"
           />
         </label>
       )}
@@ -158,7 +158,7 @@ export function EffectOptionsFields({ animation, onChange }: {
           <input
             type="color" value={animation.color ?? DEFAULT_PULSE_COLOR}
             onChange={(changeEvent) => set("color", changeEvent.target.value)}
-            className="w-10 h-7 rounded-1.5 border border-border bg-panel2 p-0.5 cursor-pointer"
+            className="w-10 h-7 border border-border bg-panel2 p-0.5 cursor-pointer"
           />
         </label>
       )}
@@ -195,7 +195,7 @@ export function EffectOptionsFields({ animation, onChange }: {
           <input
             type="color" value={animation.dimColor ?? DEFAULT_DIM_COLOR}
             onChange={(changeEvent) => set("dimColor", changeEvent.target.value)}
-            className="w-10 h-7 rounded-1.5 border border-border bg-panel2 p-0.5 cursor-pointer"
+            className="w-10 h-7 border border-border bg-panel2 p-0.5 cursor-pointer"
           />
         </label>
       )}

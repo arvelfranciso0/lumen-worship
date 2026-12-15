@@ -25,7 +25,7 @@ function SplitCellsForm({ initial, onSplit }: { initial: { columns: number; rows
       <button
         onClick={() => onSplit(columns, rows)}
         disabled={columns * rows < 2}
-        className="self-end h-8 px-4 rounded-2 border-none bg-accent text-white text-[12.5px] font-semibold disabled:opacity-40 not-disabled:cursor-pointer"
+        className="self-end h-8 px-4 border-none bg-accent text-white text-[12.5px] font-semibold disabled:opacity-40 not-disabled:cursor-pointer"
       >
         Split
       </button>

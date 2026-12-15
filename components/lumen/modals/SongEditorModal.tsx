@@ -77,11 +77,11 @@ export function SongEditorModal({ lumen }: { lumen: UseLumen }) {
         <div className="flex justify-end gap-2.25 p-[14px_20px] border-t border-border bg-panel2">
           <InteractiveButton
             onClick={close}
-            className="h-9 px-3.5 rounded-2.25 border border-border bg-panel text-[13px] text-muted cursor-pointer hover:text-text"
+            className="h-9 px-3.5 border border-border bg-panel text-[13px] text-muted cursor-pointer hover:text-text"
           >
             Cancel
           </InteractiveButton>
-          <button data-tour="song-editor-save" onClick={submit} className="h-9 px-4 rounded-2.25 border-none bg-accent text-white text-[13px] font-semibold cursor-pointer">
+          <button data-tour="song-editor-save" onClick={submit} className="h-9 px-4 border-none bg-accent text-white text-[13px] font-semibold cursor-pointer">
             {isEdit ? "Save changes" : "Save"}
           </button>
         </div>

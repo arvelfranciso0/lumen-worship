@@ -55,7 +55,7 @@ export function BackgroundsPanel({ lumen, wide = false }: { lumen: UseLumen; wid
           {state.deletedLookIds.length > 0 && (
             <InteractiveButton
               onClick={() => patch({ deletedLookIds: [] })}
-              className="h-6 px-2.5 rounded-full border border-border bg-transparent text-accent text-[11px] cursor-pointer hover:bg-panel"
+              className="h-6 px-2.5 border border-border bg-transparent text-accent text-[11px] cursor-pointer hover:bg-panel"
             >
               Restore hidden
             </InteractiveButton>
@@ -89,7 +89,7 @@ export function BackgroundsPanel({ lumen, wide = false }: { lumen: UseLumen; wid
             key={categoryOption}
             onClick={() => patch({ backgroundCategory: categoryOption })}
             className={cx(
-              "h-5.5 px-2.25 rounded-full text-[10.5px] cursor-pointer border",
+              "h-5.5 px-2.25 text-[10.5px] cursor-pointer border",
               category === categoryOption ? "border-accent bg-accent-soft text-accent" : "border-border bg-transparent text-muted"
             )}
           >
@@ -106,17 +106,17 @@ export function BackgroundsPanel({ lumen, wide = false }: { lumen: UseLumen; wid
           const custom = isCustomBackground(lookOption);
           return (
             <div key={lookOption.id} className="relative">
-              <div className="flex flex-col items-start gap-1.25 p-1.5 rounded-2.25 text-text border border-border bg-panel2 w-full">
+              <div className="flex flex-col items-start gap-1.25 p-1.5 text-text border border-border bg-panel2 w-full">
                 {custom ? (
                   <span
-                    className="relative block w-full rounded-1.5 border border-border overflow-hidden bg-black"
+                    className="relative block w-full border border-border overflow-hidden bg-black"
                     style={{ aspectRatio: outputAspectRatio }}
                   >
                     <LookBackground look={lookOption} preview />
                   </span>
                 ) : (
                   <span
-                    className="block w-full rounded-1.5 border border-border"
+                    className="block w-full border border-border"
                     style={{ background: lookOption.still ?? lookOption.css, aspectRatio: outputAspectRatio }}
                   />
                 )}

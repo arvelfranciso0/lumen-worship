@@ -45,7 +45,6 @@ body.idle { cursor: none; }
   justify-content: center;
   padding: 0.3em 0.5em;
   border: 0.08em solid currentColor;
-  border-radius: 0.3em;
   background: rgba(0, 0, 0, 0.82);
 }
 
@@ -81,7 +80,6 @@ body.idle { cursor: none; }
   bottom: 24px;
   transform: translateX(-50%);
   padding: 8px 14px;
-  border-radius: 8px;
   background: rgba(40, 40, 46, 0.92);
   color: #d4d4d8;
   font-size: 14px;
@@ -112,5 +110,4 @@ html.overlay .element > * { flex-shrink: 0; }
 
 html.overlay .element.has-box {
   padding: 0.15em 0.5em;
-  border-radius: 0.12em;
 }

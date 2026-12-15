@@ -27,14 +27,14 @@ export function VideoControlBar({ playing, time, duration, muted, onTogglePlay, 
     <div
       onPointerDown={stopDrag}
       onDoubleClick={(mouseEvent) => mouseEvent.stopPropagation()}
-      className={cx("flex items-center gap-2 h-8 px-2 rounded-md text-[11px] cursor-default", className)}
+      className={cx("flex items-center gap-2 h-8 px-2 text-[11px] cursor-default", className)}
       style={style}
     >
       <button
         onClick={onTogglePlay}
         aria-label={playing ? "Pause video" : "Play video"}
         title={playing ? "Pause" : "Play"}
-        className="w-6 h-6 flex-none flex items-center justify-center rounded border-none bg-transparent text-current cursor-pointer hover:bg-current/15"
+        className="w-6 h-6 flex-none flex items-center justify-center border-none bg-transparent text-current cursor-pointer hover:bg-current/15"
       >
         <svg viewBox="0 0 24 24" className="w-4 h-4" fill="currentColor" aria-hidden="true">
           {playing ? <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" /> : <path d="M8 5.5v13l10.5-6.5z" />}
@@ -56,7 +56,7 @@ export function VideoControlBar({ playing, time, duration, muted, onTogglePlay, 
         onClick={onToggleMute}
         aria-label={muted ? "Turn sound on" : "Mute"}
         title={soundTitle ?? (muted ? "Sound off" : "Sound on")}
-        className="w-6 h-6 flex-none flex items-center justify-center rounded border-none bg-transparent text-current cursor-pointer hover:bg-current/15"
+        className="w-6 h-6 flex-none flex items-center justify-center border-none bg-transparent text-current cursor-pointer hover:bg-current/15"
       >
         <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor" />

@@ -40,7 +40,7 @@ function ShapeButton({ shape, onPick }: { shape: SlideShape; onPick: (shape: Sli
       onClick={() => onPick(shape)}
       title={name}
       aria-label={name}
-      className="w-6 h-6 flex items-center justify-center rounded-1 border-none bg-transparent text-text cursor-pointer snap-start hover:bg-raise"
+      className="w-6 h-6 flex items-center justify-center border-none bg-transparent text-text cursor-pointer snap-start hover:bg-raise"
     >
       <ShapeIcon shape={shape} />
     </button>
@@ -53,7 +53,7 @@ function Swatch({ color, name, onPick }: { color: string; name: string; onPick: 
       onClick={onPick}
       title={name}
       aria-label={name}
-      className="w-5 h-5 rounded-0.75 border border-border2 cursor-pointer hover:outline-2 hover:outline-accent"
+      className="w-5 h-5 border border-border2 cursor-pointer hover:outline-2 hover:outline-accent"
       style={{ background: color }}
     />
   );
@@ -98,7 +98,7 @@ export function ColorChoices({ themeColors, noneLabel, current, onPick, close }:
 function QuickStyleTile({ box }: { box: SlideTextBox }) {
   return (
     <span
-      className="w-11 h-7 flex items-center justify-center rounded-1 text-[11px] font-semibold"
+      className="w-11 h-7 flex items-center justify-center text-[11px] font-semibold"
       style={{
         background: box.fill ?? "transparent",
         border: box.outlineColor ? (box.outlineWidth ?? 1) * 1.2 + "px solid " + box.outlineColor : "1px solid transparent",
@@ -206,7 +206,7 @@ export function DrawingGroup({ editor }: { editor: SermonEditor }) {
                 title={quickStyle.label}
                 aria-label={quickStyle.label}
                 onClick={() => { style(quickStyle.apply); close(); }}
-                className="p-0.5 rounded-1.5 border-none bg-white cursor-pointer hover:outline-2 hover:outline-accent"
+                className="p-0.5 border-none bg-white cursor-pointer hover:outline-2 hover:outline-accent"
               >
                 <QuickStyleTile box={quickStyle.apply(sample)} />
               </button>
@@ -239,7 +239,7 @@ export function DrawingGroup({ editor }: { editor: SermonEditor }) {
                     onClick={() => { style((current) => ({ ...current, outlineWidth: weight, outlineColor: current.outlineColor ?? current.color })); close(); }}
                     className={cx(MENU_ITEM_CLASS, box?.outlineWidth === weight && "bg-accent-soft")}
                   >
-                    <span className="w-14 bg-current rounded-full" style={{ height: Math.max(1, weight * 1.3) + "px" }} />
+                    <span className="w-14 bg-current" style={{ height: Math.max(1, weight * 1.3) + "px" }} />
                     {weight} pt
                   </button>
                 ))}

@@ -40,7 +40,7 @@ export function SlideRailItem({ number, current, selected, marker, overlay, chil
       </div>
       <div
         className={cx(
-          "relative flex-1 min-w-0 rounded-1.5 overflow-hidden border-2",
+          "relative flex-1 min-w-0 overflow-hidden border-2",
           current ? "border-accent" : selected ? "border-accent/55" : "border-transparent hover:border-border2",
         )}
       >
@@ -76,7 +76,7 @@ export function SlideRailHeader({ title, subtitle, open, onToggle, hint, childre
           aria-expanded={open}
           aria-haspopup="menu"
           title={hint}
-          className={cx("w-full flex items-center gap-1.5 p-[5px_8px] rounded-2 border cursor-pointer text-left", open ? "border-border2 bg-raise" : "border-transparent bg-transparent hover:bg-raise")}
+          className={cx("w-full flex items-center gap-1.5 p-[5px_8px] border cursor-pointer text-left", open ? "border-border2 bg-raise" : "border-transparent bg-transparent hover:bg-raise")}
         >
           {text}
           <span className={cx("text-[8px] text-muted transition-transform", open && "rotate-180")}>▼</span>

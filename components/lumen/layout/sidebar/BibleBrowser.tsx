@@ -77,7 +77,7 @@ export function BibleBrowser({ lumen, hasBibleTranslations, visibleBibleBooks }:
           <InteractiveButton
             data-tour="bible-import"
             onClick={() => patch({ bibleTranslationsPanelOpen: true })}
-            className="mt-1 h-7.5 px-3 rounded-2 border border-border bg-panel2 text-[12px] text-muted cursor-pointer hover:text-text hover:bg-raise"
+            className="mt-1 h-7.5 px-3 border border-border bg-panel2 text-[12px] text-muted cursor-pointer hover:text-text hover:bg-raise"
           >
             Import translation
           </InteractiveButton>
@@ -102,7 +102,7 @@ export function BibleBrowser({ lumen, hasBibleTranslations, visibleBibleBooks }:
                 key={book.number}
                 onClick={() => { preview(book.name, 1); setPickingVerse(false); }}
                 className={cx(
-                  "block w-full text-left p-[6px_8px] rounded-[7px] border-none cursor-pointer text-[12px]",
+                  "block w-full text-left p-[6px_8px] border-none cursor-pointer text-[12px]",
                   book.name === browsedBible.book ? "bg-accent-soft text-text font-semibold" : "bg-transparent text-muted font-normal"
                 )}
               >
@@ -135,7 +135,7 @@ export function BibleBrowser({ lumen, hasBibleTranslations, visibleBibleBooks }:
                   onClick={() => pickVerse(verseIndex)}
                   title={browsedIsLive ? "Show this verse" : "Mark this verse in the preview"}
                   className={cx(
-                    "h-6.5 rounded-1.75 cursor-pointer text-[11px] font-mono border",
+                    "h-6.5 cursor-pointer text-[11px] font-mono border",
                     browsedIsLive && verseIndex === idx ? "border-accent bg-accent-soft text-text"
                       : !browsedIsLive && verseIndex === selectedVerse ? "border-accent border-dashed bg-panel2 text-text"
                       : "border-border bg-panel2 text-muted"
@@ -149,7 +149,7 @@ export function BibleBrowser({ lumen, hasBibleTranslations, visibleBibleBooks }:
                   key={chapterNumber}
                   onClick={() => { preview(browsedBible.book, chapterNumber); setPickingVerse(true); }}
                   className={cx(
-                    "h-6.5 rounded-1.75 cursor-pointer text-[11px] font-mono border",
+                    "h-6.5 cursor-pointer text-[11px] font-mono border",
                     chapterNumber === browsedBible.chapter ? "border-accent bg-accent-soft text-text" : "border-border bg-panel2 text-muted"
                   )}
                 >
@@ -173,7 +173,7 @@ export function BibleBrowser({ lumen, hasBibleTranslations, visibleBibleBooks }:
               key={language}
               onClick={() => selectLanguage(language)}
               className={cx(
-                "h-6.5 px-2.5 rounded-full border text-[11.5px] cursor-pointer",
+                "h-6.5 px-2.5 border text-[11.5px] cursor-pointer",
                 transLang === language ? "border-accent bg-accent-soft text-accent" : "border-border bg-panel2 text-muted hover:text-text"
               )}
             >
@@ -191,7 +191,7 @@ export function BibleBrowser({ lumen, hasBibleTranslations, visibleBibleBooks }:
                 onClick={() => patch({ trans: entry.code })}
                 title={entry.name}
                 className={cx(
-                  "h-6 px-2.25 rounded-1.5 border font-mono text-[10.5px] cursor-pointer",
+                  "h-6 px-2.25 border font-mono text-[10.5px] cursor-pointer",
                   state.trans === entry.code ? "border-accent bg-accent-soft text-accent" : "border-border bg-panel2 text-muted hover:text-text"
                 )}
               >
@@ -214,7 +214,7 @@ export function BibleBrowser({ lumen, hasBibleTranslations, visibleBibleBooks }:
             key={tab.id}
             onClick={() => setActiveToolTab(tab.id)}
             className={cx(
-              "flex-none h-6 px-2.5 rounded-full border text-[11px] cursor-pointer mb-2",
+              "flex-none h-6 px-2.5 border text-[11px] cursor-pointer mb-2",
               activeToolTab === tab.id ? "border-accent bg-accent-soft text-text font-semibold" : "border-border bg-panel2 text-muted"
             )}
           >

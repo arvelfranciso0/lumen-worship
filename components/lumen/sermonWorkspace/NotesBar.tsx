@@ -16,7 +16,7 @@ export function NotesBar({ editor }: { editor: SermonEditor }) {
           onChange={(changeEvent) => set({ label: changeEvent.target.value })}
           placeholder="Slide name (only you see this)"
           aria-label="Slide name"
-          className="w-56 h-6 px-1.5 rounded-1.25 border border-transparent bg-transparent text-[11.5px] text-muted outline-none hover:border-border focus:border-accent focus:text-text"
+          className="w-56 h-6 px-1.5 border border-transparent bg-transparent text-[11.5px] text-muted outline-none hover:border-border focus:border-accent focus:text-text"
         />
         {section.caption !== undefined && !section.textBoxes && (
           <input
@@ -24,7 +24,7 @@ export function NotesBar({ editor }: { editor: SermonEditor }) {
             onChange={(changeEvent) => set({ caption: changeEvent.target.value })}
             placeholder="Reference line under the text"
             aria-label="Reference line"
-            className="flex-1 min-w-0 h-6 px-1.5 rounded-1.25 border border-border bg-panel2 text-[11.5px] text-text outline-none focus:border-accent"
+            className="flex-1 min-w-0 h-6 px-1.5 border border-border bg-panel2 text-[11.5px] text-text outline-none focus:border-accent"
           />
         )}
       </div>

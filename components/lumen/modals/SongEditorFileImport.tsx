@@ -22,13 +22,13 @@ export function SongEditorFileImport({
       <div className="flex gap-2">
         <InteractiveButton
           onClick={() => fileRef.current?.click()}
-          className="flex-1 h-9 rounded-2.25 border border-dashed border-border2 bg-transparent text-[12.5px] text-muted cursor-pointer hover:border-accent hover:text-accent"
+          className="flex-1 h-9 border border-dashed border-border2 bg-transparent text-[12.5px] text-muted cursor-pointer hover:border-accent hover:text-accent"
         >
           Choose .txt file to prefill…
         </InteractiveButton>
         <InteractiveButton
           onClick={downloadSampleSongFile}
-          className="h-9 px-3 rounded-2.25 border border-border2 bg-transparent text-[12.5px] text-muted cursor-pointer hover:border-accent hover:text-accent"
+          className="h-9 px-3 border border-border2 bg-transparent text-[12.5px] text-muted cursor-pointer hover:border-accent hover:text-accent"
         >
           Download sample .txt
         </InteractiveButton>

@@ -18,12 +18,12 @@ import { DeleteIcon, DuplicateSlideIcon, NewSlideIcon } from "../../workspace/ri
 function LayoutPicture({ lumen, editor, layoutId, master }: { lumen: UseLumen; editor: SermonEditor; layoutId: SlideLayoutId; master: SlideMaster }) {
   const layout = SLIDE_LAYOUTS.find((candidate) => candidate.id === layoutId);
   return (
-    <span className="relative flex-none w-16 rounded-1 overflow-hidden border border-border2">
+    <span className="relative flex-none w-16 overflow-hidden border border-border2">
       <SlidePicture lumen={lumen} display={editor.display} section={slideFromMaster(layoutId, "", master)} slideFit="fit" className="w-full" />
       {layout?.boxes.map((box, boxIndex) => (
         <span
           key={boxIndex}
-          className="absolute rounded-0.5 border border-dashed opacity-70"
+          className="absolute border border-dashed opacity-70"
           style={{ left: box.x + "%", top: box.y + "%", width: box.w + "%", height: box.h + "%", borderColor: (box.bold ? master.title : master.body).color }}
         />
       ))}
@@ -47,7 +47,7 @@ function TemplateSlideChoices({ lumen, editor, template, close }: { lumen: UseLu
             onClick={() => { editor.insertSlides([template.build(details)[slideIndex]]); close(); }}
             className="group flex flex-col gap-1 p-0 border-none bg-transparent text-left cursor-pointer min-w-0"
           >
-            <span className="block rounded-1 overflow-hidden border border-border2 group-hover:border-accent">
+            <span className="block overflow-hidden border border-border2 group-hover:border-accent">
               <SlidePicture lumen={lumen} display={editor.display} section={slide} slideFit="fit" className="w-full" />
             </span>
             <span className="text-[11.5px] text-muted truncate group-hover:text-text">{slide.label}</span>

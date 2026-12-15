@@ -27,7 +27,7 @@ export function SongEditorLyricsField({
           onChange={(changeEvent) => onLyricsTextChange(changeEvent.target.value)}
           rows={rows}
           placeholder={"Verse 1\nAmazing grace, how sweet the sound\nThat saved a wretch like me\n\nChorus\n..."}
-          className="w-full p-2.5 rounded-2 border border-border bg-panel2 text-text text-[13px] leading-normal resize-y outline-none font-[inherit]"
+          className="w-full p-2.5 border border-border bg-panel2 text-text text-[13px] leading-normal resize-y outline-none font-[inherit]"
         />
       </div>
 

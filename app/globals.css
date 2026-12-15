@@ -29,16 +29,6 @@
   --font-impact: Impact, Haettenschweiler, sans-serif;
 }
 
-/* Numeric border-radius utilities (rounded-2, rounded-2.25, rounded-1.5, ...)
-   on the same 4px-per-step scale as Tailwind's spacing utilities. Tailwind v4
-   ships only named radii (rounded-sm/xl/full/...) plus arbitrary values, so
-   without this every numeric `rounded-*` class in the app silently produced no
-   CSS at all — square corners everywhere. Named and arbitrary forms still
-   resolve through Tailwind's own built-ins. */
-@utility rounded-* {
-  border-radius: --spacing(--value(number));
-}
-
 @theme inline {
   --color-bg: var(--bg);
   --color-panel: var(--panel);
@@ -140,7 +130,6 @@ a:hover {
 }
 ::-webkit-scrollbar-thumb {
   background: var(--border2);
-  border-radius: 9px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;

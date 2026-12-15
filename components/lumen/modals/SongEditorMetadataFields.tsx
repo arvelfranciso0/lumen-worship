@@ -2,7 +2,7 @@
 
 import { cx } from "../cx";
 
-const fieldClass = "h-9 px-2.5 rounded-2 border border-border bg-panel2 text-text text-[13px] outline-none";
+const fieldClass = "h-9 px-2.5 border border-border bg-panel2 text-text text-[13px] outline-none";
 
 // Title/artist/key/bpm/category/tags/CCLI text fields.
 export function SongEditorMetadataFields({

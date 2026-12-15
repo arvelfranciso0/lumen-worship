@@ -143,7 +143,7 @@ export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
               title={isPresenting
                 ? "Only you see this. Select a slide, then press Go live to put it on screen."
                 : "Nothing is on screen yet. Select a slide, then press Present to start from it."}
-              className="h-5.5 px-2 inline-flex items-center rounded-full border border-border2 bg-panel2 text-[10.5px] font-semibold tracking-[.06em] uppercase text-muted"
+              className="h-5.5 px-2 inline-flex items-center border border-border2 bg-panel2 text-[10.5px] font-semibold tracking-[.06em] uppercase text-muted"
             >
               {isPresenting ? "Preview · not on screen" : "Not presenting"}
             </span>
@@ -161,7 +161,7 @@ export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
               title={isPresenting
                 ? "Put the selected slide (" + ((pickedSlideIndex ?? 0) + 1) + ") on screen (Enter)"
                 : "Start presenting from the selected slide (" + ((pickedSlideIndex ?? 0) + 1) + ") (F5)"}
-              className="h-6.5 px-2.5 rounded-1.75 border-none bg-accent text-[12px] font-semibold text-white cursor-pointer hover:brightness-110 disabled:opacity-40 disabled:cursor-default"
+              className="h-6.5 px-2.5 border-none bg-accent text-[12px] font-semibold text-white cursor-pointer hover:brightness-110 disabled:opacity-40 disabled:cursor-default"
             >
               {isPresenting ? "Go live" : "Present"}
             </button>
@@ -209,14 +209,14 @@ export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
                     onDragEnd={() => setDraggedIndex(null)}
                     onClick={() => (isPreview ? pickViewSlide(index) : goLiveFromView(index))}
                     className={cx(
-                      "group relative rounded-2.5 cursor-pointer bg-panel border",
+                      "group relative cursor-pointer bg-panel border",
                       isLive ? "border-accent shadow-[0_0_0_3px_var(--accent-soft)]" : isPicked ? "border-accent border-dashed" : "border-border",
                       draggedIndex === index && "opacity-40"
                     )}
                   >
                     <div
                       className={cx(
-                        "flex items-center gap-1.5 p-[5px_9px_6px] text-[11px] rounded-t-[9px]",
+                        "flex items-center gap-1.5 p-[5px_9px_6px] text-[11px]",
                         isLive ? "text-accent" : "text-muted",
                         slideSectionColor && "font-semibold"
                       )}
@@ -237,7 +237,7 @@ export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
                             if (keyEvent.key === "Enter") commitSlideRename();
                             if (keyEvent.key === "Escape") setRenamingSlideIndex(null);
                           }}
-                          className="flex-1 min-w-0 h-5 px-1 rounded-1 border border-accent bg-panel2 text-[11px] font-normal text-text outline-none"
+                          className="flex-1 min-w-0 h-5 px-1 border border-accent bg-panel2 text-[11px] font-normal text-text outline-none"
                         />
                       ) : (
                         <span className="flex-1 min-w-0 truncate">{slide.label}</span>
@@ -311,7 +311,7 @@ export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
                     </div>
                     {/* Scales the thumbnail to match the output's aspect ratio. */}
                     <div
-                      className="relative rounded-b-[9px] overflow-hidden"
+                      className="relative overflow-hidden"
                       style={{ aspectRatio: outputAspectRatio, containerType: "size" }}
                     >
                       <SlideCardPicture
@@ -360,7 +360,7 @@ export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
                 <button
                   onClick={() => addStandbySlide(standbyScope.lineupId, standbyScope.entryId, BLANK_LOOK.id)}
                   title="Add a blank slide"
-                  className="flex flex-col rounded-2.5 border border-dashed border-border2 bg-transparent p-0 cursor-pointer text-muted transition-colors hover:text-accent hover:border-accent"
+                  className="flex flex-col border border-dashed border-border2 bg-transparent p-0 cursor-pointer text-muted transition-colors hover:text-accent hover:border-accent"
                 >
                   <span className="block h-6.5" aria-hidden="true" />
                   <span

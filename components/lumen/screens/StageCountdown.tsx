@@ -11,8 +11,8 @@ import {
 
 const PRESET_MINUTES = [1, 3, 5, 10, 20, 30];
 const BUTTON_CLASS =
-  "h-8 px-2.5 rounded-2 border border-border bg-panel2 text-[12px] text-muted cursor-pointer transition-colors hover:text-text disabled:opacity-40 disabled:cursor-default";
-const FIELD_CLASS = "h-8 px-2 rounded-2 border border-border bg-panel2 text-[12.5px] text-text outline-none focus:border-accent";
+  "h-8 px-2.5 border border-border bg-panel2 text-[12px] text-muted cursor-pointer transition-colors hover:text-text disabled:opacity-40 disabled:cursor-default";
+const FIELD_CLASS = "h-8 px-2 border border-border bg-panel2 text-[12.5px] text-text outline-none focus:border-accent";
 
 // Starts, pauses and sets the countdown shown by every stage screen's Countdown piece.
 export function StageCountdown({ timer, patch, hasCountdownPiece }: { timer: StageTimer; patch: UseLumen["patch"]; hasCountdownPiece: boolean }) {
@@ -42,7 +42,7 @@ export function StageCountdown({ timer, patch, hasCountdownPiece }: { timer: Sta
 
   return (
     <div className="flex flex-col gap-2" onKeyDown={(keyEvent) => keyEvent.stopPropagation()}>
-      <div className="flex items-center gap-3 p-[8px_12px] rounded-2 border border-border bg-panel2">
+      <div className="flex items-center gap-3 p-[8px_12px] border border-border bg-panel2">
         <span
           className="text-[26px] font-semibold leading-none tabular-nums tracking-[-0.01em]"
           style={{ color: timerTone === "normal" ? undefined : TIMER_TONE_COLORS[timerTone] }}
@@ -78,7 +78,7 @@ export function StageCountdown({ timer, patch, hasCountdownPiece }: { timer: Sta
             onClick={() => setMinutes(minutes)}
             aria-pressed={idle && timer.durationMs === minutes * 60_000}
             className={cx(
-              "h-7 px-2.5 rounded-full border text-[11.5px] cursor-pointer",
+              "h-7 px-2.5 border text-[11.5px] cursor-pointer",
               idle && timer.durationMs === minutes * 60_000
                 ? "border-accent bg-accent-soft text-accent font-semibold"
                 : "border-border bg-transparent text-muted hover:text-text"
@@ -138,7 +138,7 @@ export function CountdownChip({ timer, patch }: { timer: StageTimer; patch: UseL
       }))}
       title={running ? "Stage countdown: click to pause" : "Stage countdown is paused: click to resume"}
       className={cx(
-        "flex-none h-5.5 px-2 rounded-full border border-border2 bg-panel2 font-mono text-[11px] font-semibold tabular-nums cursor-pointer hover:border-accent",
+        "flex-none h-5.5 px-2 border border-border2 bg-panel2 font-mono text-[11px] font-semibold tabular-nums cursor-pointer hover:border-accent",
         !running && "opacity-60"
       )}
       style={{ color: timerTone === "normal" ? undefined : TIMER_TONE_COLORS[timerTone] }}

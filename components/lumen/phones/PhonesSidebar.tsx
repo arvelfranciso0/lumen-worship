@@ -15,7 +15,7 @@ export function PhonesSidebar({ lumen }: { lumen: UseLumen }) {
 
   return (
     <div className="flex-1 min-h-0 overflow-y-auto p-[12px_14px] flex flex-col gap-6">
-      <div className="flex items-center gap-2.5 p-[9px_10px] rounded-2.25 border border-border bg-panel2">
+      <div className="flex items-center gap-2.5 p-[9px_10px] border border-border bg-panel2">
         <span className="flex-1 min-w-0">
           <span className="block text-[12.5px] font-medium">Phone remote</span>
           <span className="block text-[11px] text-muted">{remoteStatus.running ? "On — phones can connect" : "Off"}</span>
@@ -39,7 +39,7 @@ export function PhonesSidebar({ lumen }: { lumen: UseLumen }) {
                 onClick={() => patch({ phonesView: pairing.id })}
                 aria-current={selected ? "true" : undefined}
                 className={cx(
-                  "w-full flex items-center gap-2.5 p-[7px_10px] rounded-2.25 border text-left cursor-pointer transition-colors",
+                  "w-full flex items-center gap-2.5 p-[7px_10px] border text-left cursor-pointer transition-colors",
                   selected ? "border-accent bg-accent-soft" : "border-transparent bg-transparent hover:bg-panel2"
                 )}
               >
@@ -58,7 +58,7 @@ export function PhonesSidebar({ lumen }: { lumen: UseLumen }) {
             onClick={() => patch({ phonesView: null })}
             aria-current={selectedPairingId === null ? "true" : undefined}
             className={cx(
-              "h-8 px-3 mt-1 rounded-2 border border-dashed text-[12px] text-left cursor-pointer",
+              "h-8 px-3 mt-1 border border-dashed text-[12px] text-left cursor-pointer",
               selectedPairingId === null ? "border-accent text-text bg-accent-soft" : "border-border2 bg-transparent text-muted hover:text-text hover:border-accent"
             )}
           >
@@ -74,7 +74,7 @@ export function PhonesSidebar({ lumen }: { lumen: UseLumen }) {
           <select
             value={remoteStatus.address ?? ""}
             onChange={(changeEvent) => electronRemote.setAddress(changeEvent.target.value).catch(() => {})}
-            className="h-8 px-2 rounded-2 border border-border bg-panel2 text-[12px] text-text"
+            className="h-8 px-2 border border-border bg-panel2 text-[12px] text-text"
           >
             {remoteStatus.addresses.map((entry) => (
               <option key={entry.address} value={entry.address}>{entry.adapterName} — {entry.address}</option>

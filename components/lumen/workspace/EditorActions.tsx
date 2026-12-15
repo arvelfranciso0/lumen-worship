@@ -10,7 +10,7 @@ export function EditorSaveButton({ onClick, saved, tourId }: { onClick: () => vo
       onClick={onClick}
       disabled={saved}
       title={saved ? "Everything is saved" : "Save your changes (Ctrl+S)"}
-      className="h-7 px-3.5 rounded-2 border-none bg-accent text-white text-[12px] font-semibold cursor-pointer disabled:bg-panel2 disabled:text-muted disabled:font-medium disabled:cursor-default"
+      className="h-7 px-3.5 border-none bg-accent text-white text-[12px] font-semibold cursor-pointer disabled:bg-panel2 disabled:text-muted disabled:font-medium disabled:cursor-default"
     >
       {saved ? "Saved" : "Save"}
     </button>
@@ -23,7 +23,7 @@ export function EditorSecondaryButton({ onClick, children, title }: { onClick: (
     <button
       onClick={onClick}
       title={title}
-      className="h-7 px-3 rounded-2 border border-border bg-panel text-[12px] text-muted cursor-pointer hover:text-text"
+      className="h-7 px-3 border border-border bg-panel text-[12px] text-muted cursor-pointer hover:text-text"
     >
       {children}
     </button>

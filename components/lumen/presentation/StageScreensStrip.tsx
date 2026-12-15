@@ -42,7 +42,7 @@ function ScreenTile({ name, status, blanked, overlay = false, onOpen, onToggleBl
           title={blankTitle}
           aria-label={blankTitle}
           className={cx(
-            "flex-none h-5 px-1.5 rounded-1.5 border bg-transparent text-[10px] cursor-pointer transition-colors",
+            "flex-none h-5 px-1.5 border bg-transparent text-[10px] cursor-pointer transition-colors",
             blanked ? "border-warn text-warn" : "border-border text-muted hover:text-text"
           )}
         >

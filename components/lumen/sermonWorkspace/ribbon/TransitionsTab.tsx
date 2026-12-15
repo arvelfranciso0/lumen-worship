@@ -25,17 +25,17 @@ function TransitionTile({ label, title, animation, active, durationMs, onPick }:
       onMouseLeave={() => setHovered(false)}
       aria-pressed={active}
       className={cx(
-        "flex-none h-full w-15 flex flex-col items-center justify-center gap-1 rounded-1.5 border cursor-pointer text-[11px]",
+        "flex-none h-full w-15 flex flex-col items-center justify-center gap-1 border cursor-pointer text-[11px]",
         active ? "border-accent bg-accent-soft text-accent font-semibold" : "border-transparent bg-transparent text-text hover:bg-raise"
       )}
     >
-      <span className="w-10 h-6.5 rounded-1 overflow-hidden border border-border flex items-center justify-center bg-[linear-gradient(135deg,#241a45,#16233f)]">
+      <span className="w-10 h-6.5 overflow-hidden border border-border flex items-center justify-center bg-[linear-gradient(135deg,#241a45,#16233f)]">
         <span
           className="flex flex-col gap-0.5 items-center"
           style={animating ? { animation: animation + " " + (durationMs + PREVIEW_PAUSE_MS) + "ms ease-in-out infinite" } : undefined}
         >
-          <span className="w-4.5 h-0.5 rounded-0.5 bg-white" />
-          <span className="w-3 h-0.5 rounded-0.5 bg-white opacity-80" />
+          <span className="w-4.5 h-0.5 bg-white" />
+          <span className="w-3 h-0.5 bg-white opacity-80" />
         </span>
       </span>
       {label}

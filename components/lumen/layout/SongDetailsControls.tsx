@@ -12,10 +12,10 @@ import type { UseLumen } from "../useLumen";
 import type { MenuEntry } from "../sermonWorkspace/ContextMenu";
 
 const SONG_MENU_ITEM_CLASS =
-  "flex items-center gap-2.5 w-full p-[7px_9px] rounded-2 border-none bg-transparent text-left text-[12.5px] text-text cursor-pointer hover:bg-panel2";
+  "flex items-center gap-2.5 w-full p-[7px_9px] border-none bg-transparent text-left text-[12.5px] text-text cursor-pointer hover:bg-panel2";
 
 const TRANSPOSE_BUTTON_CLASS =
-  "w-5 h-5 flex items-center justify-center rounded-1 border border-border bg-panel2 p-0 cursor-pointer text-muted text-[12px] leading-none hover:text-text";
+  "w-5 h-5 flex items-center justify-center border border-border bg-panel2 p-0 cursor-pointer text-muted text-[12px] leading-none hover:text-text";
 
 function DetailRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -101,7 +101,7 @@ export function SongDetailsDropdown({ lumen }: { lumen: UseLumen }) {
                 aria-pressed={state.showChords}
                 title="Show chords on the slide cards (never on the audience screen)"
                 className={cx(
-                  "h-5 px-2 rounded-1 border text-[11.5px] cursor-pointer",
+                  "h-5 px-2 border text-[11.5px] cursor-pointer",
                   state.showChords ? "border-accent bg-accent-soft text-accent" : "border-border bg-panel2 text-muted hover:text-text"
                 )}
               >

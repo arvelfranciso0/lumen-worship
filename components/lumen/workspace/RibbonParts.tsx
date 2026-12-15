@@ -36,10 +36,10 @@ type RibbonButtonProps = {
 export const ribbonButtonClass = (large: boolean, active: boolean, iconOnly = false) => cx(
   "flex-none border-none cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-default",
   large
-    ? "h-full min-w-13 max-w-20 px-1.5 flex flex-col items-center justify-center gap-1 rounded-1.5 text-[11px] leading-tight text-center"
+    ? "h-full min-w-13 max-w-20 px-1.5 flex flex-col items-center justify-center gap-1 text-[11px] leading-tight text-center"
     : iconOnly
-      ? "h-6.5 w-6.5 flex items-center justify-center rounded-1.25 text-[12.5px]"
-      : "h-6.5 px-1.5 flex items-center gap-1.5 rounded-1.25 text-[11.5px] whitespace-nowrap",
+      ? "h-6.5 w-6.5 flex items-center justify-center text-[12.5px]"
+      : "h-6.5 px-1.5 flex items-center gap-1.5 text-[11.5px] whitespace-nowrap",
   active ? "bg-accent-soft text-accent" : "bg-transparent text-text not-disabled:hover:bg-raise"
 );
 
@@ -99,7 +99,7 @@ function FloatingMenu({ anchorRef, className, close, keepFocus = false, children
         onMouseDown={keepFocus ? (mouseEvent) => {
           if (!(mouseEvent.target as Element).closest("input, select, textarea")) mouseEvent.preventDefault();
         } : undefined}
-        className={cx("fixed z-150 rounded-xl border border-border2 bg-panel shadow-app p-1.5 flex flex-col gap-0.5", className)}
+        className={cx("fixed z-150 border border-border2 bg-panel shadow-app p-1.5 flex flex-col gap-0.5", className)}
       >
         {children}
       </div>
@@ -134,7 +134,7 @@ export function RibbonMenu({ icon, label, large = false, iconOnly = false, keepF
   return (
     <div ref={anchorRef} className={cx("flex-none", large && "h-full")}>
       {onMainClick && large ? (
-        <div className={cx("h-full min-w-13 flex flex-col rounded-1.5 overflow-hidden", open && "bg-raise")}>
+        <div className={cx("h-full min-w-13 flex flex-col overflow-hidden", open && "bg-raise")}>
           <button
             onClick={onMainClick}
             disabled={disabled}
@@ -156,7 +156,7 @@ export function RibbonMenu({ icon, label, large = false, iconOnly = false, keepF
           </button>
         </div>
       ) : onMainClick ? (
-        <div className={cx("flex items-center rounded-1.25", open && "bg-raise")}>
+        <div className={cx("flex items-center", open && "bg-raise")}>
           <button
             onClick={onMainClick}
             onMouseDown={holdFocus}
@@ -164,7 +164,7 @@ export function RibbonMenu({ icon, label, large = false, iconOnly = false, keepF
             title={title ?? label}
             aria-label={label}
             aria-pressed={active || undefined}
-            className={cx(ribbonButtonClass(false, active, true), "rounded-r-none")}
+            className={cx(ribbonButtonClass(false, active, true), "")}
           >
             {icon && <span className="flex-none w-4 h-4 flex items-center justify-center">{icon}</span>}
           </button>
@@ -176,7 +176,7 @@ export function RibbonMenu({ icon, label, large = false, iconOnly = false, keepF
             aria-haspopup="menu"
             aria-label={label + " options"}
             title={label + " options"}
-            className="h-6.5 w-3.5 flex items-center justify-center rounded-r-1.25 border-none bg-transparent text-text cursor-pointer hover:bg-raise disabled:opacity-40 disabled:cursor-default"
+            className="h-6.5 w-3.5 flex items-center justify-center border-none bg-transparent text-text cursor-pointer hover:bg-raise disabled:opacity-40 disabled:cursor-default"
           >
             {arrow}
           </button>
@@ -202,7 +202,7 @@ export function RibbonMenu({ icon, label, large = false, iconOnly = false, keepF
 }
 
 export const MENU_ITEM_CLASS =
-  "w-full flex items-center gap-2.5 px-2.5 py-1.75 rounded-1.5 border-none bg-transparent text-left text-[12.5px] text-text cursor-pointer hover:bg-raise disabled:opacity-40 disabled:cursor-default";
+  "w-full flex items-center gap-2.5 px-2.5 py-1.75 border-none bg-transparent text-left text-[12.5px] text-text cursor-pointer hover:bg-raise disabled:opacity-40 disabled:cursor-default";
 
 // One row of gallery tiles plus the gap below it, in pixels; tiles are 24px high.
 const GALLERY_ROW_STEP = 27;
@@ -238,7 +238,7 @@ export function RibbonGallery({ label, columns, activeIndex, tall = false, more,
   const arrowClass = "flex-1 w-4 flex items-center justify-center border-none bg-transparent text-[8px] text-muted cursor-pointer hover:bg-raise hover:text-text";
 
   return (
-    <div ref={galleryRef} className="h-[57px] flex rounded-1.5 border border-border bg-panel overflow-hidden">
+    <div ref={galleryRef} className="h-[57px] flex border border-border bg-panel overflow-hidden">
       <div ref={listRef} className="h-full overflow-y-auto overflow-x-hidden p-0.5 snap-y snap-mandatory scroll-p-0.5 [scrollbar-width:none]">
         <div className="grid gap-0.75" style={{ gridTemplateColumns: "repeat(" + columns + ", auto)" }}>{children}</div>
       </div>

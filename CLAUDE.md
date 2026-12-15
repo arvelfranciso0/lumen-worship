@@ -407,6 +407,10 @@ in `state.layoutSizes` and persist through the same `prefs` mechanism described 
 
 - Libraries are allowed. Add a well-maintained npm package when it saves real work or handles a
   file format properly (e.g. PDF, `.docx`, `.pptx`, zip), instead of hand-rolling it. Existing
+- Square corners everywhere: no `rounded-*` classes or `border-radius` on boxes, buttons, inputs, menus, cards or
+  screen pictures, in the app and in the phone and stage pages. Only true circles stay round (`rounded-full` /
+  `50%` on status dots, switch knobs, round handles, swatches and round icon buttons).
+
   hand-rolled pieces (`cx.ts`, the Bible XML parser, the raw `indexedDB` wrapper) can stay as they are.
 
 - No single-letter variable/parameter names (`i`, `s`, `v`, etc.) — use descriptive names

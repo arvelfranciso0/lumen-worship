@@ -104,13 +104,13 @@ function MonitorTile({
       aria-pressed={selected}
       aria-label={label + (tag ? ", " + tag : "") + (selected ? ", selected" : "")}
       className={cx(
-        "group flex flex-col items-center gap-1.5 w-34 p-2 rounded-xl border-2 bg-transparent cursor-pointer disabled:cursor-not-allowed disabled:opacity-50",
+        "group flex flex-col items-center gap-1.5 w-34 p-2 border-2 bg-transparent cursor-pointer disabled:cursor-not-allowed disabled:opacity-50",
         selected ? "border-accent bg-accent-soft" : "border-transparent enabled:hover:bg-raise"
       )}
     >
       <span
         className={cx(
-          "relative w-full aspect-video rounded-1.5 border-2 flex items-center justify-center",
+          "relative w-full aspect-video border-2 flex items-center justify-center",
           selected ? "border-accent bg-accent/15" : "border-border2 bg-panel"
         )}
       >
@@ -161,7 +161,7 @@ function SummaryLine({ summary }: { summary: Summary }) {
     <div
       role="status"
       className={cx(
-        "flex items-center gap-2 p-[9px_12px] rounded-2 text-[12.5px]",
+        "flex items-center gap-2 p-[9px_12px] text-[12.5px]",
         summary.tone === "live" && "bg-ok/10 text-ok",
         summary.tone === "ready" && "bg-accent-soft text-text",
         summary.tone === "idle" && "bg-panel text-muted",
@@ -247,7 +247,7 @@ function StageOutputBar({ lumen, screen, actions }: { lumen: UseLumen; screen: S
     : placementSummary(lumen, screen, target, !!openWindow, sharedWith);
 
   return (
-    <section className="flex flex-col rounded-xl border border-border bg-panel2">
+    <section className="flex flex-col border border-border bg-panel2">
       <div className="flex items-center gap-2 flex-wrap p-[10px_12px] border-b border-border">
         <span className="text-[13px] font-semibold">Where the team sees it</span>
         <span className="flex-1" />
@@ -321,7 +321,7 @@ function StageOutputBar({ lumen, screen, actions }: { lumen: UseLumen; screen: S
             <div className="flex gap-3 items-center max-sm:flex-col max-sm:items-start">
               {network.qrDataUrl && (
                 // eslint-disable-next-line @next/next/no-img-element -- local data URL
-                <img src={network.qrDataUrl} alt={"QR code for " + screen.name} className="w-24 h-24 flex-none rounded-2 bg-white p-1" />
+                <img src={network.qrDataUrl} alt={"QR code for " + screen.name} className="w-24 h-24 flex-none bg-white p-1" />
               )}
               <div className="min-w-0 flex flex-col gap-2">
                 <div className="text-[12.5px] text-muted">Scan the code or type the link into a browser on the same Wi-Fi. Double-click the page for full screen.</div>
@@ -381,7 +381,7 @@ function StageScreenPanel({ lumen, screen, actions }: { lumen: UseLumen; screen:
           onChange={(changeEvent) => updateScreen((current) => ({ ...current, name: changeEvent.target.value.slice(0, 40) }))}
           onKeyDown={(keyEvent) => keyEvent.stopPropagation()}
           aria-label="Screen name"
-          className="flex-1 min-w-40 h-8 px-3 rounded-2 border border-border bg-panel2 text-[13px] font-semibold outline-none focus:border-accent"
+          className="flex-1 min-w-40 h-8 px-3 border border-border bg-panel2 text-[13px] font-semibold outline-none focus:border-accent"
         />
         {!overlay && (
           <label className="flex items-center gap-1.5 text-[12px] text-muted">
@@ -390,7 +390,7 @@ function StageScreenPanel({ lumen, screen, actions }: { lumen: UseLumen; screen:
               type="color"
               value={screen.background}
               onChange={(changeEvent) => updateScreen((current) => ({ ...current, background: changeEvent.target.value }))}
-              className="w-9 h-8 rounded-1.5 border border-border bg-panel2 p-0.5 cursor-pointer"
+              className="w-9 h-8 border border-border bg-panel2 p-0.5 cursor-pointer"
             />
           </label>
         )}
@@ -404,7 +404,7 @@ function StageScreenPanel({ lumen, screen, actions }: { lumen: UseLumen; screen:
           onClick={deleteScreen}
           title="Delete screen"
           aria-label="Delete screen"
-          className="w-8 h-8 flex items-center justify-center rounded-2 border border-border bg-panel2 text-muted cursor-pointer hover:text-danger"
+          className="w-8 h-8 flex items-center justify-center border border-border bg-panel2 text-muted cursor-pointer hover:text-danger"
         >
           <TrashIcon className="w-4 h-4" />
         </button>
@@ -463,7 +463,7 @@ function AudiencePanel({ lumen }: { lumen: UseLumen }) {
         onKeyDown={(keyEvent) => keyEvent.stopPropagation()}
         placeholder={DEFAULT_AUDIENCE_NAME}
         aria-label="Screen name"
-        className="w-full max-w-90 h-8 px-3 rounded-2 border border-border bg-panel2 text-[13px] font-semibold outline-none focus:border-accent placeholder:text-faint"
+        className="w-full max-w-90 h-8 px-3 border border-border bg-panel2 text-[13px] font-semibold outline-none focus:border-accent placeholder:text-faint"
       />
       <div className="flex gap-5 max-lg:flex-col">
         <div className="flex-1 min-w-0 flex flex-col gap-2">
@@ -491,7 +491,7 @@ function AudiencePanel({ lumen }: { lumen: UseLumen }) {
           </div>
         </div>
         <div className="w-80 flex-none flex flex-col gap-4 max-lg:w-full">
-          <div className="flex items-center gap-3 p-3 rounded-xl border border-border bg-panel2">
+          <div className="flex items-center gap-3 p-3 border border-border bg-panel2">
             <span className="flex-1 min-w-0">
               <span className="block text-[13.5px] font-semibold truncate">{audienceDisplayName(state.audienceName)}</span>
               <StatusChip status={status} />
@@ -506,7 +506,7 @@ function AudiencePanel({ lumen }: { lumen: UseLumen }) {
 
           <div className="flex flex-col gap-1.5">
             <div className={SECTION_TITLE_CLASS}>What shows</div>
-            <div className="rounded-xl border border-border bg-panel2 divide-y divide-border">
+            <div className="border border-border bg-panel2 divide-y divide-border">
               {AUDIENCE_LAYERS.map((layer) => (
                 <div key={layer.key} className="flex items-center gap-3 p-[9px_12px]">
                   <span className="flex-1 min-w-0">
@@ -525,7 +525,7 @@ function AudiencePanel({ lumen }: { lumen: UseLumen }) {
             </div>
           </div>
 
-          <div className="flex items-center gap-3 p-3 rounded-xl border border-border bg-panel2">
+          <div className="flex items-center gap-3 p-3 border border-border bg-panel2">
             <span className="flex-1 min-w-0">
               <span className="block text-[13px] font-medium">Compatibility mode</span>
               <span className="block text-[11.5px] text-muted mt-0.5 leading-normal">
@@ -539,7 +539,7 @@ function AudiencePanel({ lumen }: { lumen: UseLumen }) {
         </div>
       </div>
 
-      <section className="flex flex-col rounded-xl border border-border bg-panel2">
+      <section className="flex flex-col border border-border bg-panel2">
         <div className="flex items-center gap-2 flex-wrap p-[10px_12px] border-b border-border">
           <span className="text-[13px] font-semibold">Where the congregation sees it</span>
           <span className="text-[11.5px] text-muted">Pick every screen the congregation can see. They all show the same thing.</span>
@@ -584,7 +584,7 @@ function ScreenCard({
   title: string; kind: string; status: ScreenStatus; onOpen: () => void; preview: React.ReactNode; actions: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col rounded-xl border border-border bg-panel2 overflow-hidden">
+    <div className="flex flex-col border border-border bg-panel2 overflow-hidden">
       <button onClick={onOpen} className="flex flex-col gap-2 p-2.5 border-none bg-transparent text-left cursor-pointer hover:bg-raise" aria-label={"Open " + title}>
         <div className="flex items-center gap-2 min-w-0">
           <span className="text-[13px] font-semibold truncate">{title}</span>
@@ -668,7 +668,7 @@ function Overview({ lumen, actions }: { lumen: UseLumen; actions: ReturnType<typ
         );
       })}
       {state.stageScreens.length === 0 && (
-        <div className="flex flex-col justify-center gap-1.5 p-4 rounded-xl border border-dashed border-border2 text-[12.5px] text-muted">
+        <div className="flex flex-col justify-center gap-1.5 p-4 border border-dashed border-border2 text-[12.5px] text-muted">
           <span className="text-[13.5px] font-semibold text-text">Add a stage screen</span>
           Give the worship team their own screen with lyrics, chords, what&apos;s next, a clock and your messages.
           Pick a starting layout under Stage on the left.
@@ -697,7 +697,7 @@ export function ScreensMain({ lumen }: { lumen: UseLumen }) {
         </span>
       </div>
       {actions.error && (
-        <div className="flex items-center gap-2 p-[9px_12px] rounded-2.5 border border-danger text-danger text-[12.5px]">
+        <div className="flex items-center gap-2 p-[9px_12px] border border-danger text-danger text-[12.5px]">
           <span className="flex-1">{actions.error}</span>
           <button onClick={() => actions.setError(null)} aria-label="Dismiss" className="border-none bg-transparent text-danger cursor-pointer">✕</button>
         </div>

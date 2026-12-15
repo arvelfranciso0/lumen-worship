@@ -45,7 +45,7 @@ export function LiveOutputBox({
         {isPresenting && revealTotal > 0 && (
           <span
             className={cx(
-              "flex-none text-[11px] font-medium px-2 py-0.5 rounded-full border",
+              "flex-none text-[11px] font-medium px-2 py-0.5 border",
               revealStep < revealTotal ? "border-accent/50 text-accent" : "border-border2 text-faint"
             )}
             title="Next plays the slide's animations one step at a time before moving on"
@@ -57,7 +57,7 @@ export function LiveOutputBox({
       </div>
       {/* containerType "size" scales SlideStage's contents to this box's dimensions. */}
       <div
-        className="relative w-full rounded-2xl overflow-hidden border border-border2 bg-black shadow-app flex-none"
+        className="relative w-full overflow-hidden border border-border2 bg-black shadow-app flex-none"
         style={{ aspectRatio: outputAspectRatio, containerType: "size" }}
       >
         {!isPresenting ? (
@@ -100,7 +100,7 @@ export function LiveOutputBox({
         />
         </>}
         {isPresenting && (
-          <div className="absolute top-2 left-2 flex items-center gap-1.5 p-[4px_8px] rounded-5 bg-[rgba(0,0,0,.45)] backdrop-blur">
+          <div className="absolute top-2 left-2 flex items-center gap-1.5 p-[4px_8px] bg-[rgba(0,0,0,.45)] backdrop-blur">
             <span className="w-1.5 h-1.5 rounded-full bg-danger" />
             <span className="font-mono text-[9.5px] text-white tracking-[.06em]">LIVE</span>
           </div>

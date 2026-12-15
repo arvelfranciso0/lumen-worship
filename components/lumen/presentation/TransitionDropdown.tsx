@@ -57,13 +57,13 @@ export function TransitionDropdown({ lumen }: { lumen: UseLumen }) {
                   onFocus={() => setPreviewingId(transition.id)}
                   onBlur={() => setPreviewingId((current) => (current === transition.id ? null : current))}
                   className={cx(
-                    "flex items-center gap-2.5 w-full p-1.5 rounded-2 border-none cursor-pointer text-left",
+                    "flex items-center gap-2.5 w-full p-1.5 border-none cursor-pointer text-left",
                     isActive ? "bg-accent-soft" : "bg-transparent hover:bg-panel2"
                   )}
                 >
                   <div
                     className={cx(
-                      "w-10 h-7 flex-none rounded-1.25 overflow-hidden border-2 flex items-center justify-center bg-[linear-gradient(135deg,#241a45,#16233f)]",
+                      "w-10 h-7 flex-none overflow-hidden border-2 flex items-center justify-center bg-[linear-gradient(135deg,#241a45,#16233f)]",
                       isActive ? "border-accent" : "border-border"
                     )}
                   >
@@ -71,8 +71,8 @@ export function TransitionDropdown({ lumen }: { lumen: UseLumen }) {
                       className="flex flex-col gap-0.5 items-center"
                       style={animating ? { animation: transition.animation + " " + previewCycleMs + "ms ease-in-out infinite" } : undefined}
                     >
-                      <div className="w-4.5 h-0.5 rounded-0.5 bg-white" />
-                      <div className="w-3 h-0.5 rounded-0.5 bg-white opacity-80" />
+                      <div className="w-4.5 h-0.5 bg-white" />
+                      <div className="w-3 h-0.5 bg-white opacity-80" />
                     </div>
                   </div>
                   <span className={cx("flex-1 text-[12.5px]", isActive ? "text-accent font-semibold" : "text-text")}>

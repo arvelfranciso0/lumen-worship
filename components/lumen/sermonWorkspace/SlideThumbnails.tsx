@@ -126,7 +126,7 @@ export function SlideThumbnails({ lumen, editor, header, onDropFiles }: {
         const steps = revealStepCount(slide.section);
         return (
           <div key={slide.key} className="relative">
-            {dropAt === index && <div className="absolute -top-1.25 left-6 right-0 h-0.5 rounded-full bg-accent" />}
+            {dropAt === index && <div className="absolute -top-1.25 left-6 right-0 h-0.5 bg-accent" />}
             <SlideRailItem
               number={index + 1}
               current={isCurrent}
@@ -160,7 +160,7 @@ export function SlideThumbnails({ lumen, editor, header, onDropFiles }: {
               className={cx(dragFrom !== null && (dragFrom === index || (selected && selectedSlideIndexes.includes(dragFrom))) && "opacity-40")}
               marker={steps > 0 && <span className="text-[10px] text-accent" title={"Next plays " + steps + (steps === 1 ? " animation step" : " animation steps")}>★</span>}
               overlay={live && (
-                <span className="absolute top-1 right-1 px-1 rounded-1 bg-danger text-white text-[9px] font-bold tracking-[.06em] uppercase leading-3.5">
+                <span className="absolute top-1 right-1 px-1 bg-danger text-white text-[9px] font-bold tracking-[.06em] uppercase leading-3.5">
                   Live
                 </span>
               )}
@@ -170,7 +170,7 @@ export function SlideThumbnails({ lumen, editor, header, onDropFiles }: {
           </div>
         );
       })}
-      {dropAt === slides.length && <div className="ml-6 h-0.5 rounded-full bg-accent" />}
+      {dropAt === slides.length && <div className="ml-6 h-0.5 bg-accent" />}
     </SlideRail>
   );
 }

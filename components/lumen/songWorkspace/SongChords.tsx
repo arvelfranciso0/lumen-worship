@@ -79,7 +79,7 @@ export function SongChordSheet({ sections, onGoToLyrics }: { sections: Section[]
         <div className="max-w-md text-[12.5px] leading-normal text-muted">
           Type them in Lyrics in brackets, like <code>[G]Amazing [C]grace</code>, or paste a chord sheet with the chords on the line above the words.
         </div>
-        <button onClick={onGoToLyrics} className="h-8 px-3.5 rounded-2 border border-border bg-panel text-[12.5px] text-text cursor-pointer hover:border-accent hover:text-accent">
+        <button onClick={onGoToLyrics} className="h-8 px-3.5 border border-border bg-panel text-[12.5px] text-text cursor-pointer hover:border-accent hover:text-accent">
           Go to Lyrics
         </button>
       </div>

@@ -24,7 +24,7 @@ function EffectTile({ kind, effectId, active, onPick, compact }: {
       aria-pressed={active}
       title={group.label + ": " + label}
       className={cx(
-        "flex flex-col items-center justify-center gap-0.5 rounded-1.25 border px-0.5 cursor-pointer",
+        "flex flex-col items-center justify-center gap-0.5 border px-0.5 cursor-pointer",
         compact ? "w-[78px] h-6 flex-row gap-1 justify-start px-1 snap-start" : "h-12",
         active ? "border-accent bg-accent-soft" : "border-transparent hover:border-border2 hover:bg-raise"
       )}
@@ -208,7 +208,7 @@ export function AnimationsTab({ editor, paneOpen, onTogglePane }: { editor: Serm
               value={selectedAnimation?.start ?? "click"}
               disabled={!selectedAnimation}
               onChange={(changeEvent) => selectedAnimation && update(selectedAnimation.id, (current) => setField(current, "start", changeEvent.target.value as SlideAnimation["start"]))}
-              className="w-34 h-6.5 px-1 rounded-1.25 border border-border bg-panel text-[12px] text-text"
+              className="w-34 h-6.5 px-1 border border-border bg-panel text-[12px] text-text"
             >
               {START_OPTIONS.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
             </select>

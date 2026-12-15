@@ -6,11 +6,11 @@ import type { ScreenStatus } from "./screenStatus";
 
 // Buttons, status chip and switch shared by the Screens tab's panels.
 export const BUTTON_CLASS =
-  "h-8 px-3 rounded-2 border border-border bg-panel2 text-[12.5px] text-muted cursor-pointer transition-colors hover:text-text disabled:opacity-40 disabled:cursor-default";
+  "h-8 px-3 border border-border bg-panel2 text-[12.5px] text-muted cursor-pointer transition-colors hover:text-text disabled:opacity-40 disabled:cursor-default";
 export const PRIMARY_BUTTON_CLASS =
-  "h-8 px-3.5 rounded-2 border-none bg-accent text-white text-[12.5px] font-semibold cursor-pointer hover:brightness-110 disabled:opacity-40 disabled:cursor-default";
+  "h-8 px-3.5 border-none bg-accent text-white text-[12.5px] font-semibold cursor-pointer hover:brightness-110 disabled:opacity-40 disabled:cursor-default";
 export const STOP_BUTTON_CLASS =
-  "h-8 px-3 rounded-2 border border-danger bg-transparent text-danger text-[12.5px] font-semibold cursor-pointer hover:bg-danger hover:text-white";
+  "h-8 px-3 border border-danger bg-transparent text-danger text-[12.5px] font-semibold cursor-pointer hover:bg-danger hover:text-white";
 export const SECTION_TITLE_CLASS = "text-[11px] font-semibold tracking-[.08em] uppercase text-faint";
 
 export function StatusChip({ status }: { status: ScreenStatus }) {
@@ -31,7 +31,7 @@ export function Toggle({ on, onToggle, label, disabled }: { on: boolean; onToggl
       aria-checked={on}
       aria-label={label}
       className={cx(
-        "w-11 h-6.5 flex-none rounded-5 border-none cursor-pointer p-0.75 flex disabled:opacity-40 disabled:cursor-default",
+        "w-11 h-6.5 flex-none border-none cursor-pointer p-0.75 flex disabled:opacity-40 disabled:cursor-default",
         on ? "justify-end bg-accent" : "justify-start bg-border2"
       )}
     >
@@ -77,7 +77,7 @@ export function ChoiceGroup<Value extends string>({
   options: { id: Value; label: string; style?: React.CSSProperties }[]; value: Value; onChange: (value: Value) => void; label: string;
 }) {
   return (
-    <div role="group" aria-label={label} className="flex gap-1 p-0.75 rounded-2.25 border border-border bg-panel">
+    <div role="group" aria-label={label} className="flex gap-1 p-0.75 border border-border bg-panel">
       {options.map((option) => (
         <button
           key={option.id}
@@ -85,7 +85,7 @@ export function ChoiceGroup<Value extends string>({
           aria-pressed={value === option.id}
           style={option.style}
           className={cx(
-            "h-7 px-2.5 rounded-1.75 border-none text-[12px] cursor-pointer",
+            "h-7 px-2.5 border-none text-[12px] cursor-pointer",
             value === option.id ? "bg-accent-soft text-accent font-semibold" : "bg-transparent text-muted hover:text-text"
           )}
         >
