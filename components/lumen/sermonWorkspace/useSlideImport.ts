@@ -60,21 +60,6 @@ export function useSlideImport(lumen: UseLumen, editor: SermonEditor) {
     reportFailures(stored.failed, stored.total);
   };
 
-  // Puts one picture or video behind the selected slide, keeping its text.
-  const setSlidePicture = async (files: File[]) => {
-    if (files.length === 0 || progress) return;
-    setMessage("");
-    const stored = await storePages(files.slice(0, 1));
-    const page = stored?.sections[0];
-    if (!stored || !page) { if (stored) reportFailures(stored.failed, stored.total); return; }
-    editor.updateSection((previous) => {
-      const next: Section = { ...previous, lookId: page.lookId };
-      if (page.videoPlayback) next.videoPlayback = page.videoPlayback;
-      else delete next.videoPlayback;
-      return next;
-    });
-  };
-
   // Places a picture on the selected slide as an object to move and resize, as PowerPoint's Insert Picture does.
   const insertPicture = async (files: File[]) => {
     const file = files[0];
@@ -94,7 +79,43 @@ export function useSlideImport(lumen: UseLumen, editor: SermonEditor) {
     editor.addPicture(page.lookId, ratio / outputAspectRatio);
   };
 
+  // Places a video on the selected slide as an object to move and resize; it plays once, with sound, until Playback changes it.
+  const insertVideo = async (files: File[]) => {
+    const videos = files.filter((file) => file.type.startsWith("video/"));
+    if (videos.length === 0 || progress) return;
+    setMessage("");
+    for (const file of videos) {
+      const ratio = await videoRatioOf(file);
+      const stored = await storePages([file]);
+      const page = stored?.sections[0];
+      if (!stored || !page?.lookId) { if (stored) reportFailures(stored.failed, stored.total); return; }
+      editor.addPicture(page.lookId, ratio / outputAspectRatio, { loop: false, sound: true });
+    }
+  };
+
+  // Files dropped on the slide itself: videos are placed on it, anything else becomes new slides.
+  const dropOnSlide = (files: File[]) => {
+    if (files.length > 0 && files.every((file) => file.type.startsWith("video/"))) insertVideo(files);
+    else importDesignedSlides(files);
+  };
+
   const hasBible = state.downloadedTranslations.length > 0 && bibleBooks.length > 0;
 
-  return { progress, message, clearMessage: () => setMessage(""), importDesignedSlides, setSlidePicture, insertPicture, hasBible };
+  return { progress, message, clearMessage: () => setMessage(""), importDesignedSlides, insertPicture, insertVideo, dropOnSlide, hasBible };
+}
+
+// A video's width over its height, or 16:9 when the browser can't read it.
+function videoRatioOf(file: File): Promise<number> {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const video = document.createElement("video");
+    const finish = (ratio: number) => {
+      URL.revokeObjectURL(url);
+      resolve(ratio);
+    };
+    video.preload = "metadata";
+    video.onloadedmetadata = () => finish(video.videoWidth > 0 && video.videoHeight > 0 ? video.videoWidth / video.videoHeight : 16 / 9);
+    video.onerror = () => finish(16 / 9);
+    video.src = url;
+  });
 }

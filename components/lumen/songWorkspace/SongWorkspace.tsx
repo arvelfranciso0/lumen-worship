@@ -13,7 +13,7 @@ import { AnimationsTab } from "../sermonWorkspace/ribbon/AnimationsTab";
 import { DesignTab, type ThemeChoice } from "../sermonWorkspace/ribbon/DesignTab";
 import { HomeTab } from "../sermonWorkspace/ribbon/HomeTab";
 import { InsertTab } from "../sermonWorkspace/ribbon/InsertTab";
-import { PlaybackTab } from "../sermonWorkspace/ribbon/SlideShowTab";
+import { PlaybackTab, selectedVideoBox } from "../sermonWorkspace/ribbon/SlideShowTab";
 import { TransitionsTab } from "../sermonWorkspace/ribbon/TransitionsTab";
 import { SlideImportStatus } from "../sermonWorkspace/SermonRibbon";
 import { SlideCanvas } from "../sermonWorkspace/SlideCanvas";
@@ -26,8 +26,9 @@ import { useTextFieldMenu } from "../sermonWorkspace/useTextFieldMenu";
 import { schemeOfLook, themedSections, themeIdOf } from "../song/slideThemes";
 import { sameSongStyle, SYSTEM_SONG_STYLE } from "../song/songStyle";
 import type { UseLumen } from "../useLumen";
+import { EditorSaveButton, EditorSecondaryButton } from "../workspace/EditorActions";
 import { Ribbon, type RibbonTab } from "../workspace/Ribbon";
-import { RibbonButton } from "../workspace/RibbonParts";
+import { useRegisterUndoTarget } from "../workspace/undoTarget";
 import { SlideRailHeader } from "../workspace/SlideRail";
 import { SongChordSheet, SongChordsRibbon } from "./SongChords";
 import { SongLyricsRibbon } from "./SongLyricsRibbon";
@@ -87,8 +88,9 @@ export function SongWorkspace({ lumen }: { lumen: UseLumen }) {
   }), [form.isEdit, form.song.id, form.sections, setSlides, slideIndex, patch, display]);
   const editor = useSlideEditor(source);
   const slideImport = useSlideImport(lumen, editor);
-  const history = { undo: form.undo, redo: form.redo };
+  const history = { undo: () => { editor.flush(); form.undo(); }, redo: () => { editor.flush(); form.redo(); } };
   useSermonShortcuts(lumen, editor, slideImport, rootRef, history);
+  useRegisterUndoTarget({ ...history, canUndo: form.canUndo || editor.hasPendingEdits, canRedo: form.canRedo && !editor.hasPendingEdits });
 
   // Lets the app's tab bar ask before leaving with unsaved changes.
   useEffect(() => {
@@ -97,7 +99,7 @@ export function SongWorkspace({ lumen }: { lumen: UseLumen }) {
   });
 
   const look = slideLookOf(lumen, display, editor.section);
-  const hasVideo = !!editor.section?.lookId && isCustomBackground(look) && look.mediaType === "video";
+  const hasVideo = (!!editor.section?.lookId && isCustomBackground(look) && look.mediaType === "video") || !!selectedVideoBox(editor);
   const tabs = hasVideo ? [...TABS.slice(0, -1), PLAYBACK_TAB, TABS[TABS.length - 1]] : TABS;
   const tab = tabs.some((candidate) => candidate.id === state.songEditorTab) ? state.songEditorTab : "home";
   const editingSlides = tab !== "lyrics" && tab !== "chords" && tab !== "templates";
@@ -111,8 +113,12 @@ export function SongWorkspace({ lumen }: { lumen: UseLumen }) {
   };
   // Present (and F5) saves the song, then shows it from its first slide.
   const saveAndPresent = () => {
-    if (lumen.isPresenting || !save()) return;
-    patch((previousState) => ({ idx: 0, reveal: { key: "", step: 0 }, mode: previousState.mode === "bible" ? "songs" : previousState.mode }));
+    if (lumen.isPresenting) return;
+    const songId = save();
+    if (!songId) return;
+    // Keeps the lineup it was opened from, so Next carries on through that lineup.
+    const shown = lumen.view ?? lumen.liveTarget;
+    lumen.goLive(shown.kind === "song" && shown.songId === songId ? { ...shown, slideIndex: undefined } : { kind: "song", songId }, 0);
     lumen.startPresenting();
   };
   useRegisterPresentTarget("Save this song and present it from the start (F5)", saveAndPresent);
@@ -168,21 +174,8 @@ export function SongWorkspace({ lumen }: { lumen: UseLumen }) {
         onSelect={selectTab}
         actions={(
           <>
-            <RibbonButton iconOnly label="Undo" icon={<span className="text-[15px] leading-none">↶</span>} disabled={!form.canUndo} onClick={() => { editor.flush(); form.undo(); }} title="Undo (Ctrl+Z)" />
-            <RibbonButton iconOnly label="Redo" icon={<span className="text-[15px] leading-none">↷</span>} disabled={!form.canRedo} onClick={() => { editor.flush(); form.redo(); }} title="Redo (Ctrl+Y)" />
-            <button
-              onClick={cancel}
-              className="h-7 px-3 rounded-2 border border-border bg-panel text-[12px] text-muted cursor-pointer hover:text-text"
-            >
-              {form.notice ? "Close" : "Cancel"}
-            </button>
-            <button
-              data-tour="song-editor-save"
-              onClick={save}
-              className="h-7 px-3.5 rounded-2 border-none bg-accent text-white text-[12px] font-semibold cursor-pointer"
-            >
-              Save
-            </button>
+            <EditorSecondaryButton onClick={cancel}>{form.notice ? "Close" : "Cancel"}</EditorSecondaryButton>
+            <EditorSaveButton onClick={save} tourId="song-editor-save" />
           </>
         )}
       >
@@ -243,7 +236,7 @@ export function SongWorkspace({ lumen }: { lumen: UseLumen }) {
             const files = [...dropEvent.dataTransfer.files];
             if (!editingSlides || files.length === 0) return;
             dropEvent.preventDefault();
-            slideImport.importDesignedSlides(files);
+            slideImport.dropOnSlide(files);
           }}
         >
           {tab === "lyrics" && (

@@ -5,6 +5,7 @@ import { getRepository } from "@/lib/repository";
 import { normalizeBibleLanguage } from "../../../electron/bibleXml.js";
 import { DEFAULT_LAYOUT_SIZES } from "../data";
 import { generateVideoPoster } from "../media/backgroundMedia";
+import { withNewRemotePermissions } from "../electron-bridges/electronRemote";
 import { resolveTourSeenOnHydrate, type LumenState } from "../lumenState";
 import { migrateOutputDisplayId } from "../screens/presentPlan";
 import { unusedSlideDesignIds } from "../sermons/slideMedia";
@@ -55,6 +56,9 @@ export function usePersistedData(state: LumenState, patch: PatchFn<LumenState>, 
         ...data.prefs,
         // Fills in layout sizes added after these prefs were saved.
         ...(data.prefs.layoutSizes ? { layoutSizes: { ...DEFAULT_LAYOUT_SIZES, ...data.prefs.layoutSizes } } : {}),
+        ...(data.prefs.remotePermissions && !data.prefs.remotePermissionsVersion
+          ? { remotePermissions: withNewRemotePermissions(data.prefs.remotePermissions) }
+          : {}),
         // Forces outputEnabled off on every launch.
         outputEnabled: false,
         // Reads the older single-monitor setting as a list.
@@ -102,7 +106,7 @@ export function usePersistedData(state: LumenState, patch: PatchFn<LumenState>, 
         // outputEnabled is not persisted; only the chosen monitors are saved.
         bibleHighlights: state.bibleHighlights, outputDisplayIds: state.outputDisplayIds, audienceLayers: state.audienceLayers, audienceName: state.audienceName,
         autoUpdateEnabled: state.autoUpdateEnabled, betaUpdatesEnabled: state.betaUpdatesEnabled, hasSeenOnboarding: state.hasSeenOnboarding,
-        remotePermissions: state.remotePermissions,
+        remotePermissions: state.remotePermissions, remotePermissionsVersion: 2,
         performanceMode: state.performanceMode, showChords: state.showChords, stageScreens: state.stageScreens, uiScale: state.uiScale, transitionType: state.transitionType,
         transitionDurationMs: state.transitionDurationMs,
         operatorNotes: state.operatorNotes, tourSeen: state.tourSeen,

@@ -244,11 +244,18 @@ a:hover {
   60% { transform: rotate(3deg); }
   80% { transform: rotate(-2deg); }
 }
-@keyframes lumenAnimSpin {
-  to { transform: rotate(var(--lumen-anim-turn)); }
+/* Lasting emphasis: each goes to where it leaves the element, and holds there. */
+@keyframes lumenAnimRotateTo {
+  to { rotate: var(--lumen-anim-rotate); }
 }
-@keyframes lumenAnimGrowShrink {
-  50% { transform: scale(var(--lumen-anim-scale)); }
+@keyframes lumenAnimScaleTo {
+  to { scale: var(--lumen-anim-scale); }
+}
+@keyframes lumenAnimOpacityTo {
+  to { opacity: var(--lumen-anim-opacity); }
+}
+@keyframes lumenAnimColorTo {
+  to { color: var(--lumen-anim-text-color); }
 }
 @keyframes lumenAnimBoldFlash {
   50% { text-shadow: 0 0 .2em currentColor, 0 0 .45em currentColor; }

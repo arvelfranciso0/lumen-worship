@@ -8,8 +8,13 @@ import { BackgroundMenu, REPLACE_PAGES_BODY, replacesImportedPages } from "../wo
 // The toolbar's quick background change: in a song it picks for the current slide, then Apply to All, to the slide's
 // group (by the slides grid's grouping) or to Remaining; in the Bible it picks for every verse.
 export function BackgroundDropdown({ lumen }: { lumen: UseLumen }) {
-  const { state, patch, bible, song, idx, slideCount, pickableLooks, allLooks, look, sermonDefaultLook, setSlideLooks, askConfirm } = lumen;
-  const slideIndex = Math.min(Math.max(idx, 0), Math.max(slideCount - 1, 0));
+  const {
+    state, patch, bible, song, idx, slides, view, pickableLooks, allLooks, viewLook: look, sermonDefaultLook, setSlideLooks, askConfirm,
+  } = lumen;
+  // In a preview, the current slide is the one it was opened at.
+  const slideCount = slides.length;
+  const shownIndex = view ? view.slideIndex ?? 0 : idx;
+  const slideIndex = Math.min(Math.max(shownIndex, 0), Math.max(slideCount - 1, 0));
   const lookId = song.sections[slideIndex]?.lookId;
 
   const group = sameGroupSlides(song.sections, slideIndex, state.slideGrouping);

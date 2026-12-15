@@ -1,3 +1,6 @@
+import type { Ink } from "../presentation/InkLayer";
+import type { SlideMedia } from "../presentation/slideImages";
+import type { VideoCommand, VideoStatus } from "../presentation/audienceVideos";
 import type { HighlightRange, LookOption, LyricStyle, SlideAnimation, SlideTextBox, VideoPlayback } from "../data";
 
 export type DisplayInfo = {
@@ -49,8 +52,8 @@ export type OutputState = {
   animations?: SlideAnimation[];
   // How far Next has revealed the text boxes; unset shows them all.
   revealStep?: number;
-  // Where the pictures placed on the slide are, by media id.
-  imageUrls?: Record<string, string>;
+  // Where the pictures and videos placed on the slide are, by media id.
+  imageUrls?: Record<string, SlideMedia>;
 };
 
 export type PresentationKeyPress = { key: string; code: string; shiftKey: boolean; ctrlKey: boolean; metaKey: boolean; altKey: boolean };
@@ -65,7 +68,14 @@ export type ElectronDisplayBridge = {
   onPresentationKey?: (callback: (keyPress: PresentationKeyPress) => void) => () => void;
   closeOutput: () => Promise<{ ok: boolean }>;
   sendState: (payload: OutputState) => void;
+  // Live video controls: the operator sends commands, the first audience window reports back.
+  sendVideoCommand?: (command: VideoCommand) => void;
+  onVideoStatus?: (callback: (status: VideoStatus) => void) => () => void;
+  onVideoCommand?: (callback: (command: VideoCommand) => void) => () => void;
+  sendVideoStatus?: (status: VideoStatus) => void;
   onState: (callback: (payload: OutputState) => void) => () => void;
+  // Output window only: a phone's pen drawing for the slide on screen.
+  onInk?: (callback: (ink: Ink) => void) => () => void;
   notifyReady: () => void;
   setOperatorFullScreen: (fullScreen: boolean) => Promise<void>;
 };

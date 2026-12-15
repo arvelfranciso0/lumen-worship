@@ -43,6 +43,12 @@ contextBridge.exposeInMainWorld("electronDisplay", {
   },
   closeOutput: () => ipcRenderer.invoke("output:close"),
   sendState: (payload) => ipcRenderer.send("output:state", payload),
+  sendVideoCommand: (command) => ipcRenderer.send("output:video", command),
+  onVideoStatus: (callback) => {
+    const handler = (_event, status) => callback(status);
+    ipcRenderer.on("output:video-status", handler);
+    return () => ipcRenderer.removeListener("output:video-status", handler);
+  },
   onState: (callback) => {
     const handler = (_event, payload) => callback(payload);
     ipcRenderer.on("output:state", handler);

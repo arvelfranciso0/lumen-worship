@@ -17,11 +17,22 @@ export function liveLookOf(lumen: UseLumen) {
   return (cur.lookId && allLooks.find((candidate) => candidate.id === cur.lookId)) || look;
 }
 
-// What the congregation sees right now, scaled to fit its box.
-export function AudiencePreview({ lumen, children }: { lumen: UseLumen; children?: React.ReactNode }) {
+// What the congregation sees right now, scaled to fit its box; before Present only the framing editor shows the slide anyway.
+export function AudiencePreview({ lumen, children, showIdle = false }: { lumen: UseLumen; children?: React.ReactNode; showIdle?: boolean }) {
   const { cur, state, hidden, lyricFamily, outputAspectRatio } = lumen;
   const curLook = liveLookOf(lumen);
   const layers = state.audienceLayers;
+  if (!lumen.isPresenting && !showIdle) {
+    return (
+      <div
+        className="relative w-full rounded-2 overflow-hidden bg-black flex items-center justify-center text-[11px] font-semibold text-white/55"
+        style={{ aspectRatio: outputAspectRatio }}
+      >
+        Not presenting
+        {children}
+      </div>
+    );
+  }
   return (
     <div
       className="relative w-full rounded-2 overflow-hidden bg-black"

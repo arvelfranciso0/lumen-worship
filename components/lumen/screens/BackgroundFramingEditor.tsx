@@ -122,7 +122,7 @@ export function FramingPreview({ lumen }: { lumen: UseLumen }) {
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
     >
-      <AudiencePreview lumen={lumen} />
+      <AudiencePreview lumen={lumen} showIdle />
       <div
         tabIndex={0}
         role="application"

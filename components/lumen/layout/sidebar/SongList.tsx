@@ -5,6 +5,8 @@ import { cx } from "../../cx";
 import { ContextMenu, menuPositionOf, type MenuPosition } from "../../sermonWorkspace/ContextMenu";
 import { songMenuEntries } from "../SongDetailsControls";
 import { InteractiveButton } from "../../ui/Interactive";
+import { LiveBadge } from "../../ui/LiveBadge";
+import { previewPatch, sameTarget } from "../../song/liveView";
 import { NewLineupIcon, UploadIcon } from "../../ui/icons";
 import type { UseLumen } from "../../useLumen";
 
@@ -13,7 +15,7 @@ const HEADER_ICON_BUTTON_CLASS =
 
 // Song library list with search results and a favorite marker; right-click a song for its commands.
 export function SongList({ lumen }: { lumen: UseLumen }) {
-  const { state, patch, list } = lumen;
+  const { patch, list, song, bible, lineupScope, isPresenting, liveTarget } = lumen;
   const [menu, setMenu] = useState<{ songId: string; title: string; position: MenuPosition } | null>(null);
 
   return (
@@ -57,19 +59,21 @@ export function SongList({ lumen }: { lumen: UseLumen }) {
       ) : (
       <div className="flex flex-col gap-1.5">
         {list.map((songEntry) => {
-          // Only marks the song when it was picked here, not when it's live from a lineup.
-          const on = state.mode === "songs" && songEntry.id === state.songId;
+          // Marks the song the slides show, and the one on screen; a lineup's copy is marked in the lineup.
+          const target = { kind: "song" as const, songId: songEntry.id };
+          const on = !bible && !lineupScope && songEntry.id === song.id;
+          const live = isPresenting && sameTarget(liveTarget, target);
           return (
             <div
               key={songEntry.id}
-              onClick={() => patch({ mode: "songs", songId: songEntry.id, liveEntryId: null, liveLineupId: null, idx: 0 })}
+              onClick={() => patch((previousState) => previewPatch(previousState, "songs", target))}
               onContextMenu={(mouseEvent) => {
                 mouseEvent.preventDefault();
                 setMenu({ songId: songEntry.id, title: songEntry.title, position: menuPositionOf(mouseEvent) });
               }}
               title={[songEntry.title, songEntry.artist, songEntry.bpm, songEntry.tags.join(", ")].filter(Boolean).join(" · ")}
               className={cx(
-                "p-[8px_10px] rounded-xl cursor-pointer border",
+                "p-[8px_10px] rounded-xl cursor-pointer border select-none",
                 on
                   ? "border-accent bg-accent-soft shadow-[0_0_0_3px_var(--accent-soft)]"
                   : "border-border bg-panel2 shadow-none"
@@ -84,6 +88,7 @@ export function SongList({ lumen }: { lumen: UseLumen }) {
                     {songEntry.artist}
                   </span>
                 </div>
+                {live && <LiveBadge />}
               </div>
             </div>
           );

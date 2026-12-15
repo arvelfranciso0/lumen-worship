@@ -9,6 +9,9 @@ import { MobileTabBar } from "./layout/MobileTabBar";
 import { PreviewPanel } from "./presentation/PreviewPanel";
 import { ResizeHandle } from "./layout/ResizeHandle";
 import { Sidebar, SidebarTabs } from "./layout/Sidebar";
+import { BackgroundsPanel } from "./modals/BackgroundsPanel";
+import { getElectronDisplay } from "./electron-bridges/electronDisplay";
+import { getElectronRemote } from "./electron-bridges/electronRemote";
 import { useLumen, type LumenProps } from "./useLumen";
 import { useViewportBreakpoint } from "./hooks/useViewportBreakpoint";
 import { useInterfaceZoom } from "./hooks/useInterfaceZoom";
@@ -54,7 +57,10 @@ export function LumenApp(props: LumenProps) {
   const showSermonWorkspace = !isMobile && sidebarTab === "sermons" && !mediaTabOpen && !screensTabOpen && !phonesTabOpen;
   // Adding or editing a song takes over the same space until it's saved or cancelled.
   const showSongWorkspace = !isMobile && lumen.state.songEditorOpen;
-  const showWorkspace = showSermonWorkspace || showSongWorkspace;
+  // On desktop the Media tab's backgrounds fill the sidebar and slides area.
+  const showMediaPanel = isDesktop && !showSongWorkspace && mediaTabOpen
+    && !(screensTabOpen && getElectronDisplay()) && !(phonesTabOpen && getElectronRemote());
+  const showWorkspace = showSermonWorkspace || showSongWorkspace || showMediaPanel;
 
   // Sidebar display mode by breakpoint: inline sibling, overlay drawer, or full body.
   const showInlineSidebar = isDesktop && sidebarShown && !showWorkspace;
@@ -100,7 +106,9 @@ export function LumenApp(props: LumenProps) {
 
       {showMain && (
         <main className="flex-1 flex flex-col min-w-0 min-h-0 bg-panel">
-          {showSongWorkspace ? <SongWorkspace lumen={lumen} /> : showSermonWorkspace ? <SermonWorkspace lumen={lumen} /> : <MainPanel lumen={lumen} />}
+          {showSongWorkspace ? <SongWorkspace lumen={lumen} />
+            : showSermonWorkspace ? <SermonWorkspace lumen={lumen} />
+              : showMediaPanel ? <BackgroundsPanel lumen={lumen} wide /> : <MainPanel lumen={lumen} />}
         </main>
       )}
     </>

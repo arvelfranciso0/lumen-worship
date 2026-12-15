@@ -9,6 +9,7 @@ const { registerMediaProtocolScheme, registerMediaProtocolHandler } = require(".
 const { registerIpcHandlers } = require("./ipcHandlers.js");
 const { createRemoteServer } = require("./remoteServer.js");
 const { createStageWindowManager } = require("./stageWindow.js");
+const { createScreenStream } = require("./screenStream.js");
 
 let db;
 let operatorWindow;
@@ -16,8 +17,19 @@ let operatorWindow;
 const getOperatorWindow = () => operatorWindow;
 
 const updater = createUpdater({ getOperatorWindow });
-const outputWindowManager = createOutputWindowManager({ getOperatorWindow, resolveAppUrl });
-const remoteServer = createRemoteServer({ getOperatorWindow });
+const outputWindowManager = createOutputWindowManager({
+  getOperatorWindow, resolveAppUrl,
+  onOutputChanged: () => {
+    remoteServer.refreshScreen();
+    screenStream.sourceChanged();
+  },
+  onVideoStatus: (status) => remoteServer.pushVideoStatus(status),
+});
+const screenStream = createScreenStream({ getSourceWindow: () => outputWindowManager.firstWindow() });
+const remoteServer = createRemoteServer({
+  getOperatorWindow, captureOutput: () => outputWindowManager.capture(), sendInk: (ink) => outputWindowManager.sendInk(ink),
+  requestStream: (viewerId, offer) => screenStream.answer(viewerId, offer), stopStream: (viewerId) => screenStream.stop(viewerId),
+});
 const stageWindowManager = createStageWindowManager({ getOperatorWindow });
 
 // Reads the GPU-acceleration compatibility flag from a marker file before app.ready.
@@ -27,8 +39,9 @@ if (gpuAccelerationDisabled) app.disableHardwareAcceleration();
 
 registerMediaProtocolScheme();
 
-// Stops Windows from treating an unfocused output window as hidden, which pauses its videos.
-app.commandLine.appendSwitch("disable-features", "CalculateNativeWinOcclusion");
+// Stops Windows from treating an unfocused output window as hidden, which pauses its videos,
+// and lets phones reach this computer's address for the live screen video.
+app.commandLine.appendSwitch("disable-features", "CalculateNativeWinOcclusion,WebRtcHideLocalIpsWithMdns");
 app.commandLine.appendSwitch("disable-background-media-suspend");
 
 async function createWindow() {
@@ -53,6 +66,7 @@ async function createWindow() {
     outputWindowManager.close();
     stageWindowManager.closeAll();
     remoteServer.shutdown();
+    screenStream.shutdown();
   });
 }
 
@@ -85,6 +99,7 @@ app.whenReady().then(() => {
 
   registerIpcHandlers({
     db, getOperatorWindow, gpuCompatFlagPath, gpuAccelerationDisabled, updater, outputWindowManager, remoteServer, stageWindowManager,
+    screenStream,
   });
   createWindow();
   // Checks for updates only in packaged builds.
@@ -109,4 +124,5 @@ app.on("will-quit", () => {
   if (db) db.close();
   closeStaticServer();
   remoteServer.shutdown();
+  screenStream.shutdown();
 });

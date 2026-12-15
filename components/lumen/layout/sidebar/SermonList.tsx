@@ -4,6 +4,8 @@ import { useMemo } from "react";
 import { cx } from "../../cx";
 import { InteractiveButton, InteractiveInput } from "../../ui/Interactive";
 import { EditIcon } from "../../ui/icons";
+import { LiveBadge } from "../../ui/LiveBadge";
+import { previewPatch, sameTarget } from "../../song/liveView";
 import { filterSermons, sermonSubtitle, sortSermons } from "../../sermons/sermons";
 import { useNewSermon } from "../../sermonWorkspace/SermonLibrary";
 import type { UseLumen } from "../../useLumen";
@@ -65,17 +67,19 @@ export function SermonList({ lumen, canEdit }: { lumen: UseLumen; canEdit: boole
         ) : (
           <div className="flex flex-col gap-1.5">
             {visibleSermons.map((sermon) => {
-              // Only marks the sermon when it was picked here, not when it's live from a lineup.
-              const on = state.mode === "songs" && sermon.id === state.songId;
+              // Marks the sermon the slides show, and the one on screen.
+              const target = { kind: "song" as const, songId: sermon.id };
+              const on = !lumen.bible && !lumen.lineupScope && sermon.id === lumen.song.id;
+              const live = lumen.isPresenting && sameTarget(lumen.liveTarget, target);
               const subtitle = sermonSubtitle(sermon);
               const slideCount = sermon.sections.length;
               return (
                 <div
                   key={sermon.id}
-                  onClick={() => patch({ mode: "songs", songId: sermon.id, liveEntryId: null, liveLineupId: null, idx: 0 })}
+                  onClick={() => patch((previousState) => previewPatch(previousState, "sermons", target))}
                   title={[sermon.title, subtitle].filter(Boolean).join(" · ")}
                   className={cx(
-                    "group flex items-center gap-2 p-[8px_10px] rounded-xl cursor-pointer border",
+                    "group flex items-center gap-2 p-[8px_10px] rounded-xl cursor-pointer border select-none",
                     on ? "border-accent bg-accent-soft shadow-[0_0_0_3px_var(--accent-soft)]" : "border-border bg-panel2 shadow-none"
                   )}
                 >
@@ -85,6 +89,7 @@ export function SermonList({ lumen, canEdit }: { lumen: UseLumen; canEdit: boole
                       {[subtitle, slideCount === 1 ? "1 slide" : slideCount + " slides"].filter(Boolean).join(" · ")}
                     </div>
                   </div>
+                  {live && <LiveBadge />}
                   {canEdit && <button
                     onClick={(clickEvent) => { clickEvent.stopPropagation(); patch({ openSermonId: sermon.id, sermonSlideIndex: 0, sidebarDrawerOpen: false }); }}
                     title="Edit sermon"

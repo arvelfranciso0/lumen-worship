@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { matchBibleBooks, parseBibleQuery, resolveBibleQueryTarget } from "../bible/bibleSearch";
 import { cx } from "../cx";
+import { previewPatch, sameTarget } from "../song/liveView";
 import { LAYOUT_SIZE_LIMITS, SIDEBAR_VIEWPORT_SHARE } from "../data";
 import type { UseLumen } from "../useLumen";
 import type { Breakpoint } from "../hooks/useViewportBreakpoint";
@@ -65,14 +66,15 @@ export function Sidebar({ lumen, breakpoint }: { lumen: UseLumen; breakpoint: Br
     [bibleBooks, bibleQuery.bookQuery]
   );
   const bibleTarget = useMemo(
-    () => resolveBibleQueryTarget(bibleBooks, state.book, bibleQuery),
-    [bibleBooks, state.book, bibleQuery]
+    () => resolveBibleQueryTarget(bibleBooks, lumen.browsedBible.book, bibleQuery),
+    [bibleBooks, lumen.browsedBible.book, bibleQuery]
   );
   const goToBibleQuery = () => {
     if (!bibleTarget) return;
-    patch({
-      mode: "bible", book: bibleTarget.book, chapter: bibleTarget.chapter, idx: bibleTarget.verseIndex,
-    });
+    // A verse in the chapter on screen is shown at once; any other chapter opens as a preview at that verse.
+    const target = { kind: "bible" as const, book: bibleTarget.book, chapter: bibleTarget.chapter };
+    if (lumen.isPresenting && sameTarget(target, lumen.liveTarget)) { lumen.goLive(target, bibleTarget.verseIndex); return; }
+    patch((previousState) => previewPatch(previousState, "bible", { ...target, slideIndex: bibleTarget.verseIndex }));
   };
 
   const tabsAbove = breakpoint === "desktop";

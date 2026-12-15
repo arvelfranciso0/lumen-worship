@@ -5,6 +5,7 @@ const { ipcMain, shell } = require("electron");
 
 function registerIpcHandlers({
   db, getOperatorWindow, gpuCompatFlagPath, gpuAccelerationDisabled, updater, outputWindowManager, remoteServer, stageWindowManager,
+  screenStream,
 }) {
   ipcMain.handle("repo:loadAll", () => db.loadAll());
   ipcMain.handle("repo:upsertSong", (_event, song) => db.upsertSong(song));
@@ -59,6 +60,10 @@ function registerIpcHandlers({
 
   ipcMain.on("output:state", (event, payload) => outputWindowManager.pushState(event, payload));
   ipcMain.on("output:ready", (event) => outputWindowManager.handleReady(event));
+  ipcMain.on("output:video", (event, command) => outputWindowManager.sendVideoCommand(event, command));
+  ipcMain.on("output:video-status", (event, status) => outputWindowManager.relayVideoStatus(event, status));
+  ipcMain.on("screen-stream:answer", (event, payload) => screenStream.handleAnswer(event, payload));
+  ipcMain.on("screen-stream:viewers", (event, count) => screenStream.handleViewers(event, count));
 
   // Phone remote: only the operator window may manage pairings or push state.
   const fromOperator = (event) => {

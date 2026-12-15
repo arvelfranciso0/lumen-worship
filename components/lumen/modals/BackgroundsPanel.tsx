@@ -13,8 +13,9 @@ import type { UseLumen } from "../useLumen";
 const BACKGROUND_ACTION_CLASS =
   "w-7 h-7 flex-none flex items-center justify-center border-none bg-transparent p-0 transition-colors disabled:opacity-40 not-disabled:cursor-pointer";
 
-// The sidebar's Media tab: every saved background, to upload, browse and delete; backgrounds are applied from the editors.
-export function BackgroundsPanel({ lumen }: { lumen: UseLumen }) {
+// The Media tab: every saved background, to upload, browse and delete; backgrounds are applied from the editors.
+// wide fills the sidebar and slides area on desktop, with bigger tiles.
+export function BackgroundsPanel({ lumen, wide = false }: { lumen: UseLumen; wide?: boolean }) {
   const { state, patch, pickableLooks, addBackground, deleteBackground, askConfirm, outputAspectRatio } = lumen;
   const backgroundFileInputRef = useRef<HTMLInputElement>(null);
   const [uploadError, setUploadError] = useState("");
@@ -45,7 +46,7 @@ export function BackgroundsPanel({ lumen }: { lumen: UseLumen }) {
 
   return (
     <div
-      className="flex-1 min-h-0 flex flex-col p-3.5 overflow-y-auto overflow-x-hidden"
+      className={cx("flex-1 min-h-0 flex flex-col overflow-y-auto overflow-x-hidden", wide ? "p-[16px_20px]" : "p-3.5")}
       data-tour="backgrounds"
     >
       <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -97,7 +98,10 @@ export function BackgroundsPanel({ lumen }: { lumen: UseLumen }) {
         ))}
       </div>
 
-      <div className="grid gap-3 mt-2.5 content-start justify-center grid-cols-[repeat(auto-fill,210px)]">
+      <div className={cx(
+        "grid content-start",
+        wide ? "gap-4 mt-4 grid-cols-[repeat(auto-fill,minmax(220px,1fr))]" : "gap-3 mt-2.5 justify-center grid-cols-[repeat(auto-fill,210px)]"
+      )}>
         {filteredLooks.map((lookOption) => {
           const custom = isCustomBackground(lookOption);
           return (

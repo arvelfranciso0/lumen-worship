@@ -1,12 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { CharStyle, LookOption, LyricStyle, ParagraphFormat, Section, Sermon, SlideAnimation, SlideFit, SlideShape, SlideTextBox, TextAlign } from "../data";
+import type { CharStyle, LookOption, LyricStyle, ParagraphFormat, Section, Sermon, SlideAnimation, SlideFit, SlideShape, SlideTextBox, TextAlign, VideoPlayback } from "../data";
 import { createTextBoxId, designFromPlain, linesFromTextBoxes, newTextBox, nextBoxTop } from "../sermons/slideDesign";
 import { newShapeBox, newTableBox, shapeChoicesOf } from "../sermons/slideShapes";
 import { schemeOfSections, shapeColorsOf, themeColorRow } from "../sermons/themeColors";
 import { cellFormatBox, cellRectAt, expandToMerges, styleTableCells, type CellRect } from "../sermons/slideTables";
-import { animationsOf, buildTimeline, createAnimationId, syncBlankAnimations } from "../sermons/slideAnimation";
+import { animationsOf, buildTimeline, createAnimationId, shiftAnimationRanges, syncBlankAnimations } from "../sermons/slideAnimation";
 import { moveElement } from "../stage/stageLayout";
 import { canGroup, canUngroup, groupBoxes, groupMemberIds, ungroupBoxes, withNewGroupIds, withoutLoneGroups } from "../sermons/slideGroups";
 import { adjustForEdit, boxCharStyle, paragraphSpan, styleOver, wordAround, type CaseChange, type RichValue } from "../sermons/richText";
@@ -17,6 +17,7 @@ import {
 import { rangeEnd, rangeStart, type TextRange } from "./RichTextEditable";
 import type { SermonRibbonTab } from "../lumenState";
 import type { UseLumen } from "../useLumen";
+import type { SermonEditsControl } from "./useSermonEdits";
 
 // One slide in the editor; sourceIndex is its position in the last saved copy, or null when added since.
 export type SlideDraft = { key: string; sourceIndex: number | null; section: Section };
@@ -58,6 +59,8 @@ export type SlideSource = {
   // Opens one of the editor's ribbon tabs, for right-click commands like Format Background.
   openTab: (tab: SermonRibbonTab) => void;
   display: SlideDisplay;
+  // Saves the edits for real, so they reach the screen (a sermon's Save); unset when save already does.
+  commit?: () => void;
 };
 
 // Edits wait this long after the last change before they're saved.
@@ -107,7 +110,7 @@ function normalizedSection(section: Section, previous: Section): Section {
     delete cleaned.appearOnNext;
     return cleaned;
   });
-  const animations = syncBlankAnimations(textBoxes, animationsOf(section));
+  const animations = syncBlankAnimations(textBoxes, shiftAnimationRanges(animationsOf(section), previous.textBoxes ?? [], textBoxes));
   const lines = linesFromTextBoxes(textBoxes);
   const linesChanged = lines.join("\n") !== previous.lines.join("\n");
   const next: Section = { ...section, textBoxes, lines };
@@ -144,14 +147,16 @@ const sameSelection = (first: TextSelection, second: TextSelection) =>
 type Preview = { step: number; run: number; auto: boolean };
 
 // The Sermons tab editor for one sermon, saved shortly after each change.
-export function useSermonEditor(lumen: UseLumen, sermon: Sermon, display: SlideDisplay) {
-  const { saveSermon, state, patch } = lumen;
+// Edits a sermon's unsaved copy; Save puts it into the sermon, and so on screen.
+export function useSermonEditor(lumen: UseLumen, sermon: Sermon, display: SlideDisplay, edits: SermonEditsControl) {
+  const { state, patch } = lumen;
+  const { fields, record, commit } = edits;
   const source = useMemo<SlideSource>(() => ({
-    id: sermon.id, version: sermon, info: sermonInfoOf(sermon), sections: sermon.sections,
-    save: (fields, sourceIndexes, importedPageIds) => saveSermon(sermon.id, fields, sourceIndexes, importedPageIds),
+    id: sermon.id, version: fields, info: { ...fields, slideFit: fields.slideFit ?? "fit" }, sections: fields.sections,
+    save: record, commit,
     slideIndex: state.sermonSlideIndex, setSlideIndex: (index) => patch({ sermonSlideIndex: index }),
     openTab: (tab) => patch({ sermonRibbonTab: tab }), display,
-  }), [sermon, saveSermon, state.sermonSlideIndex, patch, display]);
+  }), [sermon.id, fields, record, commit, state.sermonSlideIndex, patch, display]);
   return useSlideEditor(source);
 }
 
@@ -417,14 +422,14 @@ export function useSlideEditor(source: SlideSource) {
     setSlideFocusRun((run) => run + 1);
   }, [setBoxes, textColor, shapeColors]);
 
-  // Places a stored picture in the middle of the slide; aspect is its width over height in slide percentages.
-  const addPicture = useCallback((imageId: string, aspect: number) => {
+  // Places a stored picture, or a video with its playback, in the middle of the slide; aspect is its width over height in slide percentages.
+  const addPicture = useCallback((imageId: string, aspect: number, videoPlayback?: VideoPlayback) => {
     let height = 60;
     let width = height * aspect;
     if (width > 80) { width = 80; height = width / aspect; }
     const box = newTextBox({
       text: "", image: imageId, x: Math.round((50 - width / 2) * 10) / 10, y: Math.round((50 - height / 2) * 10) / 10,
-      w: Math.round(width * 10) / 10, h: Math.round(height * 10) / 10, color: textColor,
+      w: Math.round(width * 10) / 10, h: Math.round(height * 10) / 10, color: textColor, ...(videoPlayback ? { videoPlayback } : {}),
     });
     setBoxes((previous) => [...previous, box]);
     setSelectedBoxIds([box.id]);
@@ -770,7 +775,12 @@ export function useSlideEditor(source: SlideSource) {
     setAnimations((previous) => {
       const copies = previous
         .filter((animation) => animation.boxId === sourceId && animation.kind !== "blank")
-        .map((animation) => ({ ...animation, id: createAnimationId(), boxId: targetId }));
+        // A highlighted part of the source's text means nothing in another box, so the copy animates the whole box.
+        .map((animation) => {
+          const copy = { ...animation, id: createAnimationId(), boxId: targetId };
+          delete copy.range;
+          return copy;
+        });
       return [...previous.filter((animation) => animation.boxId !== targetId || animation.kind === "blank"), ...copies];
     });
   }, [painterSourceId, setAnimations]);
@@ -812,7 +822,7 @@ export function useSlideEditor(source: SlideSource) {
 
   return {
     documentId: source.id, display, openTab: source.openTab, textColor, info, slides, slideIndex, current, section, designed,
-    flush, discard, goToSlide, updateInfo, updateSlides, updateSection, insertSlides, duplicateSlides, pasteSlides, deleteSlides, moveSlides,
+    flush, discard, commit: source.commit, hasPendingEdits: document.revision !== document.savedRevision, goToSlide, updateInfo, updateSlides, updateSection, insertSlides, duplicateSlides, pasteSlides, deleteSlides, moveSlides,
     selectedSlideIndexes, selectAllSlides, toggleSlideSelection, selectSlideRange,
     colorScheme, shapeColors, themeColors,
     boxes, selectedBox, selectedBoxId, selectedBoxIds, selectedBoxes, editingBoxId, setEditingBoxId,

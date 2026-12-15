@@ -1,5 +1,5 @@
 import type {
-  HighlightRange, Lineup, LineupEntry, LineupItem, LyricFontId, Section, Sermon, SlideFit, SlideShape, SlideTextBox, SlideTransition, Song, SongStyle, TableBorders, TableOptions, CellMerge, CellStyle,
+  HighlightRange, Lineup, LineupEntry, LineupItem, LyricFontId, Section, Sermon, SlideFit, SlideShape, SlideTextBox, SlideTransition, Song, SongStyle, TableBorders, TableOptions, CellMerge, CellStyle, VideoPlayback,
 } from "../data";
 import type { BackgroundFraming } from "../presentation/backgroundFraming";
 import type { ChordMark } from "../song/chords";
@@ -117,6 +117,11 @@ function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 }
 
+function cleanVideoPlayback(value: unknown): VideoPlayback {
+  const record = asRecord(value);
+  return { loop: record.loop === true, sound: record.sound === true, ...(typeof record.autoStart === "boolean" ? { autoStart: record.autoStart } : {}) };
+}
+
 function asArray(value: unknown): unknown[] {
   return Array.isArray(value) ? value : [];
 }
@@ -221,6 +226,7 @@ function cleanShape(record: Record<string, unknown>): Partial<SlideTextBox> {
     ...(dash ? { outlineDash: dash } : {}),
     ...(effect ? { effect } : {}),
     ...(asId(record.image) ? { image: asId(record.image)! } : {}),
+    ...(asId(record.image) && record.videoPlayback ? { videoPlayback: cleanVideoPlayback(record.videoPlayback) } : {}),
     ...(record.flipH === true ? { flipH: true } : {}),
     ...(record.flipV === true ? { flipV: true } : {}),
     ...(table.length > 0 && table[0].length > 0 ? cleanTable(record, table.map((row) => Array.from({ length: table[0].length }, (_cell, index) => row[index] ?? ""))) : {}),
@@ -314,9 +320,7 @@ function cleanSection(value: unknown): Section {
     ...(textBoxes.length > 0 ? { textBoxes } : {}),
     ...(textBoxes.length > 0 && Array.isArray(record.animations)
       ? { animations: cleanAnimations(record.animations, textBoxes.map((box) => box.id)) } : {}),
-    ...(record.videoPlayback ? {
-      videoPlayback: { loop: asRecord(record.videoPlayback).loop === true, sound: asRecord(record.videoPlayback).sound === true },
-    } : {}),
+    ...(record.videoPlayback ? { videoPlayback: cleanVideoPlayback(record.videoPlayback) } : {}),
     ...cleanTransition(record.transition),
     ...(typeof record.colorScheme === "string" && /^[a-zA-Z]{1,30}$/.test(record.colorScheme) ? { colorScheme: record.colorScheme } : {}),
   };

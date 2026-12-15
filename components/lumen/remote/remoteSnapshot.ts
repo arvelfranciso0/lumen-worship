@@ -1,20 +1,33 @@
 // Builds the plain data sent to phone remotes: live state and browse lists.
 
 import type { BibleBook, DownloadedBibleTranslation, Lineup, Sermon, Song } from "../data";
-import { sermonSubtitle, sortSermons } from "../sermons/sermons.ts";
-import { formatVerseLabel } from "../song/navigation.ts";
+import { isSermonSongId, sermonSubtitle, sortSermons } from "../sermons/sermons.ts";
+import { formatVerseLabel, liveSlideKey } from "../song/navigation.ts";
 
 const PREVIEW_LENGTH = 70;
 
-type SlideLike = { label: string; lines: string[] };
+type SlideLike = { label: string; lines: string[]; note?: string };
+
+type SlideSummary = { label: string; lines: string[]; note?: string };
 
 export type RemoteLiveState = {
   mode: "songs" | "bible" | "lineups";
   title: string;
   subtitle: string;
-  current: { label: string; lines: string[] } | null;
-  next: { label: string; lines: string[] } | null;
+  current: SlideSummary | null;
+  next: SlideSummary | null;
   slideIndex: number;
+  slideCount: number;
+  // Matches the audience output's slide key, so a drawing belongs to one slide.
+  slideKey: string;
+  isSermon: boolean;
+  // Animation steps shown on this slide, out of its total.
+  revealStep: number;
+  revealTotal: number;
+  // The slide has its own video, so the phone shows a play bar for it.
+  hasVideo: boolean;
+  // False before the operator presses Present: nothing is on screen yet.
+  presenting: boolean;
   slides: { label: string; preview: string }[];
   blank: boolean;
   black: boolean;
@@ -31,8 +44,10 @@ function previewOf(lines: string[]): string {
   return firstLine.length > PREVIEW_LENGTH ? firstLine.slice(0, PREVIEW_LENGTH - 1) + "…" : firstLine;
 }
 
-function slideSummary(slide: SlideLike | undefined) {
-  return slide ? { label: slide.label, lines: slide.lines } : null;
+function slideSummary(slide: SlideLike | undefined): SlideSummary | null {
+  if (!slide) return null;
+  const note = slide.note?.trim();
+  return note ? { label: slide.label, lines: slide.lines, note } : { label: slide.label, lines: slide.lines };
 }
 
 export function buildRemoteLiveState(input: {
@@ -50,7 +65,12 @@ export function buildRemoteLiveState(input: {
   book: string;
   chapter: number;
   translation: string;
+  revealStep?: number;
+  revealTotal?: number;
+  hasVideo?: boolean;
+  presenting?: boolean;
 }): RemoteLiveState {
+  if (input.presenting === false) return notPresentingState(input.mode, input.translation);
   const bible = input.mode === "bible";
   return {
     mode: input.mode,
@@ -59,6 +79,13 @@ export function buildRemoteLiveState(input: {
     current: slideSummary(input.slides[input.idx]),
     next: slideSummary(input.next),
     slideIndex: input.idx,
+    slideCount: input.slides.length,
+    slideKey: liveSlideKey(input.mode, input.songId, input.book, input.chapter, input.idx),
+    isSermon: !bible && isSermonSongId(input.songId),
+    revealStep: input.revealStep ?? 0,
+    revealTotal: input.revealTotal ?? 0,
+    hasVideo: input.hasVideo ?? false,
+    presenting: true,
     slides: input.slides.map((slide) => ({ label: slide.label, preview: previewOf(slide.lines) })),
     blank: input.blank,
     black: input.black,
@@ -68,6 +95,15 @@ export function buildRemoteLiveState(input: {
     bibleBook: bible ? input.book : null,
     bibleChapter: bible ? input.chapter : null,
     translation: input.translation,
+  };
+}
+
+// Before Present the phones show nothing on screen, like the laptop's Live Output.
+function notPresentingState(mode: RemoteLiveState["mode"], translation: string): RemoteLiveState {
+  return {
+    mode, title: "Not presenting", subtitle: "", current: null, next: null, slideIndex: 0, slideCount: 0, slideKey: "",
+    isSermon: false, revealStep: 0, revealTotal: 0, hasVideo: false, presenting: false, slides: [], blank: false, black: false,
+    liveSongId: null, liveLineupId: null, liveEntryId: null, bibleBook: null, bibleChapter: null, translation,
   };
 }
 
@@ -92,6 +128,16 @@ export function buildRemoteLineupList(lineups: Lineup[], findSong: (songId: stri
       kind: entry.item?.type ?? "song",
     })),
   }));
+}
+
+const SLIDE_TEXT_LENGTH = 280;
+
+// An item's slides for a phone's preview: each slide's name and its words, blanks shown as plain words.
+export function buildRemoteItemSlides(sections: { label: string; lines: string[] }[]) {
+  return sections.map((section) => {
+    const text = section.lines.map((line) => line.replace(/\[\[|\]\]/g, "").trim()).filter(Boolean).join("\n");
+    return { label: section.label, text: text.length > SLIDE_TEXT_LENGTH ? text.slice(0, SLIDE_TEXT_LENGTH - 1) + "…" : text };
+  });
 }
 
 export function buildRemoteBibleBooks(books: BibleBook[]) {

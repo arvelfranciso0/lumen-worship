@@ -30,6 +30,7 @@ import {
 } from "./SlideTableEditor";
 import { shownSection, slideLookOf } from "./SlidePicture";
 import type { SermonEditor } from "./useSermonEditor";
+import { VideoBoxPlayer } from "./VideoBoxPlayer";
 import type { UseLumen } from "../useLumen";
 
 type CanvasMenu =
@@ -850,6 +851,7 @@ export function SlideCanvas({ lumen, editor, showStepBadges }: { lumen: UseLumen
                 ) : box.table && (isEditing || (isSelected && selectedBoxes.length === 1)) && (
                   <TableTrackHandles box={box} onResize={(axis, index, pointerEvent) => startTrackResize(box, axis, index, pointerEvent)} />
                 )}
+                {isSelected && !isEditing && selectedBoxes.length === 1 && box.videoPlayback && <VideoBoxPlayer key={box.image} box={box} />}
                 {isSelected && !isEditing && selectedBoxes.length === 1 && (
                   <>
                     <span aria-hidden="true" className="absolute left-1/2 -top-5 h-5 w-px bg-accent pointer-events-none" />

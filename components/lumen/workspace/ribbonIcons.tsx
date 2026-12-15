@@ -44,6 +44,9 @@ export const PainterIcon = () => (
 export const StarAddIcon = () => (
   <RibbonIcon><path d="m10 3 2 4.5 5 .5-3.8 3.3 1.1 4.9L10 13.8l-4.3 2.4 1.1-4.9L3 8l5-.5z" /><path d="M19 15v6M16 18h6" /></RibbonIcon>
 );
+export const AddToLineupIcon = () => (
+  <RibbonIcon><path d="M4 6h11M4 11h11M4 16h7M18 13v8M14 17h8" /></RibbonIcon>
+);
 export const PresentIcon = () => (
   <RibbonIcon><rect x="3" y="4" width="18" height="12" rx="1.5" /><path d="M12 16v4M8 20h8M10 8l4 2-4 2z" /></RibbonIcon>
 );

@@ -2,8 +2,10 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { cx } from "../cx";
-import { isCustomBackground, type LookOption, type SlideFit, type VideoPlayback } from "../data";
+import { isCustomBackground, startsAutomatically, type LookOption, type SlideFit, type VideoPlayback } from "../data";
 import { framedMediaStyle, isDefaultFraming, useMediaAspect } from "./backgroundFraming";
+import { BACKGROUND_VIDEO_ID, holdPaused, isHeldPaused, registerAudienceVideo } from "./audienceVideos";
+import type { MediaSchedule } from "../sermons/slideAnimation";
 
 type LookBackgroundProps = {
   look: LookOption;
@@ -83,6 +85,8 @@ function LookMedia({ look, preview, className, style, playback, audible, restart
           src={look.url}
           loop={playback ? playback.loop : true}
           muted={!(audible && playback?.sound)}
+          audienceId={audible && playback ? BACKGROUND_VIDEO_ID : undefined}
+          waitForPlay={!!audible && !startsAutomatically(playback, false)}
           style={style}
           className={className}
         />
@@ -108,19 +112,64 @@ function BackgroundImage({ src, style, className }: { src: string; style?: CSSPr
 const VIDEO_WATCH_MS = 2000;
 
 // A background video; a looping one starts again by itself if it stops, stalls, or fails to load.
-function BackgroundVideo({ src, loop, muted, style, className }: {
-  src: string; loop: boolean; muted: boolean; style?: CSSProperties; className?: string;
+export function BackgroundVideo({ src, loop, muted, audienceId, schedule, waitForPlay = false, style, className }: {
+  // audienceId: names a slide's own video on an audience screen, so the operator's live controls reach it.
+  // schedule: when an animated box lets its video play; without it the video plays at once.
+  // waitForPlay: shows the first frame until someone presses Play.
+  src: string; loop: boolean; muted: boolean; audienceId?: string; schedule?: MediaSchedule; waitForPlay?: boolean;
+  style?: CSSProperties; className?: string;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const shown = schedule?.shown ?? true;
+  const startsInMs = schedule?.startsInMs ?? 0;
+  const stopsInMs = schedule?.stopsInMs ?? null;
+  const scheduleKey = shown + ":" + startsInMs + ":" + stopsInMs;
+  // Which schedule's delayed start and end have passed.
+  const [startedKey, setStartedKey] = useState<string | null>(null);
+  const [stoppedKey, setStoppedKey] = useState<string | null>(null);
+  // Playing now: shown, past its entrance's start, and not yet gone.
+  const running = shown && (startsInMs === 0 || startedKey === scheduleKey) && stoppedKey !== scheduleKey;
 
   useEffect(() => {
     const video = videoRef.current;
-    if (!video || !loop) return;
+    if (!video) return;
+    if (!shown || waitForPlay) {
+      video.pause();
+      video.currentTime = 0;
+      if (waitForPlay) holdPaused(video);
+      if (!shown) return;
+    }
+    const start = () => {
+      setStartedKey(scheduleKey);
+      if (!waitForPlay) video.play().catch(() => {});
+    };
+    if (startsInMs === 0 && !waitForPlay) video.play().catch(() => {});
+    const startTimer = startsInMs > 0 ? window.setTimeout(start, startsInMs) : 0;
+    const stopTimer = stopsInMs !== null ? window.setTimeout(() => {
+      setStoppedKey(scheduleKey);
+      video.pause();
+    }, stopsInMs) : 0;
+    return () => {
+      window.clearTimeout(startTimer);
+      window.clearTimeout(stopTimer);
+    };
+  }, [shown, startsInMs, stopsInMs, scheduleKey, waitForPlay]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !audienceId || !running) return;
+    return registerAudienceVideo(audienceId, video);
+  }, [audienceId, running]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !loop || !running) return;
     const resume = () => { video.play().catch(() => {}); };
-    const restart = () => { video.currentTime = 0; resume(); };
+    const restart = () => { if (!isHeldPaused(video)) { video.currentTime = 0; resume(); } };
     let lastTime = -1;
     let stuckChecks = 0;
     const watch = window.setInterval(() => {
+      if (isHeldPaused(video)) return;
       if (video.error) { video.load(); resume(); return; }
       if (video.ended) { restart(); return; }
       if (video.paused) { resume(); return; }
@@ -133,7 +182,7 @@ function BackgroundVideo({ src, loop, muted, style, className }: {
       window.clearInterval(watch);
       video.removeEventListener("ended", restart);
     };
-  }, [loop, src]);
+  }, [loop, src, running]);
 
-  return <video ref={videoRef} src={src} autoPlay loop={loop} muted={muted} playsInline style={style} className={className} />;
+  return <video ref={videoRef} src={src} autoPlay={!schedule && !waitForPlay} preload="auto" loop={loop} muted={muted} playsInline style={style} className={className} />;
 }

@@ -6,11 +6,12 @@ const os = require("node:os");
 const path = require("node:path");
 const QRCode = require("qrcode");
 const {
-  sanitizePermissions, cleanCommandArgs, cleanQueryParams, checkCommand, checkQuery, cleanSongSubmission,
+  sanitizePermissions, cleanCommandArgs, cleanQueryParams, checkCommand, checkQuery, cleanSongSubmission, cleanInk,
   isPrivateAddress, pickLanAddresses, secretsMatch, createSecret,
 } = require("./remoteAccess.js");
 const { createScreenControl } = require("./screenControl.js");
 const { createStageHub } = require("./stageScreens.js");
+const { cleanSdp, withLanAddress } = require("./streamSdp.js");
 
 const MAX_QUEUE_DESCRIPTION_LENGTH = 120;
 
@@ -18,6 +19,19 @@ const FIRST_PORT = 4848;
 const LAST_PORT = 4858;
 const MAX_BODY_BYTES = 2048;
 const MAX_SONG_BODY_BYTES = 96 * 1024;
+const MAX_INK_BODY_BYTES = 700 * 1024;
+const MAX_STREAM_BODY_BYTES = 32 * 1024;
+// When to photograph the audience screen after it changes: once it has drawn, and again after a slow transition.
+const FIRST_CAPTURE_MS = 80;
+const CAPTURE_EVERY_MS = 300;
+// While a slide's video plays, the phones' picture keeps updating at this pace instead of settling.
+const VIDEO_CAPTURE_EVERY_MS = 1000;
+// Phones move a playing video's time along themselves, so reports go out only this often or on a jump.
+const VIDEO_EVENT_EVERY_MS = 2000;
+const VIDEO_DRIFT_SECONDS = 0.75;
+// Pictures keep coming while the screen changes (transitions, animations), for at least the first and at most the second.
+const MIN_CAPTURE_RUN_MS = 1500;
+const MAX_CAPTURE_RUN_MS = 8000;
 const MAX_INBOX_SONGS = 50;
 const MAX_SONGS_PER_MINUTE = 10;
 const MAX_SUBMISSIONS_SHOWN = 20;
@@ -37,7 +51,7 @@ const PAGE_HEADERS = {
   "Cache-Control": "no-store",
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "no-referrer",
-  "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'",
+  "Content-Security-Policy": "default-src 'self'; img-src 'self' data: blob:; frame-ancestors 'none'",
 };
 
 // Short device name from the phone's User-Agent.
@@ -88,11 +102,20 @@ function parseRequestUrl(request) {
   try { return new URL(request.url || "/", "http://lumen.local"); } catch { return null; }
 }
 
-function createRemoteServer({ getOperatorWindow }) {
+// captureOutput resolves a JPEG of the audience screen (null when it isn't open); sendInk draws a phone's pen on it;
+// requestStream answers a phone's offer for the screen as live video and stopStream ends it.
+function createRemoteServer({
+  getOperatorWindow, captureOutput = async () => null, sendInk = () => {}, requestStream = async () => null, stopStream = () => {},
+}) {
   let server = null;
   let port = null;
   let selectedAddress = null;
   let lastState = null;
+  let lastVideoStatus = null;
+  let sentVideoStatus = null;
+  let sentVideoAt = 0;
+  // The slide the audience output has a drawing on, if any.
+  let inkSlideKey = null;
   let heartbeatTimer = null;
   let nextRequestId = 1;
   const pendingQueries = new Map();
@@ -111,6 +134,11 @@ function createRemoteServer({ getOperatorWindow }) {
   // The status send waiting to go out, and the most recent one.
   let pendingBroadcast = null;
   let lastBroadcast = Promise.resolve();
+  // The latest picture of the audience screen for presenter views; stale when nobody was watching as it changed.
+  let screenShot = { version: 0, image: null };
+  let screenStale = true;
+  let screenTimer = null;
+  let captureRun = 0;
 
   function sendToOperator(channel, payload) {
     const operatorWindow = getOperatorWindow();
@@ -260,6 +288,7 @@ function createRemoteServer({ getOperatorWindow }) {
       client.end();
     }
     pairing.clients.clear();
+    stopStream(pairing.id);
   }
 
   function accessPayload(pairing) {
@@ -352,7 +381,10 @@ function createRemoteServer({ getOperatorWindow }) {
     writeEvent(response, "access", accessPayload(pairing));
     writeEvent(response, "submissions", pairing.submissions);
     writeEvent(response, "control", controlPayloadFor(pairing));
-    if (lastState) writeEvent(response, "state", lastState);
+    if (lastState) writeEvent(response, "state", stateFor(pairing, lastState));
+    if (lastVideoStatus) writeEvent(response, "video", lastVideoStatus);
+    writeEvent(response, "screen", screenPayload());
+    if (screenStale) refreshScreen();
     response.on("close", () => {
       pairing.clients.delete(response);
       broadcastStatus();
@@ -562,6 +594,9 @@ function createRemoteServer({ getOperatorWindow }) {
     if (request.method === "POST" && pathname === "/remote/submitSong") return handleSubmitSong(request, response);
     if (request.method === "POST" && pathname === "/remote/queue") return handleQueue(request, response);
     if (request.method === "POST" && pathname === "/remote/control") return handleControl(request, response);
+    if (request.method === "GET" && pathname === "/remote/screen") return handleScreen(url, response);
+    if (request.method === "POST" && pathname === "/remote/ink") return handleInk(request, response);
+    if (request.method === "POST" && pathname === "/remote/stream") return handleStream(request, response);
     if ((pathname === "/stage" || pathname.startsWith("/stage/")) && stage.handleRequest(request, url, pathname, response)) return;
     response.writeHead(404, PAGE_HEADERS);
     response.end();
@@ -648,6 +683,12 @@ function createRemoteServer({ getOperatorWindow }) {
     control.reset();
     for (const pending of pendingQueries.values()) clearTimeout(pending.timer);
     pendingQueries.clear();
+    clearTimeout(screenTimer);
+    captureRun += 1;
+    screenShot = { version: 0, image: null };
+    screenStale = true;
+    if (inkSlideKey) sendInk({ slideKey: inkSlideKey, strokes: [] });
+    inkSlideKey = null;
     if (heartbeatTimer) clearInterval(heartbeatTimer);
     heartbeatTimer = null;
     if (server) {
@@ -694,6 +735,8 @@ function createRemoteServer({ getOperatorWindow }) {
       if (disallowed.length > 0) controlChanged();
     }
     sendAccess(pairing);
+    // Notes appear or disappear straight away when that permission changes.
+    if (lastState) for (const client of pairing.clients) writeEvent(client, "state", stateFor(pairing, lastState));
     await broadcastStatus();
     return getStatus();
   }
@@ -748,13 +791,163 @@ function createRemoteServer({ getOperatorWindow }) {
     return !!operatorWindow && event.sender === operatorWindow.webContents;
   }
 
-  // Relays the operator's live state to every connected phone.
+  // The live state as one phone may see it: speaker notes only with the notes permission.
+  function stateFor(pairing, payload) {
+    if (pairing.permissions.includes("notes") || !payload || typeof payload !== "object") return payload;
+    const withoutNote = (slide) => (slide && typeof slide === "object" ? { ...slide, note: undefined } : slide);
+    return { ...payload, current: withoutNote(payload.current), next: withoutNote(payload.next) };
+  }
+
+  // Relays the operator's live state to every connected phone, and photographs the screen once it has changed.
   function pushState(event, payload) {
     if (!isFromOperator(event)) return;
     lastState = payload;
-    for (const pairing of pairings.values()) {
-      for (const client of pairing.clients) writeEvent(client, "state", payload);
+    if (inkSlideKey && payload?.slideKey !== inkSlideKey) {
+      sendInk({ slideKey: inkSlideKey, strokes: [] });
+      inkSlideKey = null;
     }
+    for (const pairing of pairings.values()) {
+      for (const client of pairing.clients) writeEvent(client, "state", stateFor(pairing, payload));
+    }
+    refreshScreen();
+  }
+
+  // True while the slide on screen has a video that's playing.
+  function videoPlaying() {
+    return !!lastState?.hasVideo && lastVideoStatus?.slideKey === lastState.slideKey && lastVideoStatus.videos.some((video) => video.playing);
+  }
+
+  // Passes the audience screen's video report to every phone, for its Live tab's play bars.
+  function pushVideoStatus(status) {
+    const wasPlaying = videoPlaying();
+    lastVideoStatus = status;
+    // A video that starts playing again keeps the phones' picture moving.
+    if (!wasPlaying && videoPlaying()) refreshScreen();
+    const now = Date.now();
+    if (!videoStatusNews(status, now)) return;
+    sentVideoStatus = status;
+    sentVideoAt = now;
+    for (const pairing of pairings.values()) {
+      for (const client of pairing.clients) writeEvent(client, "video", status);
+    }
+  }
+
+  // True when the phones' own estimate of the video would be wrong or stale without this report.
+  function videoStatusNews(status, now) {
+    const sent = sentVideoStatus;
+    if (!sent || status.slideKey !== sent.slideKey || status.videos.length !== sent.videos.length) return true;
+    if (now - sentVideoAt >= VIDEO_EVENT_EVERY_MS) return true;
+    const elapsed = (now - sentVideoAt) / 1000;
+    return status.videos.some((video, videoIndex) => {
+      const before = sent.videos[videoIndex];
+      if (video.id !== before.id || video.playing !== before.playing || video.muted !== before.muted || video.duration !== before.duration) return true;
+      if (["left", "top", "width", "height"].some((side) => Math.abs(video.area[side] - before.area[side]) > 0.002)) return true;
+      const expected = before.time + (before.playing ? elapsed : 0);
+      return Math.abs(video.time - expected) > (before.playing ? VIDEO_DRIFT_SECONDS : 0.05);
+    });
+  }
+
+  function hasPhoneClients() {
+    for (const pairing of pairings.values()) if (pairing.clients.size > 0) return true;
+    return false;
+  }
+
+  function screenPayload() {
+    return { version: screenShot.version, available: !!screenShot.image };
+  }
+
+  // Takes one picture; true when it differs from the last one, which the phones are then told about.
+  async function captureScreen() {
+    let image = null;
+    try { image = await captureOutput(); } catch { image = null; }
+    if (image === screenShot.image || (image && screenShot.image && image.equals(screenShot.image))) return false;
+    screenShot = { version: screenShot.version + 1, image };
+    for (const pairing of pairings.values()) {
+      for (const client of pairing.clients) writeEvent(client, "screen", screenPayload());
+    }
+    return true;
+  }
+
+  // Takes new pictures of the audience screen for the phones until it settles, or waits until one connects.
+  function refreshScreen() {
+    clearTimeout(screenTimer);
+    captureRun += 1;
+    if (!hasPhoneClients() || !lastState?.isSermon) {
+      screenStale = true;
+      return;
+    }
+    screenStale = false;
+    const run = captureRun;
+    const startedAt = Date.now();
+    let unchangedCount = 0;
+    const captureStep = async () => {
+      const changed = await captureScreen();
+      if (run !== captureRun) return;
+      if (videoPlaying() && hasPhoneClients()) {
+        screenTimer = setTimeout(captureStep, VIDEO_CAPTURE_EVERY_MS);
+        return;
+      }
+      unchangedCount = changed ? 0 : unchangedCount + 1;
+      const elapsed = Date.now() - startedAt;
+      if (elapsed >= MAX_CAPTURE_RUN_MS || (elapsed >= MIN_CAPTURE_RUN_MS && unchangedCount >= 2)) return;
+      screenTimer = setTimeout(captureStep, CAPTURE_EVERY_MS);
+    };
+    screenTimer = setTimeout(captureStep, FIRST_CAPTURE_MS);
+  }
+
+  function handleScreen(url, response) {
+    const auth = authenticate(url.searchParams.get("key"), url.searchParams.get("token"));
+    if (auth.error) return sendJson(response, auth.status, { error: auth.error });
+    if (!screenShot.image) return sendJson(response, 404, { error: "no-screen" });
+    response.writeHead(200, { ...PAGE_HEADERS, "Content-Type": "image/jpeg", "Content-Length": screenShot.image.length });
+    response.end(screenShot.image);
+  }
+
+  // A phone asks for the audience screen as live video (a WebRTC offer), or says it stopped watching.
+  async function handleStream(request, response) {
+    const body = await readJsonBody(request, MAX_STREAM_BODY_BYTES);
+    if (!body) return sendJson(response, 400, { error: "bad-request" });
+    const auth = authenticate(body.key, body.token);
+    if (auth.error) return sendJson(response, auth.status, { error: auth.error });
+    if (body.stop === true) {
+      stopStream(auth.pairing.id);
+      return sendJson(response, 200, { ok: true });
+    }
+    const offer = cleanSdp(body.offer);
+    if (!offer) return sendJson(response, 400, { error: "bad-arguments" });
+    if (!lastState?.isSermon || lastState.presenting === false) return sendJson(response, 409, { error: "no-screen" });
+    const sessionToken = auth.pairing.sessionToken;
+    let answer = null;
+    try { answer = await requestStream(auth.pairing.id, offer); } catch { answer = null; }
+    if (auth.pairing.sessionToken !== sessionToken) {
+      stopStream(auth.pairing.id);
+      return sendJson(response, 401, { error: "session" });
+    }
+    if (!answer) return sendJson(response, 503, { error: "no-stream" });
+    sendJson(response, 200, { answer: withLanAddress(answer, request.socket.localAddress) });
+  }
+
+  // A phone's pen drawing for the slide on screen; drawing changes the screen, so it needs control of it.
+  async function handleInk(request, response) {
+    const body = await readJsonBody(request, MAX_INK_BODY_BYTES);
+    if (!body) return sendJson(response, 400, { error: "bad-request" });
+    const auth = authenticate(body.key, body.token);
+    if (auth.error) return sendJson(response, auth.status, { error: auth.error });
+    if (auth.pairing.paused) return sendJson(response, 423, { error: "paused" });
+    if (!auth.pairing.permissions.includes("draw")) return sendJson(response, 403, { error: "forbidden" });
+    const ink = cleanInk(body.ink);
+    if (!ink) return sendJson(response, 400, { error: "bad-arguments" });
+    if (ink.slideKey !== lastState?.slideKey) return sendJson(response, 409, { error: "slide-changed" });
+    const ownerBefore = JSON.stringify(control.getOwner());
+    if (!control.claimFor(auth.pairing.id)) {
+      const owner = control.getOwner();
+      return sendJson(response, 409, { error: "not-in-control", ownerLabel: owner ? labelOfPairing(owner.pairingId) : "another phone" });
+    }
+    sendInk(ink);
+    inkSlideKey = ink.strokes.length > 0 ? ink.slideKey : null;
+    sendJson(response, 200, { ok: true });
+    refreshScreen();
+    if (JSON.stringify(control.getOwner()) !== ownerBefore) controlChanged();
   }
 
   // Stage screen layouts come from the operator's saved prefs.
@@ -793,7 +986,7 @@ function createRemoteServer({ getOperatorWindow }) {
   return {
     start, stop, getStatus, createPairing, updatePairing, setPaused, disconnectPairing, deletePairing, setAddress,
     resolveSubmission, operatorControl, setStageScreens, pushStageState, stageLocalUrl, shutdown,
-    pushState, handleQueryResult, isRunning: () => !!server,
+    pushState, pushVideoStatus, handleQueryResult, refreshScreen, isRunning: () => !!server,
   };
 }
 

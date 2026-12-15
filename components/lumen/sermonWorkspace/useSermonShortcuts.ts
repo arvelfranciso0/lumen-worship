@@ -25,7 +25,7 @@ function clipboardPlaceOf(root: HTMLElement | null): ClipboardPlace | null {
 // PowerPoint's keys in the Sermons tab: cut, copy and paste boxes and slides, F5 / Shift+F5, Ctrl+M, Ctrl+G / Ctrl+Shift+G and Ctrl+S.
 export function useSermonShortcuts(
   lumen: UseLumen, editor: SermonEditor, slideImport: SlideImport, rootRef: React.RefObject<HTMLElement | null>,
-  // Undo and redo for an editor with its own history (the song editor's draft) instead of the app's.
+  // Undo and redo of the editor's unsaved edits instead of the app's history.
   history?: { undo: () => void; redo: () => void }
 ) {
   const latestRef = useRef({ lumen, editor, slideImport, history });
@@ -83,6 +83,7 @@ export function useSermonShortcuts(
         else current.groupSelection();
       } else if (isCommand && !keyEvent.altKey && key === "s") {
         current.flush();
+        current.commit?.();
       } else {
         return;
       }

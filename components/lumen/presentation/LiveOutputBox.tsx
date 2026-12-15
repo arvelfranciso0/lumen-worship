@@ -40,9 +40,9 @@ export function LiveOutputBox({
     <div className="flex flex-col gap-2.5 flex-none">
       <div className="flex items-center gap-2.5 flex-none">
         <span className="text-[11px] font-semibold tracking-[.06em] uppercase text-faint">Live output</span>
-        <span className="text-[12.5px] text-muted truncate">{cur.label}</span>
+        <span className="text-[12.5px] text-muted truncate">{isPresenting ? cur.label : "Not presenting"}</span>
         <span className="ml-auto" />
-        {revealTotal > 0 && (
+        {isPresenting && revealTotal > 0 && (
           <span
             className={cx(
               "flex-none text-[11px] font-medium px-2 py-0.5 rounded-full border",
@@ -60,6 +60,13 @@ export function LiveOutputBox({
         className="relative w-full rounded-2xl overflow-hidden border border-border2 bg-black shadow-app flex-none"
         style={{ aspectRatio: outputAspectRatio, containerType: "size" }}
       >
+        {!isPresenting ? (
+          // Nothing reaches the screen before Present.
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 p-4 text-center">
+            <span className="text-[13px] font-semibold text-white/80">Not presenting</span>
+            <span className="text-[11.5px] text-white/50">Select a slide, then press Present (F5).</span>
+          </div>
+        ) : <>
         {/* Preview mode only while the single-monitor fullscreen overlay is active. */}
         {audienceLayers.background
           ? (
@@ -91,6 +98,7 @@ export function LiveOutputBox({
           transitionKey={transitionKey}
           captionMinFontSize={LIVE_CAPTION_MIN_SIZE}
         />
+        </>}
         {isPresenting && (
           <div className="absolute top-2 left-2 flex items-center gap-1.5 p-[4px_8px] rounded-5 bg-[rgba(0,0,0,.45)] backdrop-blur">
             <span className="w-1.5 h-1.5 rounded-full bg-danger" />

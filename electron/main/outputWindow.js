@@ -3,8 +3,15 @@
 const path = require("node:path");
 const { BrowserWindow, screen } = require("electron");
 const { forwardPresentationKey } = require("./presentationKeys");
+const { cleanVideoCommand, cleanVideoStatus } = require("./videoControl");
 
-function createOutputWindowManager({ getOperatorWindow, resolveAppUrl }) {
+// Width of the audience-screen pictures sent to phone presenter views.
+const SCREEN_PICTURE_WIDTH = 960;
+const SCREEN_PICTURE_QUALITY = 72;
+
+// onOutputChanged runs whenever output windows open, close or move.
+// onVideoStatus gets each audience video report, for the phones.
+function createOutputWindowManager({ getOperatorWindow, resolveAppUrl, onOutputChanged = () => {}, onVideoStatus = () => {} }) {
   // displayId → output window on that monitor.
   const outputWindows = new Map();
   // The most recent payload pushed via output:state, replayed once each output window loads.
@@ -54,6 +61,7 @@ function createOutputWindowManager({ getOperatorWindow, resolveAppUrl }) {
   }
 
   function broadcastOutputStatus() {
+    onOutputChanged();
     const operatorWindow = getOperatorWindow();
     if (operatorWindow && !operatorWindow.isDestroyed()) {
       operatorWindow.webContents.send("output:status", outputStatusPayload());
@@ -103,6 +111,8 @@ function createOutputWindowManager({ getOperatorWindow, resolveAppUrl }) {
       forwardPresentationKey(getOperatorWindow, input);
     });
     win.on("page-title-updated", (titleEvent) => titleEvent.preventDefault());
+    // The phones' live video is sized to this window.
+    win.on("resize", () => onOutputChanged());
     win.on("closed", () => {
       if (outputWindows.get(display.id) === win) outputWindows.delete(display.id);
       updateOutputAudio();
@@ -175,6 +185,48 @@ function createOutputWindowManager({ getOperatorWindow, resolveAppUrl }) {
     for (const [, win] of liveEntries()) win.webContents.send("output:state", payload);
   }
 
+  // A JPEG of the first audience window, or null when none is open.
+  async function capture() {
+    const first = liveEntries()[0];
+    if (!first) return null;
+    const image = await first[1].webContents.capturePage();
+    if (image.isEmpty()) return null;
+    const { width } = image.getSize();
+    return (width > SCREEN_PICTURE_WIDTH ? image.resize({ width: SCREEN_PICTURE_WIDTH, quality: "good" }) : image).toJPEG(SCREEN_PICTURE_QUALITY);
+  }
+
+  // The audience window phones watch as live video.
+  function firstWindow() {
+    const first = liveEntries()[0];
+    return first ? first[1] : null;
+  }
+
+  // A phone's pen drawing, shown on every audience window while its slide is on screen.
+  function sendInk(ink) {
+    for (const [, win] of liveEntries()) win.webContents.send("output:ink", ink);
+  }
+
+  // A play, pause, seek or sound command for the slide's video, from the operator or an audience window's own play bar,
+  // sent to every other audience window.
+  function sendVideoCommand(event, input) {
+    const sender = BrowserWindow.fromWebContents(event.sender);
+    const fromAudience = liveEntries().some(([, win]) => win === sender);
+    if (sender !== getOperatorWindow() && !fromAudience) return;
+    const command = cleanVideoCommand(input);
+    if (!command) return;
+    for (const [, win] of liveEntries()) if (win !== sender) win.webContents.send("output:video", command);
+  }
+
+  // Passes the first audience window's video report to the operator; the others show the same video.
+  function relayVideoStatus(event, input) {
+    const first = liveEntries()[0];
+    if (!first || BrowserWindow.fromWebContents(event.sender) !== first[1]) return;
+    const status = cleanVideoStatus(input);
+    if (status) onVideoStatus(status);
+    const operatorWindow = getOperatorWindow();
+    if (status && operatorWindow && !operatorWindow.isDestroyed()) operatorWindow.webContents.send("output:video-status", status);
+  }
+
   // Reveals an output window once it signals it has rendered.
   function handleReady(event) {
     const win = BrowserWindow.fromWebContents(event.sender);
@@ -196,6 +248,11 @@ function createOutputWindowManager({ getOperatorWindow, resolveAppUrl }) {
     handleDisplaysChanged,
     pushState,
     handleReady,
+    capture,
+    firstWindow,
+    sendInk,
+    sendVideoCommand,
+    relayVideoStatus,
   };
 }
 

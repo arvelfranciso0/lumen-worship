@@ -30,7 +30,7 @@ export function pairingDotClass(pairing: RemotePairing) {
 }
 
 export function permissionSummary(permissions: RemotePermission[]) {
-  if (permissions.length === ALL_REMOTE_PERMISSIONS.length) return "All";
+  if (ALL_REMOTE_PERMISSIONS.every((permission) => permissions.includes(permission))) return "All";
   const optional = permissions.filter((permission) => !ALWAYS_ON_REMOTE_PERMISSIONS.includes(permission));
   return optional.map((permission) => REMOTE_PERMISSION_OPTIONS.find((option) => option.id === permission)?.label ?? permission).join(", ")
     || "Basic controls";

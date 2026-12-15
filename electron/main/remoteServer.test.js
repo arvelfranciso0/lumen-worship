@@ -41,3 +41,90 @@ test("status changes made together reach the operator as one up-to-date message"
   assert.equal(statuses.length, 1);
   assert.deepEqual(statuses[0].payload.stageScreens.map((entry) => entry.id), ["abc123", "def456"]);
 });
+
+// Starts the Wi-Fi server with one claimed phone and returns what a phone needs to call it.
+async function startWithPhone(permissions, extra = {}) {
+  const sent = [];
+  const inks = [];
+  const operatorWindow = { isDestroyed: () => false, webContents: { send: (channel, payload) => sent.push({ channel, payload }) } };
+  const server = createRemoteServer({ getOperatorWindow: () => operatorWindow, sendInk: (ink) => inks.push(ink), ...extra });
+  const status = await server.start();
+  const pairing = await server.createPairing({ label: "Pastor", permissions });
+  const key = pairing.url ? new URL(pairing.url).hash.slice(1) : null;
+  const base = "http://127.0.0.1:" + status.port;
+  const post = async (path, body) => {
+    const response = await fetch(base + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    return { status: response.status, body: await response.json() };
+  };
+  const operatorEvent = { sender: operatorWindow.webContents };
+  return { server, key, post, inks, operatorEvent, base };
+}
+
+test("a phone with Draw puts its pen on the slide on screen, and the drawing goes when the slide changes", async (context) => {
+  const phone = await startWithPhone(["slides", "screen", "draw"]);
+  try {
+    if (!phone.key) return context.skip("no network address to pair on");
+    const { token } = (await phone.post("/remote/claim", { key: phone.key })).body;
+    phone.server.pushState(phone.operatorEvent, { slideKey: "songs|sermon-a|0", current: null, next: null });
+    const stroke = { color: "#ef4444", width: 6, points: [0, 0, 5000, 5000] };
+    const stale = await phone.post("/remote/ink", { key: phone.key, token, ink: { slideKey: "songs|sermon-a|1", strokes: [stroke] } });
+    assert.equal(stale.status, 409);
+    const drawn = await phone.post("/remote/ink", { key: phone.key, token, ink: { slideKey: "songs|sermon-a|0", strokes: [stroke] } });
+    assert.equal(drawn.status, 200);
+    assert.deepEqual(phone.inks.at(-1).strokes, [stroke]);
+    const badColor = await phone.post("/remote/ink", { key: phone.key, token, ink: { slideKey: "songs|sermon-a|0", strokes: [{ ...stroke, color: "red" }] } });
+    assert.equal(badColor.status, 400);
+    phone.server.pushState(phone.operatorEvent, { slideKey: "songs|sermon-a|1", current: null, next: null });
+    assert.deepEqual(phone.inks.at(-1), { slideKey: "songs|sermon-a|0", strokes: [] });
+  } finally {
+    await phone.server.shutdown();
+  }
+});
+
+test("a phone without Draw can't draw", async (context) => {
+  const phone = await startWithPhone(["slides", "screen"]);
+  try {
+    if (!phone.key) return context.skip("no network address to pair on");
+    const { token } = (await phone.post("/remote/claim", { key: phone.key })).body;
+    phone.server.pushState(phone.operatorEvent, { slideKey: "k", current: null, next: null });
+    const refused = await phone.post("/remote/ink", { key: phone.key, token, ink: { slideKey: "k", strokes: [] } });
+    assert.equal(refused.status, 403);
+    assert.equal(phone.inks.length, 0);
+  } finally {
+    await phone.server.shutdown();
+  }
+});
+
+// Reads SSE events from a phone's stream until one named eventName arrives.
+async function firstEvent(url, eventName) {
+  const controller = new AbortController();
+  const response = await fetch(url, { signal: controller.signal });
+  const reader = response.body.getReader();
+  let text = "";
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) return null;
+      text += Buffer.from(value).toString();
+      const match = text.match(new RegExp("event: " + eventName + "\\ndata: (.*)\\n"));
+      if (match) return JSON.parse(match[1]);
+    }
+  } finally {
+    controller.abort();
+  }
+}
+
+test("speaker notes reach only phones allowed to see them", async (context) => {
+  for (const [permissions, expected] of [[["slides", "screen", "notes"], "Tell the story"], [["slides", "screen"], undefined]]) {
+    const phone = await startWithPhone(permissions);
+    try {
+      if (!phone.key) return context.skip("no network address to pair on");
+      const { token } = (await phone.post("/remote/claim", { key: phone.key })).body;
+      phone.server.pushState(phone.operatorEvent, { slideKey: "k", current: { label: "1", lines: [], note: "Tell the story" }, next: null });
+      const state = await firstEvent(phone.base + "/remote/events?key=" + phone.key + "&token=" + token, "state");
+      assert.equal(state.current.note, expected);
+    } finally {
+      await phone.server.shutdown();
+    }
+  }
+});

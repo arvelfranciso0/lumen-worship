@@ -1,3 +1,4 @@
+import type { SermonEdits } from "./sermons/sermonEdits";
 import {
   DEFAULT_LAYOUT_SIZES, DEFAULT_LAYOUT_VISIBILITY, DEFAULT_LYRIC_FONT, DEFAULT_LYRIC_STYLE, DEFAULT_TRANSLATION,
   type BibleHighlights, type CustomBackground, type DownloadedBibleTranslation, type HighlightRange,
@@ -12,12 +13,18 @@ import type { StageScreen } from "./stage/stageLayout";
 import { DEFAULT_TIMER_MS, idleTimer, type StageTimer } from "./stage/stageTimer";
 import type { AudienceLayers } from "./electron-bridges/electronDisplay";
 import type { BackgroundFraming } from "./presentation/backgroundFraming";
-import { ALL_REMOTE_PERMISSIONS, type RemotePermission } from "./electron-bridges/electronRemote";
+import { DEFAULT_REMOTE_PERMISSIONS, type RemotePermission } from "./electron-bridges/electronRemote";
 
 export type Mode = "songs" | "bible" | "lineups";
 
 // Sidebar tabs: every mode, plus the sermon library (whose sermons go live in "songs" mode).
 export type SidebarTab = Mode | "sermons";
+
+// An item opened in a sidebar tab to look at; it goes on screen only when one of its slides is clicked.
+// slideIndex marks the slide it was opened at (a search hit or a typed verse), where Go live starts.
+export type ViewTarget =
+  | { kind: "song"; songId: string; lineupId?: string; entryId?: string; slideIndex?: number }
+  | { kind: "bible"; book: string; chapter: number; slideIndex?: number };
 
 export type SermonRibbonTab = "file" | "templates" | "home" | "insert" | "design" | "transitions" | "animations" | "slideShow" | "playback" | "tableDesign" | "tableLayout";
 
@@ -151,10 +158,14 @@ export type LumenState = {
   lineupImport: { fileName: string; contents: LineupFileContents } | { fileName: string; error: string } | null;
   // Which sidebar tab is being browsed; separate from `mode`, which is what's loaded/live.
   sidebarTab: SidebarTab;
+  // What each sidebar tab is previewing in the slides grid; a tab without one shows what's live. Not saved.
+  views: Partial<Record<SidebarTab, ViewTarget>>;
   // Search box of the Sermons tab.
   sermonQuery: string;
   // The sermon open in the Sermons tab's slide editor; null shows the sermon library there.
   openSermonId: string | null;
+  // Each sermon's edits waiting for Save, by sermon id; kept in memory only.
+  sermonEdits: Record<string, SermonEdits>;
   // The slide selected in that editor.
   sermonSlideIndex: number;
   // The editor's ribbon tab.
@@ -229,7 +240,7 @@ export const INITIAL_STATE: LumenState = {
   lyricStyle: DEFAULT_LYRIC_STYLE,
   bibleHighlights: {},
   outputEnabled: false, outputDisplayIds: null, audienceLayers: { text: true, background: true, caption: true }, audienceName: "",
-  autoUpdateEnabled: false, betaUpdatesEnabled: false, remotePermissions: ALL_REMOTE_PERMISSIONS,
+  autoUpdateEnabled: false, betaUpdatesEnabled: false, remotePermissions: DEFAULT_REMOTE_PERMISSIONS,
   hasSeenOnboarding: false,
 
   performanceMode: false, showChords: false, uiScale: 1,
@@ -245,7 +256,7 @@ export const INITIAL_STATE: LumenState = {
   backgroundCategory: "All",
   operatorNotesOpen: false, stageStripOpen: true, liveSelection: null, highlightColor: "#fde047",
   songEditorOpen: false, songEditorMode: "create", songEditorTab: "lyrics",
-  transposeSemitones: 0, lineupItemDialog: null, lineupExportId: null, lineupImport: null, sidebarTab: "songs", sermonQuery: "", openSermonId: null, sermonSlideIndex: 0, sermonRibbonTab: "home", mediaTabOpen: false, slideGrouping: "section",
+  transposeSemitones: 0, lineupItemDialog: null, lineupExportId: null, lineupImport: null, sidebarTab: "songs", views: {}, sermonQuery: "", openSermonId: null, sermonEdits: {}, sermonSlideIndex: 0, sermonRibbonTab: "home", mediaTabOpen: false, slideGrouping: "section",
   sidebarDrawerOpen: false, mobileView: "slides", phonesTabOpen: false, phonesView: null, inboxOpen: false, screensTabOpen: false, screensView: "overview", stageScreens: [], stageMessage: "", stageTimer: idleTimer(DEFAULT_TIMER_MS),
   tourStep: 0, tourMode: null, compareMode: null, backgroundFramingDraft: null,
 };

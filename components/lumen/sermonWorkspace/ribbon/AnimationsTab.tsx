@@ -5,6 +5,7 @@ import type { SlideAnimation } from "../../data";
 import { EFFECTS, START_OPTIONS, newAnimation, withEffect } from "../../sermons/slideAnimation";
 import { EffectOptionsFields, KIND_GROUPS, millisecondsOf, secondsOf, setField, type EffectKind } from "../animationParts";
 import type { SermonEditor } from "../useSermonEditor";
+import { rangeEnd, rangeStart } from "../RichTextEditable";
 import { RibbonButton, RibbonGallery, RibbonGroup, RibbonMenu, RibbonNumber, RibbonStack } from "../../workspace/RibbonParts";
 import { PainterIcon, PaneIcon, PreviewIcon, StarAddIcon } from "../../workspace/ribbonIcons";
 
@@ -64,6 +65,13 @@ export function AnimationsTab({ editor, paneOpen, onTogglePane }: { editor: Serm
   const canChange = !!editing && editing.kind !== "blank";
   const noBoxHint = editor.designed ? "Select a text box on the slide first" : "Double-click the slide's text, or insert a text box, first";
 
+  // Text highlighted in the selected box: an effect picked now animates only those words, like PowerPoint's paragraphs.
+  const selection = editor.textSelection;
+  const highlighted = selection && !selection.cell && selectedBox && selection.boxId === selectedBox.id && editor.selectedBoxes.length <= 1
+    ? { start: rangeStart(selection.range), end: rangeEnd(selection.range) } : null;
+  const textRange = highlighted && selectedBox && selectedBox.text.slice(highlighted.start, highlighted.end).trim() ? highlighted : null;
+  const sameRange = (animation: SlideAnimation) => !!textRange && animation.range?.start === textRange.start && animation.range.end === textRange.end;
+
   const update = (animationId: string, change: (animation: SlideAnimation) => SlideAnimation) => {
     editor.setAnimations((previous) => previous.map((animation) => (animation.id === animationId ? change(animation) : animation)));
   };
@@ -72,7 +80,7 @@ export function AnimationsTab({ editor, paneOpen, onTogglePane }: { editor: Serm
   const addEffect: EffectPick = (kind, effectId) => {
     if (!selectedBox) return;
     const targets = editor.selectedBoxes.length > 0 ? editor.selectedBoxes : [selectedBox];
-    const added = targets.map((box) => newAnimation(box.id, kind, effectId));
+    const added = targets.map((box) => ({ ...newAnimation(box.id, kind, effectId), ...(textRange ? { range: textRange } : {}) }));
     editor.setAnimations((previous) => added.reduce((list, animation) => {
       const firstBlank = kind === "entrance"
         ? list.findIndex((existing) => existing.boxId === animation.boxId && existing.kind === "blank") : -1;
@@ -81,10 +89,36 @@ export function AnimationsTab({ editor, paneOpen, onTogglePane }: { editor: Serm
     if (added.length === 1) editor.selectAnimation(added[0]);
   };
 
+  // The highlighted words' effects, or the whole box's when no text is highlighted.
+  const sameScope = (animation: SlideAnimation) => (textRange ? sameRange(animation) : !animation.range);
+  const boxEffects = selectedBox && editor.selectedBoxes.length <= 1
+    ? animations.filter((animation) => animation.boxId === selectedBox.id && animation.kind !== "blank") : [];
+
+  // The box's effect of this kind a gallery pick changes: the one being edited, else its last one; none means add.
+  const effectToChange = (kind: EffectKind) => {
+    if (editor.selectedBoxes.length > 1) return null;
+    if (canChange && editing && editing.kind === kind && (!textRange || sameRange(editing))) return editing;
+    return boxEffects.filter((animation) => animation.kind === kind && sameScope(animation)).at(-1) ?? null;
+  };
+
+  // The box's animations that light up this gallery tile.
+  const matchesOf = (kind: EffectKind, effectId: string) => boxEffects.filter((animation) => animation.kind === kind && animation.effect === effectId
+    && (sameScope(animation) || (animation.id === editing?.id && !textRange)));
+
+  // Like PowerPoint's gallery, but an effect of another kind joins the box's others, so an entrance and an exit sit together;
+  // picking a tile that's already on takes that effect off.
   const changeOrAdd: EffectPick = (kind, effectId) => {
-    if (!canChange || !editing || editor.selectedBoxes.length > 1) { addEffect(kind, effectId); return; }
-    const changed = withEffect(editing, kind, effectId);
-    update(editing.id, () => changed);
+    const matches = matchesOf(kind, effectId);
+    if (matches.length > 0) {
+      const removedIds = new Set(matches.map((animation) => animation.id));
+      editor.setAnimations((previous) => previous.filter((animation) => !removedIds.has(animation.id)));
+      editor.selectAnimation(boxEffects.filter((animation) => !removedIds.has(animation.id)).at(-1) ?? null);
+      return;
+    }
+    const target = effectToChange(kind);
+    if (!target) { addEffect(kind, effectId); return; }
+    const changed = withEffect(target, kind, effectId);
+    update(target.id, () => changed);
     editor.selectAnimation(changed);
   };
 
@@ -101,7 +135,7 @@ export function AnimationsTab({ editor, paneOpen, onTogglePane }: { editor: Serm
   };
 
   const selectedIndex = selectedAnimation ? animations.findIndex((animation) => animation.id === selectedAnimation.id) : -1;
-  const isActive = (kind: EffectKind, effectId: string) => canChange && editing?.kind === kind && editing.effect === effectId;
+  const isActive = (kind: EffectKind, effectId: string) => matchesOf(kind, effectId).length > 0;
   const boxHasEffects = !!selectedBox && animations.some((animation) => animation.boxId === selectedBox.id && animation.kind !== "blank");
 
   return (

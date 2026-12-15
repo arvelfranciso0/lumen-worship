@@ -4,6 +4,9 @@ import { cx } from "../cx";
 import { HighlightedLine } from "./HighlightedLine";
 import { LookBackground } from "./LookBackground";
 import { SlideTextBoxes } from "./SlideTextBoxes";
+import { SlideVideoContext } from "./slideImages";
+import { AudienceVideoBar } from "./AudienceVideoBar";
+import { sendLiveVideoCommand } from "../hooks/useLiveVideo";
 import { SlideCaption } from "./SlideCaption";
 import {
   lyricStyleOn,
@@ -33,18 +36,20 @@ export function PresentationOverlay({ lumen }: { lumen: UseLumen }) {
         black={state.black}
         playback={cur.videoPlayback}
         audible
-        restartKey={lumen.song.id + "|" + idx}
+        restartKey={lumen.live.song.id + "|" + idx}
       />
       {hasTextBoxes && !hidden && (
-        <SlideTextBoxes
-          key={lumen.song.id + "|" + idx}
-          boxes={cur.textBoxes!}
-          animations={cur.animations}
-          revealStep={lumen.revealStep}
-          animate
-          style={slideTransitionStyle}
-          className={lumen.lyricFamily}
-        />
+        <SlideVideoContext.Provider value>
+          <SlideTextBoxes
+            key={lumen.live.song.id + "|" + idx}
+            boxes={cur.textBoxes!}
+            animations={cur.animations}
+            revealStep={lumen.revealStep}
+            animate
+            style={slideTransitionStyle}
+            className={lumen.lyricFamily}
+          />
+        </SlideVideoContext.Provider>
       )}
       <div className={cx(STAGE_CANVAS_SCREEN, lumen.lyricFamily)}>
         <div key={idx} style={slideTransitionStyle} className={cx("flex flex-col items-center", STAGE_LINE_GAP_SCREEN)}>
@@ -66,6 +71,7 @@ export function PresentationOverlay({ lumen }: { lumen: UseLumen }) {
         bottom={STAGE_CAPTION_BOTTOM_SCREEN}
       />
       <div className="absolute bottom-[18px] right-[22px] font-mono text-[11px] text-[rgba(255,255,255,.16)]">Esc</div>
+      <AudienceVideoBar slideKey={lumen.live.song.id + "|" + idx} onCommand={sendLiveVideoCommand} />
     </div>
   );
 }

@@ -194,6 +194,24 @@ test("slide designs and video settings survive a lineup file", async () => {
   assert.deepEqual(decoded.sermons[0].sections[0].videoPlayback, { loop: false, sound: true });
 });
 
+test("a video placed on a slide keeps its playback through a lineup file", async () => {
+  const sermon = makeSermon("sermon-5", "Placed video", ["Intro"]);
+  const videoBox = { id: "box-v", text: "", image: "bg-clip", x: 10, y: 10, w: 40, h: 40, fontSize: 6, align: "center" as const, color: "#ffffff", videoPlayback: { loop: true, sound: false } };
+  sermon.sections[0] = { ...sermon.sections[0], textBoxes: [videoBox, { ...videoBox, id: "box-w", image: undefined }] };
+  const contents: LineupFileContents = {
+    lineups: [{ id: "lineup-5", name: "Placed video", entries: [{ id: "entry-1", songId: "sermon-5" }] }],
+    songs: [], sermons: [sermon], looks: {},
+    backgrounds: [{ id: "bg-clip", name: "clip.mp4", mediaType: "video", mimeType: "video/mp4", forSlide: true, data: new Blob(["v"]) }],
+  };
+  const [placed, withoutMedia] = (await decodeLineupFile(encodeLineupFile(contents))).sermons[0].sections[0].textBoxes ?? [];
+  assert.deepEqual(placed.videoPlayback, { loop: true, sound: false });
+  assert.equal(withoutMedia.videoPlayback, undefined);
+  const startsAtOnce = { ...videoBox, videoPlayback: { loop: false, sound: true, autoStart: true } };
+  const restarted: LineupFileContents = { ...contents, sermons: [{ ...sermon, sections: [{ ...sermon.sections[0], textBoxes: [startsAtOnce] }] }] };
+  const [decodedBox] = (await decodeLineupFile(encodeLineupFile(restarted))).sermons[0].sections[0].textBoxes ?? [];
+  assert.deepEqual(decodedBox.videoPlayback, { loop: false, sound: true, autoStart: true });
+});
+
 test("a sermon's slide size survives a lineup file and counts as a change", async () => {
   const stretched: Sermon = { ...makeSermon("sermon-4", "Wide"), slideFit: "stretch" };
   const odd = { ...makeSermon("sermon-5", "Odd"), slideFit: "squash" } as unknown as Sermon;

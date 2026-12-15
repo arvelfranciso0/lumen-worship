@@ -47,7 +47,7 @@ export function HeaderInboxPanel({ lumen }: { lumen: UseLumen }) {
     addSong({
       title: submission.title, artist: submission.artist, key: "", bpm: "", cat: "Contemporary",
       tags: ["From phone"], ccli: "", sections: parseLyricsBlock(submission.lyrics),
-    }, { goLive: false });
+    }, { open: false });
     await resolve(submission.id, true);
   };
 

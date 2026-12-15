@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { cx } from "../cx";
 import type { SermonRibbonTab } from "../lumenState";
 import type { UseLumen } from "../useLumen";
@@ -26,7 +27,7 @@ const RIBBON_TABS: RibbonTab<SermonRibbonTab>[] = [
 ];
 
 // The ribbon: a row of tabs joined to the commands of the open one, with Table Design and Layout while a table is selected and Playback for a video slide.
-export function SermonRibbon({ lumen, editor, slideImport, hasVideo, paneOpen, onTogglePane, showTemplates, templateId }: {
+export function SermonRibbon({ lumen, editor, slideImport, hasVideo, paneOpen, onTogglePane, showTemplates, templateId, actions }: {
   lumen: UseLumen;
   editor: SermonEditor;
   slideImport: SlideImport;
@@ -37,6 +38,8 @@ export function SermonRibbon({ lumen, editor, slideImport, hasVideo, paneOpen, o
   showTemplates: boolean;
   // The template whose slides New Slide offers.
   templateId?: string;
+  // Save and Discard, at the right of the tab row.
+  actions?: ReactNode;
 }) {
   const { state, patch } = lumen;
   const tabs: RibbonTab<SermonRibbonTab>[] = [
@@ -49,7 +52,7 @@ export function SermonRibbon({ lumen, editor, slideImport, hasVideo, paneOpen, o
   const activeTab = tabs.some((tab) => tab.id === state.sermonRibbonTab) ? state.sermonRibbonTab : "home";
 
   return (
-    <Ribbon label="Ribbon" tabs={tabs} activeTab={activeTab} onSelect={(tabId) => patch({ sermonRibbonTab: tabId })}>
+    <Ribbon label="Ribbon" tabs={tabs} activeTab={activeTab} onSelect={(tabId) => patch({ sermonRibbonTab: tabId })} actions={actions}>
       {activeTab === "home" && <HomeTab lumen={lumen} editor={editor} drawing templateId={templateId} />}
       {activeTab === "insert" && <InsertTab lumen={lumen} editor={editor} slideImport={slideImport} tables templateId={templateId} />}
       {activeTab === "design" && <DesignTab lumen={lumen} editor={editor} themes={sermonThemeChoice(lumen, editor)} />}

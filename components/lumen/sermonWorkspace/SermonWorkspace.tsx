@@ -8,17 +8,20 @@ import { NotesBar } from "./NotesBar";
 import { SermonBackstage } from "./SermonBackstage";
 import { SermonRibbon } from "./SermonRibbon";
 import { SermonTemplatesTab } from "./SermonTemplatesTab";
-import { presentSermon } from "./ribbon/SlideShowTab";
+import { presentSermon, selectedVideoBox } from "./ribbon/SlideShowTab";
 import { useRegisterPresentTarget } from "../workspace/presentTarget";
 import { SlideCanvas } from "./SlideCanvas";
 import { SlideThumbnails } from "./SlideThumbnails";
 import { slideLookOf, useSermonDisplay } from "./SlidePicture";
 import { useSermonEditor, type SermonEditor } from "./useSermonEditor";
+import { setSermonEditorChangesCheck, useSermonEdits } from "./useSermonEdits";
 import { useSlideImport } from "./useSlideImport";
 import { useSermonShortcuts } from "./useSermonShortcuts";
 import { useTextFieldMenu } from "./useTextFieldMenu";
 import type { UseLumen } from "../useLumen";
 import { SlideRailHeader } from "../workspace/SlideRail";
+import { EditorSaveButton, EditorSecondaryButton } from "../workspace/EditorActions";
+import { useRegisterUndoTarget } from "../workspace/undoTarget";
 
 // The Sermons tab: PowerPoint-style slide editing for the open sermon, or the File page when none is open.
 export function SermonWorkspace({ lumen }: { lumen: UseLumen }) {
@@ -43,14 +46,37 @@ function SermonHeader({ editor }: { editor: SermonEditor }) {
 
 function SermonDocument({ lumen, sermon }: { lumen: UseLumen; sermon: Sermon }) {
   const display = useSermonDisplay(lumen);
-  const editor = useSermonEditor(lumen, sermon, display);
+  const edits = useSermonEdits(lumen, sermon);
+  const editor = useSermonEditor(lumen, sermon, display, edits);
   const slideImport = useSlideImport(lumen, editor);
+  // Undo and redo go through the unsaved edits first, then the app's history (a Save or a template switch).
+  const ownUndo = edits.canUndo || editor.hasPendingEdits;
+  const ownRedo = edits.canRedo && !editor.hasPendingEdits;
+  const history = {
+    undo: () => { if (!ownUndo) { lumen.undo(); return; } editor.flush(); edits.undo(); },
+    redo: () => { if (!ownRedo) { lumen.redo(); return; } editor.flush(); edits.redo(); },
+  };
+  useRegisterUndoTarget({ ...history, canUndo: ownUndo || lumen.canUndo, canRedo: ownRedo || lumen.canRedo });
+  const unsaved = edits.hasChanges || editor.hasPendingEdits;
+  const save = () => { editor.flush(); edits.commit(); };
+  const discard = () => lumen.askConfirm({
+    title: "Discard your changes to this sermon?",
+    body: "The sermon goes back to how it was last saved.",
+    confirmLabel: "Discard changes",
+    danger: true,
+    onConfirm: () => { editor.discard(); edits.discardAll(); },
+  });
+  // Lets closing Lumen ask about edits not yet saved.
+  useEffect(() => {
+    setSermonEditorChangesCheck(() => { editor.flush(); return edits.hasChangesNow(); });
+    return () => setSermonEditorChangesCheck(null);
+  });
   const [paneOpen, setPaneOpen] = useState(false);
   const look = slideLookOf(lumen, editor.display, editor.section);
-  const hasVideo = !!editor.section?.lookId && isCustomBackground(look) && look.mediaType === "video";
+  const hasVideo = (!!editor.section?.lookId && isCustomBackground(look) && look.mediaType === "video") || !!selectedVideoBox(editor);
   const rootRef = useRef<HTMLDivElement>(null);
   const fieldMenu = useTextFieldMenu();
-  useSermonShortcuts(lumen, editor, slideImport, rootRef);
+  useSermonShortcuts(lumen, editor, slideImport, rootRef, history);
   useRegisterPresentTarget("Present this sermon from the start (F5)", () => presentSermon(lumen, editor, 0));
   // Templates stays until a slide is changed; after that the sermon is the user's own.
   const untouched = useMemo(() => isUntouched(sermon.untouchedKey, editor.slides.map((slide) => slide.section)), [sermon.untouchedKey, editor.slides]);
@@ -79,6 +105,12 @@ function SermonDocument({ lumen, sermon }: { lumen: UseLumen; sermon: Sermon }) 
         onTogglePane={() => setPaneOpen(!paneOpen)}
         showTemplates={untouched}
         templateId={sermon.templateId}
+        actions={(
+          <>
+            {unsaved && <EditorSecondaryButton onClick={discard} title="Go back to the last saved sermon">Discard</EditorSecondaryButton>}
+            <EditorSaveButton onClick={save} saved={!unsaved} />
+          </>
+        )}
       />
       <div className="flex-1 flex min-h-0">
         <SlideThumbnails
@@ -94,7 +126,7 @@ function SermonDocument({ lumen, sermon }: { lumen: UseLumen; sermon: Sermon }) 
             const files = [...dropEvent.dataTransfer.files];
             if (files.length === 0) return;
             dropEvent.preventDefault();
-            slideImport.importDesignedSlides(files);
+            slideImport.dropOnSlide(files);
           }}
         >
           {templatesOpen ? <SermonTemplatesTab lumen={lumen} editor={editor} templateId={sermon.templateId} /> : (

@@ -1,15 +1,17 @@
 "use client";
 
 import { getElectronDisplay } from "../../electron-bridges/electronDisplay";
-import type { VideoPlayback } from "../../data";
+import { startsAutomatically, type VideoPlayback } from "../../data";
 import type { SermonEditor } from "../useSermonEditor";
 import type { UseLumen } from "../../useLumen";
 import { RibbonButton, RibbonGroup, RibbonStack } from "../../workspace/RibbonParts";
+import { AddToLineupMenu } from "./AddToLineupMenu";
 import { LoopIcon, PresentHereIcon, PresentIcon, ScreenIcon, ScreenOffIcon, SoundIcon, StageIcon } from "../../workspace/ribbonIcons";
 
 // Puts the sermon on the live output at a slide, saving any edits first.
 export function showSermonLive(lumen: UseLumen, editor: SermonEditor, slideIndex: number) {
   editor.flush();
+  editor.commit?.();
   lumen.patch({
     mode: "songs", songId: editor.documentId, liveEntryId: null, liveLineupId: null, idx: slideIndex, reveal: { key: "", step: 0 },
   });
@@ -23,7 +25,9 @@ export function presentSermon(lumen: UseLumen, editor: SermonEditor, slideIndex:
 
 // Slide Show: present from the start or from this slide, send a slide live, set up screens, and blank the screen.
 export function SlideShowTab({ lumen, editor }: { lumen: UseLumen; editor: SermonEditor }) {
-  const { state, patch, isPresenting, stopPresenting } = lumen;
+  const { state, patch, isPresenting, stopPresenting, liveTarget } = lumen;
+  // End Show belongs to this sermon's show; a song or the Bible on screen is stopped from the live column.
+  const showingThisSermon = isPresenting && liveTarget.kind === "song" && liveTarget.songId === editor.documentId;
   const desktop = !!getElectronDisplay();
   const present = (slideIndex: number) => presentSermon(lumen, editor, slideIndex);
   const openScreens = (screensView: "audience" | "overview") => patch({ screensTabOpen: true, phonesTabOpen: false, mediaTabOpen: false, screensView });
@@ -33,7 +37,11 @@ export function SlideShowTab({ lumen, editor }: { lumen: UseLumen; editor: Sermo
       <RibbonGroup label="Start Slide Show">
         <RibbonButton large icon={<PresentIcon />} label="From Beginning" onClick={() => present(0)} title="Present this sermon from its first slide (F5)" />
         <RibbonButton large icon={<PresentHereIcon />} label="From Current Slide" onClick={() => present(editor.slideIndex)} title="Present this sermon from the selected slide (Shift+F5)" />
-        {isPresenting && <RibbonButton large icon={<ScreenOffIcon />} label="End Show" onClick={stopPresenting} />}
+        {showingThisSermon && <RibbonButton large icon={<ScreenOffIcon />} label="End Show" onClick={stopPresenting} title="Stop presenting this sermon (Esc)" />}
+      </RibbonGroup>
+
+      <RibbonGroup label="Service">
+        <AddToLineupMenu lumen={lumen} sermonId={editor.documentId} />
       </RibbonGroup>
 
       <RibbonGroup label="Live">
@@ -73,15 +81,34 @@ export function SlideShowTab({ lumen, editor }: { lumen: UseLumen; editor: Sermo
   );
 }
 
-// Playback, shown for a slide with a video: play it once or on a loop, with or without sound.
+// Playback, for the selected video on the slide or else the slide's background video: how it starts, play once or loop, and sound.
 export function PlaybackTab({ editor }: { editor: SermonEditor }) {
-  const playback = editor.section?.videoPlayback ?? { loop: false, sound: true };
-  const set = (change: Partial<VideoPlayback>) => editor.updateSection((previous) => ({
-    ...previous, videoPlayback: { loop: false, sound: true, ...previous.videoPlayback, ...change },
-  }));
+  const videoBox = selectedVideoBox(editor);
+  const playback = (videoBox ? videoBox.videoPlayback : editor.section?.videoPlayback) ?? { loop: false, sound: true };
+  const set = (change: Partial<VideoPlayback>) => {
+    if (videoBox) {
+      editor.updateBox(videoBox.id, (box) => ({ ...box, videoPlayback: { loop: false, sound: true, ...box.videoPlayback, ...change } }));
+      return;
+    }
+    editor.updateSection((previous) => ({
+      ...previous, videoPlayback: { loop: false, sound: true, ...previous.videoPlayback, ...change },
+    }));
+  };
   return (
     <>
       <RibbonGroup label="Video Options">
+        <label className="flex flex-col justify-center gap-1 px-1 text-[11.5px] text-muted">
+          Start
+          <select
+            value={startsAutomatically(playback, !!videoBox) ? "auto" : "click"}
+            onChange={(changeEvent) => set({ autoStart: changeEvent.target.value === "auto" })}
+            title="When Clicked On waits for Play on the live controls, the audience screen or a phone"
+            className="w-36 h-6.5 px-1 rounded-1.25 border border-border bg-panel text-[12px] text-text"
+          >
+            <option value="click">When Clicked On</option>
+            <option value="auto">Automatically</option>
+          </select>
+        </label>
         <RibbonButton large icon={<LoopIcon />} label={playback.loop ? "Loop" : "Play Once"} active={playback.loop} onClick={() => set({ loop: !playback.loop })}
           title={playback.loop ? "Plays over and over" : "Plays once, then holds the last frame"} />
         <RibbonButton large icon={<SoundIcon />} label={playback.sound ? "Sound On" : "Muted"} active={playback.sound} onClick={() => set({ sound: !playback.sound })}
@@ -89,4 +116,10 @@ export function PlaybackTab({ editor }: { editor: SermonEditor }) {
       </RibbonGroup>
     </>
   );
+}
+
+// The one selected box when it's a video placed on the slide.
+export function selectedVideoBox(editor: SermonEditor) {
+  const box = editor.selectedBoxes.length === 1 ? editor.selectedBox : null;
+  return box?.videoPlayback ? box : null;
 }

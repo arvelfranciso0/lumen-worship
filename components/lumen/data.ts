@@ -207,8 +207,10 @@ export type SlideTextBox = {
   cellStyles?: CellStyle[][];
   // Where the text sits in its box, or in a table's cells; unset is the middle.
   verticalAlign?: "top" | "middle" | "bottom";
-  // A picture placed on the slide: the id of its stored image, stretched to the box.
+  // A picture or video placed on the slide: the id of its stored media, stretched to the box.
   image?: string;
+  // Set on a placed video: whether it loops and plays sound (only the audience screen plays sound).
+  videoPlayback?: VideoPlayback;
   // Merged table cells: each spans rows × columns from its top-left cell, which holds the text.
   merges?: CellMerge[];
   // Each cell's runs, row by row, as runs are for a box's text.
@@ -249,6 +251,8 @@ export type AnimationStart = "click" | "with" | "after";
 export type AnimationSequence = "object" | "allAtOnce" | "lineClick" | "lineAuto" | "word" | "letter";
 // What happens once it has played: hide straight away, hide on the next Next, or dim to dimColor on the next Next.
 export type AnimationAfter = "hide" | "hideNext" | "dim";
+// How long a lasting emphasis keeps its change: unset until the slide ends, to the next Next, or undone as soon as it has played.
+export type AnimationLasting = "untilNext" | "rewind";
 
 // One animation on a designed slide's text box; a "blank" one fills in that box's blankIndex-th [[word]].
 export type SlideAnimation = {
@@ -267,13 +271,22 @@ export type SlideAnimation = {
   repeat?: number | "untilNext";
   after?: AnimationAfter;
   dimColor?: string;
-  // Highlight color for Color Pulse.
+  // Highlight color for Color Pulse, and the new color for Font Color.
   color?: string;
+  // Grow/Shrink size and Transparency in percent, Spin in degrees.
+  amount?: number;
+  lasting?: AnimationLasting;
   blankIndex?: number;
+  // Only this highlighted part of the box's text (offsets into its text, [[ ]] included) animates.
+  range?: { start: number; end: number };
 };
 
 // Play once (holding the last frame) or loop, and whether the audience screen plays its sound.
-export type VideoPlayback = { loop: boolean; sound: boolean };
+// autoStart: plays as soon as it's on screen; unset waits for Play on a video placed on a slide and starts a background at once.
+export type VideoPlayback = { loop: boolean; sound: boolean; autoStart?: boolean };
+
+// True when the video starts by itself instead of waiting for Play.
+export const startsAutomatically = (playback: VideoPlayback | undefined, placed: boolean) => playback?.autoStart ?? !placed;
 
 export type Song = {
   id: string;

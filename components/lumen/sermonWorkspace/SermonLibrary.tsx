@@ -1,5 +1,6 @@
 "use client";
 
+import { editsOf, hasUnsavedEdits } from "../sermons/sermonEdits";
 import { useMemo, useState } from "react";
 import { cx } from "../cx";
 import { filterSermons, nextSermonName, sermonSubtitle, slidesKey, sortSermons, todayIsoDate } from "../sermons/sermons";
@@ -9,6 +10,7 @@ import { ROW_GRID_CLASS, rowCardClass, TemplateSections } from "../workspace/Tem
 import { menuPositionOf, type MenuPosition } from "./ContextMenu";
 import { SlidePicture } from "./SlidePicture";
 import { TemplatePreview } from "./TemplatePreview";
+import { LiveBadge } from "../ui/LiveBadge";
 import type { UseLumen } from "../useLumen";
 import type { SlideDisplay } from "./useSermonEditor";
 
@@ -174,7 +176,7 @@ export function SermonGrid({ lumen, display, onOpen, onMenu }: { lumen: UseLumen
           {visibleSermons.map((sermon) => {
             const subtitle = sermonSubtitle(sermon);
             const slideCount = sermon.sections.length;
-            const live = state.mode === "songs" && state.songId === sermon.id;
+            const live = lumen.isPresenting && state.mode === "songs" && state.songId === sermon.id;
             const title = sermon.title || "Untitled sermon";
             return (
               <div key={sermon.id} className="group relative" onContextMenu={sermonMenuOnRightClick(sermon.id, onMenu)}>
@@ -185,10 +187,13 @@ export function SermonGrid({ lumen, display, onOpen, onMenu }: { lumen: UseLumen
                 >
                   <div className="relative rounded-1.5 overflow-hidden">
                     {sermon.sections[0] && <SlidePicture lumen={lumen} display={display} section={sermon.sections[0]} slideFit={sermon.slideFit ?? "fit"} className="w-full" />}
-                    {live && <span className="absolute top-1.5 right-1.5 px-1.5 rounded-1 bg-danger text-white text-[9.5px] font-bold uppercase tracking-[.06em] leading-4">Live</span>}
+                    {live && <LiveBadge className="absolute top-1.5 right-1.5" />}
                   </div>
                   <div className="px-1 pr-9 min-w-0">
-                    <div className="text-[13.5px] font-semibold truncate">{title}</div>
+                    <div className="flex items-center gap-1.5 text-[13.5px] font-semibold">
+                      <span className="truncate">{title}</span>
+                      {hasUnsavedEdits(editsOf(state.sermonEdits, sermon)) && <span className="flex-none px-1.5 rounded-1 bg-warn/20 text-warn text-[9.5px] font-bold uppercase tracking-[.06em] leading-4">Unsaved</span>}
+                    </div>
                     <div className="text-[11.5px] text-muted truncate">
                       {[subtitle, slideCount === 1 ? "1 slide" : slideCount + " slides"].filter(Boolean).join(" · ")}
                     </div>

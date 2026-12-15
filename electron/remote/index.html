@@ -52,7 +52,32 @@
           <div id="live-subtitle" class="now-subtitle"></div>
         </div>
         <div id="screen-state" class="screen-state" hidden></div>
-        <div class="slide current">
+        <div id="video-bars" class="video-bars" hidden></div>
+        <div id="presenter" class="presenter" hidden>
+          <div id="screen-frame" class="screen-frame" hidden>
+            <img id="screen-image" class="screen-image" alt="What the audience sees">
+            <video id="screen-video" class="screen-video" muted playsinline disablepictureinpicture aria-label="What the audience sees, live"></video>
+            <div id="screen-video-layer" class="video-layer"></div>
+            <button id="pen-button" class="pen-button" aria-label="Draw on the screen" title="Draw on the screen" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.2-4.6L15.6 5a2 2 0 0 1 2.8 0l.6.6a2 2 0 0 1 0 2.8L8.6 18.8z"/><path d="M13.8 6.8l3.4 3.4"/></svg>
+            </button>
+          </div>
+          <div class="presenter-bar">
+            <span id="slide-count" class="slide-count"></span>
+            <button id="presenter-timer" class="presenter-timer" title="Tap to restart the timer" aria-label="Time presenting; tap to restart">0:00</button>
+          </div>
+          <div id="notes-card" class="notes-card" hidden>
+            <div class="notes-head">
+              <span class="slide-label">Notes</span>
+              <span class="notes-sizes">
+                <button id="notes-smaller" class="notes-size" aria-label="Smaller notes">A−</button>
+                <button id="notes-larger" class="notes-size" aria-label="Larger notes">A+</button>
+              </span>
+            </div>
+            <div id="notes-text" class="notes-text"></div>
+          </div>
+        </div>
+        <div id="current-card" class="slide current">
           <div id="current-label" class="slide-label"></div>
           <div id="current-text" class="slide-text"></div>
         </div>
@@ -69,7 +94,6 @@
       </div>
 
       <div id="sermons-panel" class="panel" hidden>
-        <input id="sermon-search" class="search" type="search" placeholder="Search sermons" autocomplete="off">
         <div id="sermon-list" class="list"></div>
       </div>
 
@@ -152,6 +176,19 @@
     </div>
   </footer>
 
+  <div id="preview-sheet" class="sheet-backdrop" hidden>
+    <div class="sheet preview-sheet" role="dialog" aria-labelledby="preview-title">
+      <div id="preview-title" class="sheet-title"></div>
+      <div id="preview-subtitle" class="sheet-body"></div>
+      <div id="preview-slides" class="preview-slides"></div>
+      <div id="preview-hint" class="preview-hint"></div>
+      <div class="sheet-actions">
+        <button id="preview-cancel" class="secondary-button">Cancel</button>
+        <button id="preview-show" class="primary-button">Show</button>
+      </div>
+    </div>
+  </div>
+
   <div id="queue-sheet" class="sheet-backdrop" hidden>
     <div class="sheet" role="dialog" aria-labelledby="queue-sheet-title">
       <div id="queue-sheet-title" class="sheet-title"></div>
@@ -159,6 +196,40 @@
       <div class="sheet-actions">
         <button id="queue-cancel" class="secondary-button">Cancel</button>
         <button id="queue-confirm" class="primary-button">Add to Up next</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="draw-view" class="draw-view" hidden>
+    <div id="draw-stage" class="draw-stage">
+      <div class="draw-toolbar">
+        <div id="draw-colors" class="draw-colors" role="radiogroup" aria-label="Pen color"></div>
+        <span class="draw-spacer"></span>
+        <button id="draw-undo" class="draw-tool" aria-label="Undo">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span>Undo</span>
+        </button>
+        <button id="draw-redo" class="draw-tool" aria-label="Redo">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg><span>Redo</span>
+        </button>
+        <button id="draw-clear" class="draw-tool" aria-label="Clear the drawing">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/></svg><span>Clear</span>
+        </button>
+        <button id="draw-close" class="draw-tool close" aria-label="Close the pen">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <div class="draw-body">
+        <button id="draw-previous" class="draw-step" aria-label="Previous slide">‹</button>
+        <div id="draw-area" class="draw-area">
+          <div id="draw-surface" class="draw-surface">
+            <img id="draw-image" class="draw-image" alt="">
+            <video id="draw-video" class="draw-video" muted playsinline disablepictureinpicture></video>
+            <canvas id="draw-canvas" class="draw-canvas"></canvas>
+            <div id="draw-video-layer" class="video-layer"></div>
+            <div id="draw-empty" class="draw-empty" hidden>The audience screen isn't open</div>
+          </div>
+        </div>
+        <button id="draw-next" class="draw-step primary" aria-label="Next slide">›</button>
       </div>
     </div>
   </div>

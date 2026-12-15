@@ -30,15 +30,16 @@ function DetailRow({ label, children }: { label: string; children: React.ReactNo
 export function SongDetailsDropdown({ lumen }: { lumen: UseLumen }) {
   const {
     state, patch, bible, song, idx, ref, vlabel, currentTransMeta, shortTransLabel,
-    atStartOverflow, atEndOverflow, slideCount,
+    atStartOverflow, atEndOverflow, slideCount, view, isPreview,
   } = lumen;
 
   // Resets the session-only key transpose whenever the live song changes.
   useEffect(() => { patch({ transposeSemitones: 0 }); }, [song.id, patch]);
 
   // True when on an actual slide, not a blank boundary position.
-  const onDeck = !atStartOverflow && !atEndOverflow;
-  const slideCounter = slideCount && onDeck ? idx + 1 + " / " + slideCount : "—";
+  const onDeck = !isPreview && !atStartOverflow && !atEndOverflow;
+  const slideCounter = isPreview ? "Not on screen" : slideCount && onDeck ? idx + 1 + " / " + slideCount : "—";
+  const passageName = view?.kind === "bible" ? view.book + " " + view.chapter : ref;
   const isLineupItem = isLineupItemSongId(song.id);
   const isSermon = isSermonSongId(song.id);
 
@@ -64,7 +65,7 @@ export function SongDetailsDropdown({ lumen }: { lumen: UseLumen }) {
         </>
       ) : bible ? (
         <>
-          <div className="text-[15px] font-semibold tracking-[-0.01em] truncate">{ref}</div>
+          <div className="text-[15px] font-semibold tracking-[-0.01em] truncate">{passageName}</div>
           <DetailRow label="Version">{shortTransLabel(state.trans)}</DetailRow>
           <DetailRow label="License">{currentTransMeta?.license || "Not downloaded"}</DetailRow>
           <DetailRow label="Verse"><span className="font-mono">{onDeck ? "v" + vlabel(idx) : "—"}</span></DetailRow>
@@ -130,7 +131,7 @@ function SermonToolbarActions({ lumen }: { lumen: UseLumen }) {
             onClick={() => {
               patch((previousState) => ({
                 sidebarTab: "sermons", mediaTabOpen: false, screensTabOpen: false, phonesTabOpen: false,
-                openSermonId: song.id, sermonSlideIndex: Math.max(0, previousState.idx),
+                openSermonId: song.id, sermonSlideIndex: lumen.isPreview ? 0 : Math.max(0, previousState.idx),
               }));
               close();
             }}
@@ -161,10 +162,11 @@ export function songMenuEntries(lumen: UseLumen, songId: string): MenuEntry[] {
   const { state, patch, allSongs, duplicateSongAsReprise, toggleFavorite, deleteSong, askConfirm } = lumen;
   const songEntry = allSongs.find((candidate) => candidate.id === songId);
   if (!songEntry) return [];
-  const openEditor = (tab: "lyrics" | "design") => patch({
-    mode: "songs", songId, liveEntryId: null, liveLineupId: null, idx: 0,
+  // Opens the song in the editor without putting it on screen; the Songs tab holds on to it while the screen moves on.
+  const openEditor = (tab: "lyrics" | "design") => patch((previousState) => ({
+    views: { ...previousState.views, songs: { kind: "song", songId } }, sidebarTab: "songs",
     songEditorOpen: true, songEditorMode: "edit", songEditorTab: tab,
-  });
+  }));
   return [
     { label: "Edit song", onSelect: () => openEditor("lyrics") },
     { label: "Design", onSelect: () => openEditor("design") },
@@ -186,19 +188,25 @@ export function SongToolbarActions({ lumen }: { lumen: UseLumen }) {
   const { state, patch, song, duplicateSongAsReprise, toggleFavorite, deleteSong, askConfirm } = lumen;
   const isFavorite = !!state.favs[song.id];
   if (isSermonSongId(song.id)) return <SermonToolbarActions lumen={lumen} />;
+  // The tab holds on to the song being edited, so it stays put if the screen moves on.
+  const shown = lumen.view ?? lumen.liveTarget;
+  const openEditor = (tab: "lyrics" | "design") => patch((previousState) => ({
+    views: { ...previousState.views, [previousState.sidebarTab]: shown },
+    songEditorOpen: true, songEditorMode: "edit", songEditorTab: tab,
+  }));
 
   return (
     <ToolbarDropdown label="Song" title={"Actions for " + song.title} panelClassName="w-52">
       {(close) => (
         <>
           <button
-            onClick={() => { patch({ songEditorOpen: true, songEditorMode: "edit", songEditorTab: "lyrics" }); close(); }}
+            onClick={() => { openEditor("lyrics"); close(); }}
             className={SONG_MENU_ITEM_CLASS}
           >
             <EditIcon className="w-4 h-4 flex-none text-muted" />Edit song
           </button>
           <button
-            onClick={() => { patch({ songEditorOpen: true, songEditorMode: "edit", songEditorTab: "design" }); close(); }}
+            onClick={() => { openEditor("design"); close(); }}
             className={SONG_MENU_ITEM_CLASS}
           >
             <span className="w-4 flex-none text-center text-[13px] leading-none text-muted" aria-hidden="true">Aa</span>Design

@@ -10,7 +10,7 @@ import { BackgroundGroup } from "./BackgroundGroup";
 import { BibleVersesMenu } from "./BibleVersesMenu";
 import { NewSlideMenu } from "./HomeTab";
 import { TableMenu } from "./TableMenu";
-import { MENU_ITEM_CLASS, RibbonButton, RibbonGroup, RibbonMenu } from "../../workspace/RibbonParts";
+import { RibbonButton, RibbonGroup } from "../../workspace/RibbonParts";
 import { BlankWordIcon, NewSlideIcon, PictureIcon, TextBoxIcon, VideoIcon } from "../../workspace/ribbonIcons";
 
 // A hidden file picker opened by a ribbon button.
@@ -34,15 +34,14 @@ function useFilePicker(accept: string, multiple: boolean, onPick: (files: File[]
   return { open: () => inputRef.current?.click(), input };
 }
 
-// Insert: slides, tables (sermons only), text boxes and blanks, backgrounds, pictures and designed pages, videos, and Bible verses.
+// Insert: slides, tables (sermons only), text boxes and blanks, backgrounds, pictures and designed pages, videos on the slide, and Bible verses.
 export function InsertTab({ lumen, editor, slideImport, tables = false, templateId }: {
   lumen: UseLumen; editor: SermonEditor; slideImport: SlideImport; tables?: boolean; templateId?: string;
 }) {
   const busy = !!slideImport.progress;
   const designedPicker = useFilePicker(SLIDE_IMPORT_ACCEPT, true, (files) => slideImport.importDesignedSlides(files));
-  const picturePicker = useFilePicker("image/png,image/jpeg,image/webp,image/gif", false, (files) => slideImport.setSlidePicture(files));
   const placedPicturePicker = useFilePicker("image/png,image/jpeg,image/webp,image/gif", false, (files) => slideImport.insertPicture(files));
-  const videoPicker = useFilePicker("video/mp4,video/webm", false, (files) => slideImport.setSlidePicture(files));
+  const placedVideoPicker = useFilePicker("video/mp4,video/webm", false, (files) => slideImport.insertVideo(files));
 
   return (
     <>
@@ -83,29 +82,27 @@ export function InsertTab({ lumen, editor, slideImport, tables = false, template
       <BackgroundGroup lumen={lumen} editor={editor} />
 
       <RibbonGroup label="Images">
-        <RibbonMenu
+        <RibbonButton
           large
           icon={<PictureIcon />}
           label="Picture"
           disabled={busy}
+          onClick={placedPicturePicker.open}
           title="Place a picture on this slide; move, resize and rotate it like a shape"
-          onMainClick={placedPicturePicker.open}
-          panelClassName="w-60"
-        >
-          {(close) => (
-            <>
-              <button role="menuitem" className={MENU_ITEM_CLASS} onClick={() => { close(); placedPicturePicker.open(); }}>Picture on the Slide…</button>
-              <button role="menuitem" className={MENU_ITEM_CLASS} onClick={() => { close(); picturePicker.open(); }}>Picture as Background…</button>
-            </>
-          )}
-        </RibbonMenu>
-        {picturePicker.input}
+        />
         {placedPicturePicker.input}
       </RibbonGroup>
 
       <RibbonGroup label="Media">
-        <RibbonButton large icon={<VideoIcon />} label="Video" disabled={busy} onClick={videoPicker.open} title="Play a video behind this slide; the Playback tab sets loop and sound" />
-        {videoPicker.input}
+        <RibbonButton
+          large
+          icon={<VideoIcon />}
+          label="Video"
+          disabled={busy}
+          onClick={placedVideoPicker.open}
+          title="Place a video on this slide; move and resize it like a picture, and set loop and sound in Playback"
+        />
+        {placedVideoPicker.input}
       </RibbonGroup>
 
       <RibbonGroup label="Bible">

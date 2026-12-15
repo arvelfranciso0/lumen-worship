@@ -5,6 +5,8 @@ import { cx } from "../cx";
 import { InteractiveInput } from "../ui/Interactive";
 import { parseVerseResultId, searchAll, type SearchResult } from "../search/globalSearch";
 import { useBackdropClose } from "../hooks/useBackdropClose";
+import { previewPatch } from "../song/liveView";
+import type { ViewTarget } from "../lumenState";
 import type { UseLumen } from "../useLumen";
 
 const KIND_LABEL: Record<SearchResult["kind"], string> = {
@@ -31,18 +33,23 @@ export function GlobalSearchModal({ lumen }: { lumen: UseLumen }) {
   if (!state.globalSearchOpen) return null;
 
   const select = (result: SearchResult) => {
+    // Songs and verses open as a preview in their tab; nothing on screen changes.
+    const openIn = (tab: "songs" | "bible", target: ViewTarget) => patch((previousState) => ({
+      ...previewPatch(previousState, tab, target),
+      sidebarTab: tab, mediaTabOpen: false, screensTabOpen: false, phonesTabOpen: false, globalSearchOpen: false, globalSearchQuery: "",
+    }));
     if (result.kind === "song") {
-      patch({ mode: "songs", sidebarTab: "songs", liveEntryId: null, liveLineupId: null, mediaTabOpen: false, screensTabOpen: false, phonesTabOpen: false, songId: result.id, idx: 0, globalSearchOpen: false, globalSearchQuery: "" });
+      openIn("songs", { kind: "song", songId: result.id });
     } else if (result.kind === "slide-note") {
       const [songId, sectionIndex] = result.id.split("|");
-      patch({ mode: "songs", sidebarTab: "songs", liveEntryId: null, liveLineupId: null, mediaTabOpen: false, screensTabOpen: false, phonesTabOpen: false, songId, idx: Number(sectionIndex), globalSearchOpen: false, globalSearchQuery: "" });
+      openIn("songs", { kind: "song", songId, slideIndex: Number(sectionIndex) });
     } else if (result.kind === "sermon") {
       patch({ sidebarTab: "sermons", openSermonId: result.id, sermonSlideIndex: 0, mediaTabOpen: false, screensTabOpen: false, phonesTabOpen: false, globalSearchOpen: false, globalSearchQuery: "" });
     } else if (result.kind === "bible-verse") {
       const { book, chapter, verseIndex } = parseVerseResultId(result.id);
-      patch({ mode: "bible", sidebarTab: "bible", mediaTabOpen: false, screensTabOpen: false, phonesTabOpen: false, book, chapter, idx: verseIndex, globalSearchOpen: false, globalSearchQuery: "" });
+      openIn("bible", { kind: "bible", book, chapter, slideIndex: verseIndex });
     } else if (result.kind === "bible-book") {
-      patch({ mode: "bible", sidebarTab: "bible", mediaTabOpen: false, screensTabOpen: false, phonesTabOpen: false, book: result.id, chapter: 1, idx: 0, globalSearchOpen: false, globalSearchQuery: "" });
+      openIn("bible", { kind: "bible", book: result.id, chapter: 1 });
     } else if (result.kind === "lineup") {
       const lineup = state.lineups.find((entry) => entry.id === result.id);
       if (lineup) patch({ sidebarTab: "lineups", viewingLineupId: lineup.id, mediaTabOpen: false, screensTabOpen: false, phonesTabOpen: false, globalSearchOpen: false, globalSearchQuery: "" });

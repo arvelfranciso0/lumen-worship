@@ -1,9 +1,10 @@
 "use client";
 
 import { cx } from "../cx";
-import type { AnimationAfter, AnimationSequence, SlideAnimation, SlideTextBox } from "../data";
+import type { AnimationAfter, AnimationLasting, AnimationSequence, SlideAnimation, SlideTextBox } from "../data";
 import {
-  AFTER_OPTIONS, DEFAULT_DIM_COLOR, DEFAULT_PULSE_COLOR, SEQUENCE_OPTIONS, effectById, effectLabel, type Timeline,
+  AFTER_OPTIONS, AMOUNT_OPTIONS, DEFAULT_DIM_COLOR, DEFAULT_FONT_COLOR, DEFAULT_PULSE_COLOR, LASTING_OPTIONS, SEQUENCE_OPTIONS,
+  amountOf, effectById, effectLabel, isLastingEffect, type Timeline,
 } from "../sermons/slideAnimation";
 import { withoutBlankMarks } from "../sermons/slideDesign";
 
@@ -44,9 +45,12 @@ export function stepLabels(timeline: Timeline): Map<string, string> {
   return labels;
 }
 
-export function boxSnippet(box: SlideTextBox | undefined): string {
-  const text = box ? withoutBlankMarks(box.text || box.placeholder || "").replace(/\s+/g, " ").trim() : "";
-  return text.length > 26 ? text.slice(0, 25) + "…" : text || "Text box";
+export function boxSnippet(box: SlideTextBox | undefined, range?: { start: number; end: number }): string {
+  const source = box ? (range ? box.text.slice(range.start, range.end) : box.text || box.placeholder || "") : "";
+  const text = withoutBlankMarks(source).replace(/\s+/g, " ").trim();
+  const short = text.length > 26 ? text.slice(0, 25) + "…" : text;
+  // A highlighted part is quoted, so it reads as only those words.
+  return range && short ? "“" + short + "”" : short || "Text box";
 }
 
 export function secondsOf(milliseconds: number): string {
@@ -77,6 +81,9 @@ export function EffectOptionsFields({ animation, onChange }: {
   const staggered = sequence === "lineAuto" || sequence === "word" || sequence === "letter";
   const set = <Key extends keyof SlideAnimation>(key: Key, value: SlideAnimation[Key] | undefined) => onChange((current) => setField(current, key, value));
   const rowClass = "flex items-center justify-between gap-3 text-[12px] text-muted";
+  const amountOptions = AMOUNT_OPTIONS[animation.effect];
+  const amount = amountOptions ? amountOf(animation) : 0;
+  const directionShown = effect?.directions?.some((direction) => direction.id === animation.direction) ? animation.direction : effect?.directions?.[0].id;
 
   return (
     <div className="flex flex-col gap-2">
@@ -86,8 +93,39 @@ export function EffectOptionsFields({ animation, onChange }: {
       {effect?.directions && (
         <label className={rowClass}>
           Direction
-          <select value={animation.direction ?? effect.directions[0].id} onChange={(changeEvent) => set("direction", changeEvent.target.value)} className={cx(FIELD_CLASS, "w-36")}>
+          <select value={directionShown} onChange={(changeEvent) => onChange((current) => ({ ...current, direction: changeEvent.target.value, amount: amountOptions ? amountOf(current) : current.amount }))} className={cx(FIELD_CLASS, "w-36")}>
             {effect.directions.map((direction) => <option key={direction.id} value={direction.id}>{direction.label}</option>)}
+          </select>
+        </label>
+      )}
+      {amountOptions && (
+        <label className={rowClass}>
+          {amountOptions.label}
+          <select value={String(amount)} onChange={(changeEvent) => set("amount", Number(changeEvent.target.value))} className={cx(FIELD_CLASS, "w-36")}>
+            {!amountOptions.choices.some((choice) => choice.value === amount) && <option value={String(amount)}>{amount + (animation.effect === "spin" ? "°" : "%")}</option>}
+            {amountOptions.choices.map((choice) => <option key={choice.value} value={String(choice.value)}>{choice.label}</option>)}
+          </select>
+        </label>
+      )}
+      {animation.effect === "fontColor" && (
+        <label className={rowClass}>
+          Font color
+          <input
+            type="color" value={animation.color ?? DEFAULT_FONT_COLOR}
+            onChange={(changeEvent) => set("color", changeEvent.target.value)}
+            className="w-10 h-7 rounded-1.5 border border-border bg-panel2 p-0.5 cursor-pointer"
+          />
+        </label>
+      )}
+      {isLastingEffect(animation) && (
+        <label className={rowClass}>
+          Keep the change
+          <select
+            value={animation.lasting ?? "slide"}
+            onChange={(changeEvent) => set("lasting", changeEvent.target.value === "slide" ? undefined : (changeEvent.target.value as AnimationLasting))}
+            className={cx(FIELD_CLASS, "w-36")}
+          >
+            {LASTING_OPTIONS.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
           </select>
         </label>
       )}

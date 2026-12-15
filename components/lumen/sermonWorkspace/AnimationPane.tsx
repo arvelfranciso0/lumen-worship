@@ -89,7 +89,7 @@ export function AnimationPane({ editor, onClose }: { editor: SermonEditor; onClo
                   >
                     <span className={cx("flex-none text-[12px]", starClassOf(animation))}>★</span>
                     <span className="min-w-0 flex flex-col">
-                      <span className="text-[12px] text-text truncate">{boxSnippet(boxesById.get(animation.boxId))}</span>
+                      <span className="text-[12px] text-text truncate">{boxSnippet(boxesById.get(animation.boxId), animation.range)}</span>
                       <span className="text-[10.5px] text-faint truncate">
                         {effectLabel(animation)}
                         {animation.kind === "blank" && animation.blankIndex !== undefined ? " " + (animation.blankIndex + 1) : ""}

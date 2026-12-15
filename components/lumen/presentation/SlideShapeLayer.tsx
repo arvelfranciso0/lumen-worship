@@ -2,10 +2,12 @@
 
 import { useContext, useState, type CSSProperties, type ReactNode } from "react";
 import { cx } from "../cx";
-import { SlideImagesContext } from "./slideImages";
-import { LYRIC_FONTS, type SlideTextBox } from "../data";
+import { SlideImagesContext, SlideVideoContext } from "./slideImages";
+import { BackgroundVideo } from "./LookBackground";
+import { LYRIC_FONTS, startsAutomatically, type SlideTextBox } from "../data";
 import { isLineShape, POINT_IN_SLIDE_PERCENT, SHAPE_BLUE, shapeInfo } from "../sermons/slideShapes";
 import { cellFormatBox, cellRectAt, isCoveredCell, tableCellLook, trackShares } from "../sermons/slideTables";
+import type { MediaSchedule } from "../sermons/slideAnimation";
 import { segmentsOf } from "../sermons/richText";
 import { boxCharStyle, fontClassOfStyle, runCss } from "./richTextCss";
 
@@ -26,7 +28,7 @@ function effectFilter(box: SlideTextBox, unit = "em"): string | undefined {
   return undefined;
 }
 
-function flipTransform(box: SlideTextBox): string | undefined {
+export function flipTransform(box: SlideTextBox): string | undefined {
   return box.flipH || box.flipV ? "scale(" + (box.flipH ? -1 : 1) + "," + (box.flipV ? -1 : 1) + ")" : undefined;
 }
 
@@ -175,21 +177,41 @@ function CellText({ text, runs, base }: { text: string; runs: SlideTextBox["runs
   );
 }
 
-// A picture placed on the slide, stretched to its box, with the box's outline, effect and flips.
-export function SlideImageView({ box }: { box: SlideTextBox }) {
+// A picture or video placed on the slide, stretched to its box, with the box's outline, effect and flips.
+// schedule holds a video back until its box's entrance and stops it when the box leaves.
+export function SlideImageView({ box, schedule }: { box: SlideTextBox; schedule?: MediaSchedule }) {
   const urls = useContext(SlideImagesContext);
-  const src = box.image ? urls[box.image] : undefined;
+  const playsVideo = useContext(SlideVideoContext);
+  const media = box.image ? urls[box.image] : undefined;
+  const isVideo = !!box.videoPlayback || !!media?.video;
+  const src = media && (!media.video || playsVideo) ? media.url : media?.poster;
   // The address that failed to load, so a picture whose file is gone shows the placeholder too.
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const width = (box.outlineWidth ?? 1) * POINT_IN_SLIDE_PERCENT;
   const borderStyle = box.outlineDash === "dash" ? "dashed" : box.outlineDash === "dot" ? "dotted" : "solid";
   return (
     <div className="absolute inset-0" style={{ filter: effectFilter(box, "cqh") }}>
-      {src && src !== failedSrc ? (
+      {media?.video && playsVideo ? (
+        <BackgroundVideo
+          src={media.url}
+          loop={box.videoPlayback?.loop ?? false}
+          muted={!(box.videoPlayback?.sound ?? true)}
+          audienceId={box.id}
+          schedule={schedule}
+          waitForPlay={!startsAutomatically(box.videoPlayback, true)}
+          className="absolute inset-0 w-full h-full object-fill"
+          style={{ transform: flipTransform(box) }}
+        />
+      ) : src && src !== failedSrc ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={src} alt="" draggable={false} onError={() => setFailedSrc(src)} className="absolute inset-0 w-full h-full object-fill select-none" style={{ transform: flipTransform(box) }} />
       ) : (
-        <div className="absolute inset-0 flex items-center justify-center bg-neutral-500/30 text-[2.2cqh] text-white/70">Picture missing</div>
+        <div className="absolute inset-0 flex items-center justify-center bg-neutral-500/30 text-[2.2cqh] text-white/70">
+          {isVideo ? (media ? "Video" : "Video missing") : "Picture missing"}
+        </div>
+      )}
+      {isVideo && !playsVideo && (
+        <div className="absolute left-[3%] bottom-[4%] flex items-center justify-center rounded-full bg-black/60 text-white pointer-events-none" style={{ width: "6cqh", height: "6cqh", fontSize: "3cqh" }}>▶</div>
       )}
       {box.outlineColor && <div className="absolute inset-0 pointer-events-none" style={{ border: width + "cqh " + borderStyle + " " + box.outlineColor }} />}
     </div>

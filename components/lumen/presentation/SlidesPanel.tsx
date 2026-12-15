@@ -53,8 +53,8 @@ const columnsStyle = (count: number) => ({ gridTemplateColumns: "repeat(" + coun
 // The slides grid, filling the rest of the main column.
 export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
   const {
-    state, slides, idx: currentSlideIndex, patch, look, allLooks, bible, lyricFamily, song,
-    outputAspectRatio, reorderSlides, duplicateSlide, mergeSlideWithNext, splitSlide, setSlideNote,
+    state, slides, idx: liveSlideIndex, viewLook: look, allLooks, bible, viewLyricFamily: lyricFamily, song, isPreview, view,
+    goLiveFromView, pickViewSlide, showLive, outputAspectRatio, isPresenting, presentSelection, reorderSlides, duplicateSlide, mergeSlideWithNext, splitSlide, setSlideNote,
     lineupScope, addStandbySlide, removeStandbySlide, renameStandbySlide, shortTransLabel,
   } = lumen;
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -62,8 +62,9 @@ export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
 
   // What these slides are, so it's clear which song or passage is showing.
   const lineupName = lineupScope ? state.lineups.find((lineup) => lineup.id === lineupScope.lineupId)?.name : undefined;
+  const passage = view?.kind === "bible" ? view : state;
   const heading = bible
-    ? { title: state.book + " " + state.chapter, details: [shortTransLabel(state.trans)] }
+    ? { title: passage.book + " " + passage.chapter, details: [shortTransLabel(state.trans)] }
     : isSermonSongId(song.id)
       ? { title: song.title, details: ["Sermon", song.artist, formatSermonDate(song.when)] }
       : { title: song.title, details: [song.artist, song.key ? "Key " + song.key : ""] };
@@ -112,6 +113,15 @@ export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
 
   // Maps look id to look, built once per allLooks change.
   const looksById = useMemo(() => new Map(allLooks.map((lookOption) => [lookOption.id, lookOption])), [allLooks]);
+  // A preview has no slide on screen; a click selects one (the first until then) and Go live sends it.
+  const currentSlideIndex = isPreview ? null : liveSlideIndex;
+  const pickedSlideIndex = view && slides.length > 0 ? Math.min(view.slideIndex ?? 0, slides.length - 1) : null;
+  const cardsRef = useRef<HTMLDivElement>(null);
+  // Brings the picked slide into view.
+  useLayoutEffect(() => {
+    if (pickedSlideIndex == null) return;
+    cardsRef.current?.querySelector('[data-slide-index="' + pickedSlideIndex + '"]')?.scrollIntoView({ block: "nearest" });
+  }, [pickedSlideIndex, view]);
 
   return (
     <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
@@ -121,8 +131,39 @@ export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
           {[...heading.details, slides.length + (slides.length === 1 ? " slide" : " slides")].filter(Boolean).join(" · ")}
         </span>
         {lineupName && !bible && (
-          <span className="ml-auto flex-none text-[11.5px] text-faint truncate max-w-[40%]" title={"From the lineup " + lineupName}>
+          <span className={cx("flex-none text-[11.5px] text-faint truncate max-w-[40%]", !isPreview && "ml-auto")} title={"From the lineup " + lineupName}>
             From {lineupName}
+          </span>
+        )}
+        {isPreview && (
+          <span className="ml-auto flex-none flex items-center gap-2 self-center">
+            <span
+              data-testid="preview-badge"
+              title={isPresenting
+                ? "Only you see this. Select a slide, then press Go live to put it on screen."
+                : "Nothing is on screen yet. Select a slide, then press Present to start from it."}
+              className="h-5.5 px-2 inline-flex items-center rounded-full border border-border2 bg-panel2 text-[10.5px] font-semibold tracking-[.06em] uppercase text-muted"
+            >
+              {isPresenting ? "Preview · not on screen" : "Not presenting"}
+            </span>
+            {isPresenting && (
+              <button
+                onClick={showLive}
+                className="h-6.5 px-2 border-none bg-transparent text-[12px] text-muted cursor-pointer hover:text-text"
+              >
+                Back to live
+              </button>
+            )}
+            <button
+              onClick={() => (isPresenting ? goLiveFromView(pickedSlideIndex ?? 0) : presentSelection())}
+              disabled={slides.length === 0}
+              title={isPresenting
+                ? "Put the selected slide (" + ((pickedSlideIndex ?? 0) + 1) + ") on screen (Enter)"
+                : "Start presenting from the selected slide (" + ((pickedSlideIndex ?? 0) + 1) + ") (F5)"}
+              className="h-6.5 px-2.5 rounded-1.75 border-none bg-accent text-[12px] font-semibold text-white cursor-pointer hover:brightness-110 disabled:opacity-40 disabled:cursor-default"
+            >
+              {isPresenting ? "Go live" : "Present"}
+            </button>
           </span>
         )}
       </div>
@@ -132,7 +173,7 @@ export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
         data-tour="slides"
       >
         {/* Sections share one grid, so a short section sits beside the next instead of on a row of its own. */}
-        <div className="grid gap-x-3 gap-y-4 items-start" style={columnsStyle(columns)}>
+        <div ref={cardsRef} className="grid gap-x-3 gap-y-4 items-start" style={columnsStyle(columns)}>
         {groups.map((group, groupIndex) => {
           const cardCount = group.items.length + (standbyScope && groupIndex === groups.length - 1 ? 1 : 0);
           const span = Math.max(1, Math.min(columns, cardCount));
@@ -152,21 +193,23 @@ export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
                 const isEditingNote = songIsEditable && noteDraft?.songId === song.id && noteDraft.index === index;
                 const startNote = () => setNoteDraft({ songId: song.id, index, text: slide.note ?? "" });
                 const isLive = index === currentSlideIndex;
+                const isPicked = index === pickedSlideIndex;
                 const slideSectionColor = bible ? null : sectionColor(slide.label);
                 const canMerge = !bible && index < slides.length - 1 && slides[index + 1].label === slide.label;
                 const canSplit = !bible && slide.lines.length >= 2;
                 return (
                   <div
                     key={index}
+                    data-slide-index={index}
                     draggable={songIsEditable && !isEditingNote}
                     onDragStart={() => setDraggedIndex(index)}
                     onDragOver={(dragEvent) => dragEvent.preventDefault()}
                     onDrop={() => { if (draggedIndex !== null) reorderSlides(draggedIndex, index); setDraggedIndex(null); }}
                     onDragEnd={() => setDraggedIndex(null)}
-                    onClick={() => patch({ idx: index })}
+                    onClick={() => (isPreview ? pickViewSlide(index) : goLiveFromView(index))}
                     className={cx(
                       "group relative rounded-2.5 cursor-pointer bg-panel border",
-                      isLive ? "border-accent shadow-[0_0_0_3px_var(--accent-soft)]" : "border-border",
+                      isLive ? "border-accent shadow-[0_0_0_3px_var(--accent-soft)]" : isPicked ? "border-accent border-dashed" : "border-border",
                       draggedIndex === index && "opacity-40"
                     )}
                   >
@@ -278,9 +321,9 @@ export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
                         lineHighlights={slide.lineHighlights}
                         compareVerseNumber={slide.compare?.verseNumber}
                         caption={slide.caption}
-                        lyricStyle={lyricStyleOn(lumen.lyricStyle, effectiveLook || look)}
+                        lyricStyle={lyricStyleOn(lumen.viewLyricStyle, effectiveLook || look)}
                         fontClassName={lyricFamily}
-                        scale={lumen.lyricScale}
+                        scale={lumen.viewLyricScale}
                         captionMinFontSize={THUMBNAIL_CAPTION_MIN_SIZE}
                       />
                       {/* Chords and the team note sit over the picture so every card is the same height. */}

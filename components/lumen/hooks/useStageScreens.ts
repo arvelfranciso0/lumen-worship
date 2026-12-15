@@ -14,10 +14,12 @@ type StageScreensInput = {
   bible: boolean;
   reference: string;
   findSong: (songId: string) => Song | undefined;
+  // False before Present: no song or verse is named; messages and the countdown still show.
+  presenting: boolean;
 };
 
 // Keeps stage screens' layouts and live content in sync, on this computer and over Wi-Fi; Electron only.
-export function useStageScreens({ state, current, next, song, bible, reference, findSong }: StageScreensInput) {
+export function useStageScreens({ state, current, next, song, bible, reference, findSong, presenting }: StageScreensInput) {
   const [stageWindows, setStageWindows] = useState<StageWindowInfo[]>([]);
 
   useEffect(() => {
@@ -34,19 +36,19 @@ export function useStageScreens({ state, current, next, song, bible, reference, 
     electronStage.setScreens(state.stageScreens).catch(() => {});
   }, [state.stageScreens]);
 
-  const nextSong = state.mode === "lineups"
+  const nextSong = presenting && state.mode === "lineups"
     ? nextEntryTitle(state.setEntries, state.liveEntryId, (songId) => findSong(songId)?.title)
     : "";
 
   const stageState = useMemo(() => buildStageState({
     current, next,
     semitones: bible ? 0 : state.transposeSemitones,
-    songTitle: bible ? reference : song.title,
-    songKey: bible ? "" : song.key,
+    songTitle: !presenting ? "" : bible ? reference : song.title,
+    songKey: bible || !presenting ? "" : song.key,
     nextSong,
     message: state.stageMessage,
     timer: state.stageTimer,
-  }), [current, next, bible, state.transposeSemitones, reference, song.title, song.key, nextSong, state.stageMessage, state.stageTimer]);
+  }), [current, next, bible, presenting, state.transposeSemitones, reference, song.title, song.key, nextSong, state.stageMessage, state.stageTimer]);
 
   useEffect(() => {
     const electronStage = getElectronStage();

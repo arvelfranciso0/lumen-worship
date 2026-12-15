@@ -1,8 +1,9 @@
 // Pure access rules for the phone remote: permissions, commands, addresses and key checks.
 
 const crypto = require("node:crypto");
+const { cleanVideoCommand } = require("./videoControl");
 
-const REMOTE_PERMISSIONS = ["slides", "screen", "songs", "sermons", "lineups", "bible", "bibleVersion", "addSongs"];
+const REMOTE_PERMISSIONS = ["slides", "screen", "songs", "sermons", "lineups", "bible", "bibleVersion", "addSongs", "notes", "draw"];
 
 // The permission each phone command needs.
 const COMMAND_PERMISSIONS = {
@@ -11,6 +12,7 @@ const COMMAND_PERMISSIONS = {
   goToSlide: "slides",
   clearScreen: "slides",
   showScreen: "slides",
+  video: "slides",
   toggleBlank: "screen",
   toggleBlack: "screen",
   playSong: "songs",
@@ -28,6 +30,8 @@ const QUERY_PERMISSIONS = {
   bibleBooks: "bible",
   bibleChapter: "bible",
   bibleTranslations: "bibleVersion",
+  songSlides: "songs",
+  lineupEntrySlides: "lineups",
 };
 
 const ID_PATTERN = /^[\w:.-]{1,120}$/;
@@ -55,6 +59,14 @@ function withOptionalTranslation(cleaned, input) {
   return isTranslationCode(input.translation) ? { ...cleaned, translation: input.translation } : null;
 }
 
+// Adds an optional start slide to cleaned arguments; null when it is given but invalid.
+function withOptionalSlideIndex(cleaned, input) {
+  if (!cleaned || input.slideIndex === undefined) return cleaned;
+  return isNonNegativeInteger(input.slideIndex) ? { ...cleaned, slideIndex: input.slideIndex } : null;
+}
+
+const isId = (value) => typeof value === "string" && ID_PATTERN.test(value);
+
 // Validates a command's arguments; returns the cleaned arguments or null.
 function cleanCommandArgs(command, args) {
   const input = args && typeof args === "object" ? args : {};
@@ -63,15 +75,16 @@ function cleanCommandArgs(command, args) {
       return {};
     case "goToSlide":
       return isNonNegativeInteger(input.index) ? { index: input.index } : null;
+    case "video":
+      return cleanVideoCommand(input);
     case "playSong":
-      return typeof input.songId === "string" && ID_PATTERN.test(input.songId) ? { songId: input.songId } : null;
+      return withOptionalSlideIndex(isId(input.songId) ? { songId: input.songId } : null, input);
     case "playSermon":
-      return typeof input.sermonId === "string" && ID_PATTERN.test(input.sermonId) && input.sermonId.startsWith("sermon-")
-        ? { sermonId: input.sermonId } : null;
+      return withOptionalSlideIndex(isId(input.sermonId) && input.sermonId.startsWith("sermon-")
+        ? { sermonId: input.sermonId } : null, input);
     case "playLineupEntry":
-      return typeof input.lineupId === "string" && ID_PATTERN.test(input.lineupId)
-        && typeof input.entryId === "string" && ID_PATTERN.test(input.entryId)
-        ? { lineupId: input.lineupId, entryId: input.entryId } : null;
+      return withOptionalSlideIndex(isId(input.lineupId) && isId(input.entryId)
+        ? { lineupId: input.lineupId, entryId: input.entryId } : null, input);
     case "setTranslation":
       return isTranslationCode(input.code) ? { code: input.code } : null;
     case "playVerse":
@@ -91,6 +104,10 @@ function cleanQueryParams(kind, params) {
       return {};
     case "bibleBooks":
       return withOptionalTranslation({}, input);
+    case "songSlides":
+      return isId(input.songId) ? { songId: input.songId } : null;
+    case "lineupEntrySlides":
+      return isId(input.lineupId) && isId(input.entryId) ? { lineupId: input.lineupId, entryId: input.entryId } : null;
     case "bibleChapter":
       return withOptionalTranslation(typeof input.book === "string" && input.book.length > 0 && input.book.length <= 60 && isNonNegativeInteger(input.chapter)
         ? { book: input.book, chapter: input.chapter } : null, input);
@@ -172,6 +189,31 @@ function pickLanAddresses(networkInterfaces) {
     .map(({ address, adapterName }) => ({ address, adapterName }));
 }
 
+const INK_COLORS = ["#ef4444", "#facc15", "#ffffff", "#38bdf8", "#22c55e", "#111111"];
+const MAX_INK_STROKES = 80;
+const MAX_INK_POINTS = 600;
+// Ink coordinates are whole numbers from 0 to INK_SCALE across the screen's width and height.
+const INK_SCALE = 10000;
+const SLIDE_KEY_PATTERN = /^[^\u0000-\u001f]{1,300}$/;
+
+const isInkCoordinate = (value) => Number.isInteger(value) && value >= 0 && value <= INK_SCALE;
+
+// Validates a phone's drawing for one slide; returns { slideKey, strokes } or null.
+function cleanInk(input) {
+  if (!input || typeof input !== "object") return null;
+  if (typeof input.slideKey !== "string" || !SLIDE_KEY_PATTERN.test(input.slideKey)) return null;
+  if (!Array.isArray(input.strokes) || input.strokes.length > MAX_INK_STROKES) return null;
+  const strokes = [];
+  for (const stroke of input.strokes) {
+    if (!stroke || typeof stroke !== "object" || !INK_COLORS.includes(stroke.color)) return null;
+    if (!Number.isInteger(stroke.width) || stroke.width < 1 || stroke.width > 40) return null;
+    if (!Array.isArray(stroke.points) || stroke.points.length === 0 || stroke.points.length > MAX_INK_POINTS * 2 || stroke.points.length % 2 !== 0) return null;
+    if (!stroke.points.every(isInkCoordinate)) return null;
+    strokes.push({ color: stroke.color, width: stroke.width, points: stroke.points.slice() });
+  }
+  return { slideKey: input.slideKey, strokes };
+}
+
 // Constant-time comparison of two secret strings.
 function secretsMatch(provided, expected) {
   if (typeof provided !== "string" || typeof expected !== "string") return false;
@@ -187,6 +229,6 @@ function createSecret() {
 
 module.exports = {
   REMOTE_PERMISSIONS, COMMAND_PERMISSIONS, QUERY_PERMISSIONS,
-  sanitizePermissions, cleanCommandArgs, cleanQueryParams, checkCommand, checkQuery, cleanSongSubmission,
+  sanitizePermissions, cleanCommandArgs, cleanQueryParams, checkCommand, checkQuery, cleanSongSubmission, cleanInk, INK_COLORS, INK_SCALE,
   isPrivateAddress, pickLanAddresses, secretsMatch, createSecret,
 };

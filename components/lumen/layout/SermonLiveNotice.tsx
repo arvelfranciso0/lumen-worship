@@ -20,11 +20,13 @@ export function SermonLiveNotice({ lumen }: { lumen: UseLumen }) {
   return (
     <div className="flex-1 min-h-0 flex items-center justify-center p-8">
       <div className="max-w-sm flex flex-col items-center gap-2.5 text-center">
-        <div className="text-[11px] font-semibold tracking-[.08em] uppercase text-accent">Sermon loaded</div>
+        <div className="text-[11px] font-semibold tracking-[.08em] uppercase text-accent">{lumen.isPresenting ? "Sermon on screen" : "Sermon loaded"}</div>
         <div className="text-[17px] font-semibold text-text">{song.title || "Untitled sermon"}</div>
         <p className="text-[13px] leading-normal text-muted">
-          Slide {Math.min(state.idx + 1, slides.length)} of {slides.length}. Previous and Next on the right still move through it.
-          Pick a song from the library to show that instead.
+          {lumen.isPresenting
+            ? "Slide " + Math.min(state.idx + 1, slides.length) + " of " + slides.length + " is on screen. Previous and Next on the right still move through it."
+            : "Press Present to show it from the selected slide."}{" "}
+          Pick a song from the library to preview it.
         </p>
         <button
           onClick={openInSermons}

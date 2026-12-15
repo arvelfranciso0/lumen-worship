@@ -9,6 +9,8 @@ import { ToolbarDropdown } from "../../ui/ToolbarDropdown";
 import { BibleTabIcon, EditIcon, ScreenBlankIcon, SermonsTabIcon } from "../../ui/icons";
 import { LINEUP_ITEM_TYPES } from "../../song/lineupItems";
 import { isSermonSongId } from "../../sermons/sermons";
+import { LiveBadge } from "../../ui/LiveBadge";
+import { previewPatch, sameTarget } from "../../song/liveView";
 import type { Lineup, LineupItemType } from "../../data";
 import type { UseLumen } from "../../useLumen";
 
@@ -27,7 +29,7 @@ export function LineupDetail({
 }) {
   const {
     state, patch, allSongs, sermonSongs, findSong, lineupScope, reorderLineupSongs, addSongToLineup, addLineupItem, updateLineupItem, removeSongFromLineup,
-    renameLineup, deleteLineup, askConfirm, adjustLayoutSize,
+    renameLineup, deleteLineup, askConfirm, adjustLayoutSize, bible, isPresenting, liveTarget,
   } = lumen;
   const [renaming, setRenaming] = useState(false);
   const [nameDraft, setNameDraft] = useState(lineup.name);
@@ -162,7 +164,9 @@ export function LineupDetail({
       ) : (
         <div className="flex flex-col gap-1.5">
           {lineupSongs.map(({ entry, entryIndex, song: lineupSong }) => {
-            const on = lineupScope?.lineupId === lineup.id && lineupScope.entryId === entry.id;
+            const target = { kind: "song" as const, songId: lineupSong.id, lineupId: lineup.id, entryId: entry.id };
+            const on = !bible && lineupScope?.lineupId === lineup.id && lineupScope.entryId === entry.id;
+            const live = isPresenting && sameTarget(liveTarget, target);
             const isDragging = draggedSongIndex === entryIndex;
             const ItemIcon = entry.item
               ? LINEUP_ITEM_ICONS[entry.item.type] ?? ScreenBlankIcon
@@ -188,14 +192,11 @@ export function LineupDetail({
                   setDraggedLibrarySongId(null);
                 }}
                 onDragEnd={() => setDraggedSongIndex(null)}
-                // Picking a song makes this lineup the running set, so Next/Previous step through it.
-                onClick={() => patch({
-                  mode: "lineups", songId: lineupSong.id, liveEntryId: entry.id, liveLineupId: lineup.id, idx: 0,
-                  activeLineupId: lineup.id, setEntries: lineup.entries, setName: lineup.name,
-                })}
+                // A click previews the entry; putting it on screen makes this lineup the running set.
+                onClick={() => patch((previousState) => previewPatch(previousState, "lineups", target))}
                 title={[lineupSong.title, lineupSong.artist, lineupSong.key && "Key " + lineupSong.key, lineupSong.bpm].filter(Boolean).join(" · ")}
                 className={cx(
-                  "flex items-center gap-2 p-[8px_10px] rounded-xl cursor-pointer border",
+                  "flex items-center gap-2 p-[8px_10px] rounded-xl cursor-pointer border select-none",
                   on ? "border-accent bg-accent-soft shadow-[0_0_0_3px_var(--accent-soft)]" : "border-border bg-panel2 shadow-none",
                   isDragging && "opacity-40"
                 )}
@@ -229,6 +230,7 @@ export function LineupDetail({
                     {entry.item ? itemTypeLabel : lineupSong.artist}
                   </span>
                 </div>
+                {live && <LiveBadge />}
                 {isStandby && !isRenaming && (
                   <button
                     onClick={(clickEvent) => {

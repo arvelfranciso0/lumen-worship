@@ -22,7 +22,7 @@ const UNDO_LIMIT = 100;
 
 // Owns the create/edit song form: details, the slides (with their designs), the song's design, undo, and saving.
 export function useSongEditorForm(lumen: UseLumen, { closeAfterAdding = false } = {}) {
-  const { state, patch, song, songBaseSections, saveEditedSlides, setSongMetaOverride, addSong, isPresenting } = lumen;
+  const { state, patch, song, songBaseSections, saveEditedSlides, setSongMetaOverride, addSong } = lumen;
   const isEdit = state.songEditorMode === "edit";
 
   const [title, setTitle] = useState("");
@@ -147,7 +147,8 @@ export function useSongEditorForm(lumen: UseLumen, { closeAfterAdding = false } 
   };
 
   // Saves the song; false when it can't be saved yet (a new song with no title).
-  const submit = (): boolean => {
+  // Saves the song and returns its id, or false when it can't be saved yet.
+  const submit = (): string | false => {
     const tags = tagsText.split(",").map((tag) => tag.trim()).filter(Boolean);
     const { slides, style } = draftRef.current;
     if (isEdit) {
@@ -157,19 +158,18 @@ export function useSongEditorForm(lumen: UseLumen, { closeAfterAdding = false } 
         cat: cat.trim() || song.cat, tags, ccli: ccli.trim(), style,
       });
       close();
-      return true;
+      return song.id;
     }
     if (!title.trim()) { setError("Add a title before saving."); return false; }
-    // A song added during a service waits in the library instead of replacing what's on screen.
-    const goLive = !isPresenting;
-    addSong({
+    // A new song opens as a preview on the Songs tab; what's on screen stays.
+    const songId = addSong({
       title: title.trim(), artist: artist.trim(), key: key.trim(), bpm: bpm.trim(),
       cat: cat.trim() || "Contemporary", tags, ccli: ccli.trim(), sections: slides,
-    }, { goLive, style });
-    if (goLive && closeAfterAdding) { close(); return true; }
+    }, { style });
+    if (closeAfterAdding) { close(); return songId; }
     reset();
-    if (!goLive) setNotice("“" + title.trim() + "” is in your library. The screen didn't change.");
-    return true;
+    setNotice("“" + title.trim() + "” is in your library. The screen didn't change.");
+    return songId;
   };
 
   return {

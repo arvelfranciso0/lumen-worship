@@ -17,14 +17,14 @@ function withoutKey<TValue>(record: Record<string, TValue>, removedKey: string):
 export function useSongActions(
   patch: PatchFn<LumenState>, allSongs: Song[], songOverrides: LumenState["songOverrides"], songMetaOverrides: LumenState["songMetaOverrides"],
 ) {
-  // Saves a new song, with its own design if given; goLive: false adds it without touching what's on screen.
-  const addSong = useCallback((parsed: ParsedSong, options: { goLive?: boolean; style?: SongStyle | null } = {}) => {
+  // Saves a new song, with its own design if given, and previews it on the Songs tab unless open is false; the screen never changes.
+  const addSong = useCallback((parsed: ParsedSong, options: { open?: boolean; style?: SongStyle | null } = {}) => {
     const newSongId = "custom-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     const newSong: Song = { ...parsed, id: newSongId, fav: false, when: "Just added" };
     getRepository().upsertSong(newSong);
     const styleOverride = options.style ? { [newSongId]: { style: options.style } } : {};
     if (options.style) getRepository().setSongMetaOverride(newSongId, { style: options.style });
-    if (options.goLive === false) {
+    if (options.open === false) {
       patch((previousState) => ({
         customSongs: [newSong, ...previousState.customSongs],
         songMetaOverrides: { ...previousState.songMetaOverrides, ...styleOverride },
@@ -34,7 +34,8 @@ export function useSongActions(
     patch((previousState) => ({
       customSongs: [newSong, ...previousState.customSongs],
       songMetaOverrides: { ...previousState.songMetaOverrides, ...styleOverride },
-      songId: newSongId, idx: 0, mode: "songs", sidebarTab: "songs", liveEntryId: null, liveLineupId: null, mediaTabOpen: false, screensTabOpen: false, phonesTabOpen: false, uploadOpen: false,
+      views: { ...previousState.views, songs: { kind: "song", songId: newSongId } },
+      sidebarTab: "songs", mediaTabOpen: false, screensTabOpen: false, phonesTabOpen: false, uploadOpen: false,
     }));
     return newSongId;
   }, [patch]);

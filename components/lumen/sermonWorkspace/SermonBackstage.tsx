@@ -1,5 +1,6 @@
 "use client";
 
+import { editsOf, hasUnsavedEdits } from "../sermons/sermonEdits";
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { cx } from "../cx";
 import type { Sermon } from "../data";
@@ -13,6 +14,7 @@ import { ContextMenu, type MenuPosition } from "./ContextMenu";
 import { SermonGrid, SermonMoreButton, TemplateGallery, sermonMenuOnRightClick, useNewSermon } from "./SermonLibrary";
 import { SlidePicture, useSermonDisplay } from "./SlidePicture";
 import type { SermonEditor } from "./useSermonEditor";
+import { LiveBadge } from "../ui/LiveBadge";
 import type { UseLumen } from "../useLumen";
 
 type BackstagePage = "home" | "new" | "open" | "info" | "export";
@@ -255,7 +257,7 @@ export function SermonBackstage({ lumen, sermonDocument }: { lumen: UseLumen; se
                       </div>
                       {recent.map((sermon) => {
                         const isOpen = sermon.id === openSermonId;
-                        const live = state.mode === "songs" && state.songId === sermon.id;
+                        const live = lumen.isPresenting && state.mode === "songs" && state.songId === sermon.id;
                         const title = sermon.title || "Untitled sermon";
                         return (
                           <div key={sermon.id} role="row" className="group flex items-center rounded-2 hover:bg-raise" onContextMenu={sermonMenuOnRightClick(sermon.id, requestMenu)}>
@@ -272,7 +274,8 @@ export function SermonBackstage({ lumen, sermonDocument }: { lumen: UseLumen; se
                                   <span className="flex items-center gap-1.5 text-[13px] font-semibold">
                                     <span className="truncate">{title}</span>
                                     {isOpen && <span className="flex-none px-1.5 rounded-1 bg-accent/15 text-accent text-[9.5px] font-bold uppercase tracking-[.06em] leading-4">Open</span>}
-                                    {live && <span className="flex-none px-1.5 rounded-1 bg-danger text-white text-[9.5px] font-bold uppercase tracking-[.06em] leading-4">Live</span>}
+                                    {live && <LiveBadge />}
+                                    {hasUnsavedEdits(editsOf(state.sermonEdits, sermon)) && <span className="flex-none px-1.5 rounded-1 bg-warn/20 text-warn text-[9.5px] font-bold uppercase tracking-[.06em] leading-4">Unsaved</span>}
                                   </span>
                                   <span className="block text-[11.5px] text-muted truncate">{sermonSubtitle(sermon) || (sermon.sections.length === 1 ? "1 slide" : sermon.sections.length + " slides")}</span>
                                 </span>

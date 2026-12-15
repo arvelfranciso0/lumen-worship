@@ -107,3 +107,8 @@ export function resolveAdjacentSetSong(
   }
   return null;
 }
+
+// Names the slide on screen, so the output and phones can tell when it changes.
+export function liveSlideKey(mode: string, songId: string, book: string, chapter: number, slideIndex: number): string {
+  return mode + "|" + (mode === "bible" ? book + "|" + chapter : songId) + "|" + slideIndex;
+}

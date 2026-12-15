@@ -2,16 +2,18 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getRepository } from "@/lib/repository";
-import type { BibleBook, Lineup, Song } from "../data";
+import type { BibleBook, Lineup, Section, Song } from "../data";
 import {
   getElectronRemote, REMOTE_STATUS_OFF, type RemoteCommand, type RemoteQuery, type RemoteStatus,
 } from "../electron-bridges/electronRemote";
 import type { LumenState, Slide } from "../lumenState";
 import {
-  buildRemoteBibleBooks, buildRemoteBibleChapter, buildRemoteLineupList, buildRemoteLiveState, buildRemoteSermonList,
+  buildRemoteBibleBooks, buildRemoteBibleChapter, buildRemoteItemSlides, buildRemoteLineupList, buildRemoteLiveState, buildRemoteSermonList,
   buildRemoteSongList, buildRemoteTranslationList,
 } from "../remote/remoteSnapshot";
 import type { PatchFn } from "./useUndoRedoHistory";
+import { sendLiveVideoCommand } from "./useLiveVideo";
+import { slideHasVideo } from "../presentation/audienceVideos";
 
 type RemoteControlInput = {
   state: LumenState;
@@ -24,11 +26,15 @@ type RemoteControlInput = {
   allSongs: Song[];
   findSong: (songId: string) => Song | undefined;
   bibleBooks: BibleBook[];
+  revealStep: number;
+  revealTotal: number;
+  // False before Present: phones then show that nothing is on screen.
+  presenting: boolean;
 };
 
 // Runs phone remote commands and keeps connected phones in sync with what's live; Electron only.
 export function useRemoteControl(input: RemoteControlInput) {
-  const { state, song, slides, idx, nxt } = input;
+  const { state, song, slides, idx, nxt, revealStep, revealTotal, presenting } = input;
   const [remoteStatus, setRemoteStatus] = useState<RemoteStatus>(REMOTE_STATUS_OFF);
 
   // Latest values for the long-lived command and query listeners.
@@ -69,8 +75,12 @@ export function useRemoteControl(input: RemoteControlInput) {
     subtitle: bible ? state.trans : state.mode === "lineups" ? liveLineupName : song.artist,
     slides, idx, next: nxt, blank: state.blank, black: state.black,
     songId: song.id, liveLineupId: state.liveLineupId, liveEntryId: state.liveEntryId,
-    book: state.book, chapter: state.chapter, translation: state.trans,
+    book: state.book, chapter: state.chapter, translation: state.trans, revealStep, revealTotal,
+    hasVideo: !bible && slideHasVideo(slides[idx]),
+    presenting,
   }), [
+    presenting,
+    revealStep, revealTotal,
     state.mode, bible, state.book, state.chapter, state.trans, song.title, song.artist, song.id, liveLineupName,
     slides, idx, nxt, state.blank, state.black, state.liveLineupId, state.liveEntryId,
   ]);
@@ -96,6 +106,18 @@ function withStatusDefaults(status: Partial<RemoteStatus>): RemoteStatus {
   };
 }
 
+// A song's slides as the laptop has them, edits included.
+function sectionsOf(songId: string, current: RemoteControlInput): Section[] | null {
+  const found = current.findSong(songId);
+  return found ? current.state.songOverrides[songId] ?? found.sections : null;
+}
+
+// The phone's picked start slide when the item has it, else the first.
+function startSlide(slideIndex: number | undefined, songId: string, current: RemoteControlInput) {
+  const count = sectionsOf(songId, current)?.length ?? 0;
+  return slideIndex !== undefined && slideIndex < count ? slideIndex : 0;
+}
+
 function runRemoteCommand(remoteCommand: RemoteCommand, current: RemoteControlInput) {
   const { patch, go } = current;
   switch (remoteCommand.command) {
@@ -107,6 +129,9 @@ function runRemoteCommand(remoteCommand: RemoteCommand, current: RemoteControlIn
       return;
     case "goToSlide":
       if (remoteCommand.args.index < current.slides.length) patch({ idx: remoteCommand.args.index });
+      return;
+    case "video":
+      sendLiveVideoCommand(remoteCommand.args);
       return;
     case "toggleBlank":
       patch((previousState) => ({ blank: !previousState.blank, black: false }));
@@ -123,13 +148,14 @@ function runRemoteCommand(remoteCommand: RemoteCommand, current: RemoteControlIn
     case "playSong": {
       const { songId } = remoteCommand.args;
       if (!current.allSongs.some((candidate) => candidate.id === songId)) return;
-      patch({ mode: "songs", songId, liveEntryId: null, liveLineupId: null, idx: 0 });
+      patch({ mode: "songs", songId, liveEntryId: null, liveLineupId: null, idx: startSlide(remoteCommand.args.slideIndex, songId, current) });
       return;
     }
     case "playSermon": {
       const { sermonId } = remoteCommand.args;
-      if (!current.state.sermons.some((candidate) => candidate.id === sermonId)) return;
-      patch({ mode: "songs", songId: sermonId, liveEntryId: null, liveLineupId: null, idx: 0 });
+      // Phones only see the sermon on screen, so only it can be played.
+      if (sermonId !== current.song.id || !current.state.sermons.some((candidate) => candidate.id === sermonId)) return;
+      patch({ mode: "songs", songId: sermonId, liveEntryId: null, liveLineupId: null, idx: startSlide(remoteCommand.args.slideIndex, sermonId, current) });
       return;
     }
     case "playLineupEntry": {
@@ -137,7 +163,8 @@ function runRemoteCommand(remoteCommand: RemoteCommand, current: RemoteControlIn
       const entry = lineup?.entries.find((candidate) => candidate.id === remoteCommand.args.entryId);
       if (!lineup || !entry || !current.findSong(entry.songId)) return;
       patch({
-        mode: "lineups", songId: entry.songId, liveEntryId: entry.id, liveLineupId: lineup.id, idx: 0,
+        mode: "lineups", songId: entry.songId, liveEntryId: entry.id, liveLineupId: lineup.id,
+        idx: startSlide(remoteCommand.args.slideIndex, entry.songId, current),
         activeLineupId: lineup.id, setEntries: lineup.entries, setName: lineup.name,
       });
       return;
@@ -196,9 +223,21 @@ function answerRemoteQuery(query: RemoteQuery, current: RemoteControlInput): unk
     case "songs":
       return buildRemoteSongList(current.allSongs);
     case "sermons":
-      return buildRemoteSermonList(current.state.sermons);
+      return buildRemoteSermonList(current.state.sermons.filter((sermon) => sermon.id === current.song.id));
     case "lineups":
       return buildRemoteLineupList(current.state.lineups, current.findSong);
+    case "songSlides": {
+      // Library songs only; sermons and lineup items are read through their own tabs.
+      const { songId } = query.params;
+      if (!current.allSongs.some((candidate) => candidate.id === songId)) return null;
+      return buildRemoteItemSlides(sectionsOf(songId, current) ?? []);
+    }
+    case "lineupEntrySlides": {
+      const lineup = current.state.lineups.find((candidate) => candidate.id === query.params.lineupId);
+      const entry = lineup?.entries.find((candidate) => candidate.id === query.params.entryId);
+      const sections = entry ? sectionsOf(entry.songId, current) : null;
+      return sections ? buildRemoteItemSlides(sections) : null;
+    }
     case "bibleBooks": {
       const browsed = otherTranslation(query.params.translation, current);
       if (browsed) {

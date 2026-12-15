@@ -29,6 +29,8 @@ export type PersistedPrefs = Partial<{
   autoUpdateEnabled: boolean;
   betaUpdatesEnabled: boolean;
   remotePermissions: RemotePermission[];
+  // Set once saved permissions have been given the Draw permission.
+  remotePermissionsVersion: number;
   // Superseded by tourSeen; no longer written or read.
   hasSeenOnboarding: boolean;
   performanceMode: boolean;

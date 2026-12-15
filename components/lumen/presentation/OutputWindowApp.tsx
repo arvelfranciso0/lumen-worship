@@ -1,11 +1,14 @@
 "use client";
 
-import { SlideImagesContext } from "./slideImages";
+import { SlideImagesContext, SlideVideoContext, type SlideMedia } from "./slideImages";
 import { useEffect, useState } from "react";
 import { cx } from "../cx";
 import { DEFAULT_LYRIC_STYLE, LOOKS } from "../data";
 import { getElectronDisplay, type OutputState } from "../electron-bridges/electronDisplay";
 import { HighlightedLine } from "./HighlightedLine";
+import { InkLayer, type Ink } from "./InkLayer";
+import { audienceVideoStatus, runVideoCommand, sameVideoStatus, type VideoCommand, type VideoStatus } from "./audienceVideos";
+import { AudienceVideoBar } from "./AudienceVideoBar";
 import { LookBackground } from "./LookBackground";
 import { SlideCaption } from "./SlideCaption";
 import { SlideTextBoxes } from "./SlideTextBoxes";
@@ -24,10 +27,32 @@ const DEFAULT_OUTPUT_STATE: OutputState = {
 };
 
 // Renders whatever state the operator window last pushed over IPC.
-const NO_IMAGES: Record<string, string> = {};
+const NO_IMAGES: Record<string, SlideMedia> = {};
+
+// How often the slide's video is reported to the operator's live controls.
+const VIDEO_REPORT_MS = 250;
+
+// This window's play bar: plays here at once and on the other audience windows through the main process.
+function runOwnVideoCommand(command: VideoCommand) {
+  runVideoCommand(command);
+  getElectronDisplay()?.sendVideoCommand?.(command);
+}
 
 export function OutputWindowApp() {
   const [outputState, setOutputState] = useState<OutputState>(DEFAULT_OUTPUT_STATE);
+  const [ink, setInk] = useState<Ink | null>(null);
+  const [screenHeight, setScreenHeight] = useState(1080);
+
+  useEffect(() => {
+    const measure = () => setScreenHeight(window.innerHeight);
+    measure();
+    window.addEventListener("resize", measure);
+    const unsubscribe = getElectronDisplay()?.onInk?.(setInk);
+    return () => {
+      window.removeEventListener("resize", measure);
+      unsubscribe?.();
+    };
+  }, []);
 
   useEffect(() => {
     const electronDisplay = getElectronDisplay();
@@ -41,6 +66,23 @@ export function OutputWindowApp() {
     console.log("[output] notifyReady() sent");
     return unsubscribe;
   }, []);
+
+  useEffect(() => getElectronDisplay()?.onVideoCommand?.(runVideoCommand), []);
+
+  // Tells the operator how the slide's video is playing whenever that changes.
+  const currentSlideKey = outputState.slideKey;
+  useEffect(() => {
+    const electronDisplay = getElectronDisplay();
+    if (!electronDisplay?.sendVideoStatus) return;
+    let lastStatus: VideoStatus | null = null;
+    const report = window.setInterval(() => {
+      const status = audienceVideoStatus(currentSlideKey);
+      if (!status || sameVideoStatus(status, lastStatus)) return;
+      lastStatus = status;
+      electronDisplay.sendVideoStatus?.(status);
+    }, VIDEO_REPORT_MS);
+    return () => window.clearInterval(report);
+  }, [currentSlideKey]);
 
   const {
     lines, lineHighlights, look, black, hidden, lyricStyle, fontClassName, scale, fit, caption,
@@ -63,7 +105,9 @@ export function OutputWindowApp() {
       {layers?.background === false ? <div className="absolute inset-0 bg-black" /> : <LookBackground look={look} black={black} playback={videoPlayback} audible restartKey={slideKey} />}
       {showTextBoxes && (
         <SlideImagesContext.Provider value={imageUrls ?? NO_IMAGES}>
-          <SlideTextBoxes key={slideKey} boxes={textBoxes} animations={animations} revealStep={revealStep ?? 0} animate style={slideTransitionStyle} className={fontClassName} />
+          <SlideVideoContext.Provider value>
+            <SlideTextBoxes key={slideKey} boxes={textBoxes} animations={animations} revealStep={revealStep ?? 0} animate style={slideTransitionStyle} className={fontClassName} />
+          </SlideVideoContext.Provider>
         </SlideImagesContext.Provider>
       )}
       <div className={cx(STAGE_CANVAS_SCREEN, fontClassName)}>
@@ -92,6 +136,9 @@ export function OutputWindowApp() {
         ratio={STAGE_CAPTION_RATIO}
         bottom={STAGE_CAPTION_BOTTOM_SCREEN}
       />
+      {/* A phone's pen drawing stays only on the slide it was drawn on. */}
+      {ink && ink.slideKey === slideKey && !black && <InkLayer ink={ink} screenHeight={screenHeight} />}
+      <AudienceVideoBar slideKey={slideKey} onCommand={runOwnVideoCommand} />
     </div>
   );
 }

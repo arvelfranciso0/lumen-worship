@@ -1,5 +1,5 @@
 import type {
-  AnimationAfter, AnimationKind, AnimationSequence, AnimationStart, SlideAnimation, SlideTextBox, TextAnimation,
+  AnimationAfter, AnimationKind, AnimationLasting, AnimationSequence, AnimationStart, SlideAnimation, SlideTextBox, TextAnimation,
 } from "../data";
 import { inReadingOrder, textPieces } from "./slideDesign.ts";
 
@@ -66,7 +66,12 @@ export const EFFECTS: EffectDefinition[] = [
     id: "spin", label: "Spin", kinds: ["emphasis"],
     directions: [{ id: "clockwise", label: "Clockwise" }, { id: "counterclockwise", label: "Counterclockwise" }],
   },
-  { id: "growShrink", label: "Grow/Shrink", kinds: ["emphasis"], directions: [{ id: "grow", label: "Grow" }, { id: "shrink", label: "Shrink" }] },
+  {
+    id: "growShrink", label: "Grow/Shrink", kinds: ["emphasis"],
+    directions: [{ id: "both", label: "Both" }, { id: "horizontal", label: "Across" }, { id: "vertical", label: "Up and down" }],
+  },
+  { id: "transparency", label: "Transparency", kinds: ["emphasis"] },
+  { id: "fontColor", label: "Font Color", kinds: ["emphasis"] },
   { id: "boldFlash", label: "Bold Flash", kinds: ["emphasis"] },
   { id: "wave", label: "Wave", kinds: ["emphasis"], defaultSequence: "letter" },
 ];
@@ -91,6 +96,47 @@ export const AFTER_OPTIONS: { id: AnimationAfter | "keep"; label: string }[] = [
 
 export const DEFAULT_DIM_COLOR = "#7a7a85";
 export const DEFAULT_PULSE_COLOR = "#ffd54a";
+export const DEFAULT_FONT_COLOR = "#ff5a5f";
+
+// Emphasis effects that keep their change after playing, as in PowerPoint.
+const LASTING_EFFECTS = ["growShrink", "spin", "transparency", "fontColor"];
+
+export const isLastingEffect = (animation: Pick<SlideAnimation, "kind" | "effect">) =>
+  animation.kind === "emphasis" && LASTING_EFFECTS.includes(animation.effect);
+
+export const LASTING_OPTIONS: { id: AnimationLasting | "slide"; label: string }[] = [
+  { id: "slide", label: "Until end of slide" }, { id: "untilNext", label: "Until next Next" }, { id: "rewind", label: "No, rewind when done" },
+];
+
+// PowerPoint's size, turn and transparency choices; amountOf gives an animation's own.
+export const AMOUNT_OPTIONS: Record<string, { label: string; choices: { value: number; label: string }[]; fallback: number; min: number; max: number }> = {
+  growShrink: {
+    label: "Size", fallback: 150, min: 10, max: 400,
+    choices: [
+      { value: 25, label: "Tiny (25%)" }, { value: 50, label: "Smaller (50%)" }, { value: 80, label: "Slightly smaller (80%)" },
+      { value: 125, label: "Slightly larger (125%)" }, { value: 150, label: "Larger (150%)" }, { value: 200, label: "Double (200%)" },
+      { value: 400, label: "Huge (400%)" },
+    ],
+  },
+  spin: {
+    label: "Amount", fallback: 360, min: 1, max: 1440,
+    choices: [{ value: 90, label: "Quarter spin" }, { value: 180, label: "Half spin" }, { value: 360, label: "Full spin" }, { value: 720, label: "Two spins" }],
+  },
+  transparency: {
+    label: "Amount", fallback: 50, min: 0, max: 100,
+    choices: [{ value: 25, label: "25%" }, { value: 50, label: "50%" }, { value: 75, label: "75%" }, { value: 100, label: "100% (gone)" }],
+  },
+};
+
+// Older Grow/Shrink animations stored "grow" or "shrink" as their direction.
+const LEGACY_SIZES: Record<string, number> = { grow: 125, shrink: 80 };
+
+export function amountOf(animation: Pick<SlideAnimation, "effect" | "amount" | "direction">): number {
+  const options = AMOUNT_OPTIONS[animation.effect];
+  if (!options) return 0;
+  if (typeof animation.amount === "number" && Number.isFinite(animation.amount)) return Math.min(options.max, Math.max(options.min, animation.amount));
+  return (animation.effect === "growShrink" && LEGACY_SIZES[animation.direction ?? ""]) || options.fallback;
+}
 const DEFAULT_GAP_MS = 120;
 const LETTER_GAP_MS = 45;
 
@@ -119,7 +165,15 @@ export function newAnimation(boxId: string, kind: EffectKind, effectId: string):
     id: createAnimationId(), boxId, kind, effect: effectId, start: "click", durationMs: effectId === "appear" ? 0 : 500, delayMs: 0,
     ...(effect?.directions ? { direction: effect.directions[0].id } : {}),
     ...(effect?.defaultSequence ? { sequence: effect.defaultSequence, gapMs: LETTER_GAP_MS } : {}),
+    ...effectDefaults(effectId),
   };
+}
+
+// The size, turn or color a new Grow/Shrink, Spin, Transparency or Font Color starts with.
+function effectDefaults(effectId: string): Partial<SlideAnimation> {
+  if (AMOUNT_OPTIONS[effectId]) return { amount: AMOUNT_OPTIONS[effectId].fallback };
+  if (effectId === "fontColor") return { color: DEFAULT_FONT_COLOR };
+  return {};
 }
 
 // Swaps an animation's effect, keeping its timing; a direction the new effect lacks falls back to its first.
@@ -131,6 +185,12 @@ export function withEffect(animation: SlideAnimation, kind: EffectKind, effectId
   if (effectId === "appear") changed.durationMs = 0;
   else if (animation.effect === "appear" && animation.durationMs === 0) changed.durationMs = 500;
   if (effect?.defaultSequence && !animation.sequence) changed.sequence = effect.defaultSequence;
+  if (effectId !== animation.effect) {
+    delete changed.amount;
+    if (!isLastingEffect(changed)) delete changed.lasting;
+    if (effectId === "fontColor" || animation.effect === "fontColor") delete changed.color;
+    Object.assign(changed, effectDefaults(effectId));
+  }
   return changed;
 }
 
@@ -244,6 +304,8 @@ export type TimelineEntry = {
   level: TimelineLevel;
   // Set when the entry is one line of a "by line, each on Next" animation.
   lineIndex?: number;
+  // The lines, words or letters a highlighted range covers, in play order; unset means all of them.
+  unitIndexes?: number[];
   beginMs: number;
   gapMs: number;
   durationMs: number;
@@ -272,6 +334,49 @@ function gapOf(animation: SlideAnimation): number {
   return animation.gapMs ?? (animation.sequence === "letter" ? LETTER_GAP_MS : DEFAULT_GAP_MS);
 }
 
+type TextSpan = { start: number; end: number };
+const overlaps = (span: TextSpan, range: TextSpan) => span.start < range.end && span.end > range.start;
+
+// Where each line, word and letter of a box sits in its text; spaces are left out of lines.
+function spansOf(layout: TextLayout) {
+  const words: TextSpan[] = [];
+  const letters: TextSpan[] = [];
+  const lines = layout.lines.map((line) => {
+    let lineSpan: TextSpan | null = null;
+    for (const token of line) {
+      if (token.space) continue;
+      const first = token.parts[0];
+      const last = token.parts[token.parts.length - 1];
+      const wordSpan = { start: first.textStart, end: last.textStart + last.text.length };
+      words[token.wordIndex] = wordSpan;
+      lineSpan = lineSpan ? { start: lineSpan.start, end: wordSpan.end } : wordSpan;
+      for (const part of token.parts) {
+        let offset = part.textStart;
+        Array.from(part.text).forEach((character, characterIndex) => {
+          letters[part.letterStart + characterIndex] = { start: offset, end: offset + character.length };
+          offset += character.length;
+        });
+      }
+    }
+    return lineSpan;
+  });
+  return { lines, words, letters };
+}
+
+// The pieces a highlighted range animates: whole lines when it covers them, else the words it touches (letters By Letter).
+export function rangeTargets(layout: TextLayout, range: TextSpan, sequence: AnimationSequence | undefined): { level: TimelineLevel; indexes: number[] } {
+  const spans = spansOf(layout);
+  const indexesIn = (list: (TextSpan | null | undefined)[]) => list.flatMap((span, index) => (span && overlaps(span, range) ? [index] : []));
+  if (sequence === "letter") return { level: "letter", indexes: indexesIn(spans.letters) };
+  const lines = indexesIn(spans.lines);
+  const wholeLines = lines.length > 0 && lines.every((lineIndex) => {
+    const span = spans.lines[lineIndex];
+    return !!span && range.start <= span.start && range.end >= span.end;
+  });
+  if (sequence !== "word" && wholeLines) return { level: "line", indexes: lines };
+  return { level: "word", indexes: indexesIn(spans.words) };
+}
+
 // Numbers each animation's Next press and works out when it starts within that press, like PowerPoint's timeline.
 export function buildTimeline(boxes: SlideTextBox[], animations: SlideAnimation[]): Timeline {
   const layouts = new Map(boxes.map((box) => [box.id, textLayout(box.text)]));
@@ -279,7 +384,9 @@ export function buildTimeline(boxes: SlideTextBox[], animations: SlideAnimation[
   let step = 0;
   let previousBegin = 0;
   let previousEnd = 0;
-  const place = (animation: SlideAnimation, start: AnimationStart, key: string, level: TimelineLevel, units: number, lineIndex?: number) => {
+  const place = (
+    animation: SlideAnimation, start: AnimationStart, key: string, level: TimelineLevel, units: number, lineIndex?: number, unitIndexes?: number[],
+  ) => {
     if (start === "click") {
       step += 1;
       previousBegin = 0;
@@ -287,11 +394,12 @@ export function buildTimeline(boxes: SlideTextBox[], animations: SlideAnimation[
     }
     const base = start === "after" ? previousEnd : start === "with" ? previousBegin : 0;
     const beginMs = base + Math.max(0, animation.delayMs);
-    const gapMs = lineIndex === undefined ? gapOf(animation) : 0;
+    const together = unitIndexes && (animation.sequence ?? "object") === "object";
+    const gapMs = lineIndex === undefined && !together ? gapOf(animation) : 0;
     const durationMs = Math.max(0, animation.durationMs);
     const iterations = animation.repeat === "untilNext" ? "infinite" : Math.max(1, Math.round(animation.repeat ?? 1));
     const endMs = beginMs + Math.max(0, units - 1) * gapMs + durationMs * (iterations === "infinite" ? 1 : iterations);
-    entries.push({ animation, key, step, level, lineIndex, beginMs, gapMs, durationMs, iterations, endMs });
+    entries.push({ animation, key, step, level, lineIndex, ...(unitIndexes ? { unitIndexes } : {}), beginMs, gapMs, durationMs, iterations, endMs });
     previousBegin = beginMs;
     previousEnd = endMs;
   };
@@ -300,6 +408,18 @@ export function buildTimeline(boxes: SlideTextBox[], animations: SlideAnimation[
     if (!layout) continue;
     if (animation.kind === "blank") {
       place(animation, animation.start, animation.id, "box", 1);
+      continue;
+    }
+    if (animation.range) {
+      const targets = rangeTargets(layout, animation.range, animation.sequence);
+      if (targets.indexes.length === 0) continue;
+      if (animation.sequence === "lineClick" && targets.level === "line") {
+        targets.indexes.forEach((lineIndex, position) => {
+          place(animation, position === 0 ? animation.start : "click", animation.id + ":" + lineIndex, "line", 1, lineIndex);
+        });
+        continue;
+      }
+      place(animation, animation.start, animation.id, targets.level, targets.indexes.length, undefined, targets.indexes);
       continue;
     }
     const level = levelOf(animation.sequence);
@@ -321,12 +441,61 @@ export function revealStepCount(slide: { textBoxes?: SlideTextBox[]; animations?
 
 // ---- What each piece of a box looks like at a step ----
 
-export type PlayingEntry = { entry: TimelineEntry; beginMs: number; hideAfter?: boolean };
-export type ElementState = { hidden: boolean; dimColor?: string; playing: PlayingEntry[] };
+// How a lasting emphasis leaves an element, as CSS: its turn and size (the rotate and scale properties, so other effects'
+// transforms add to them), how see-through it is and its text color.
+export type LastingLook = { rotate?: string; scale?: string; opacity?: number; color?: string };
+
+// to: where a lasting emphasis playing now ends up.
+export type PlayingEntry = { entry: TimelineEntry; beginMs: number; hideAfter?: boolean; to?: LastingLook };
+// textColor: the color its text is shown in (dimmed, or a Font Color emphasis); recolor: its text follows that color, even mid-change.
+export type ElementState = { hidden: boolean; textColor?: string; recolor?: boolean; look?: LastingLook; playing: PlayingEntry[] };
 
 const VISIBLE: ElementState = { hidden: false, playing: [] };
 
 type Targeted = { entry: TimelineEntry; beginMs: number };
+
+type Change = { scaleX: number; scaleY: number; turn: number; opacity: number; color?: string };
+
+const UNCHANGED: Change = { scaleX: 1, scaleY: 1, turn: 0, opacity: 1 };
+
+// Adds one lasting emphasis to what the ones before it did: sizes multiply, turns add up, transparency and color replace.
+function changedBy(change: Change, animation: SlideAnimation): Change {
+  const amount = amountOf(animation);
+  if (animation.effect === "growShrink") {
+    const factor = amount / 100;
+    return {
+      ...change,
+      scaleX: animation.direction === "vertical" ? change.scaleX : change.scaleX * factor,
+      scaleY: animation.direction === "horizontal" ? change.scaleY : change.scaleY * factor,
+    };
+  }
+  if (animation.effect === "spin") return { ...change, turn: change.turn + (animation.direction === "counterclockwise" ? -amount : amount) };
+  if (animation.effect === "transparency") return { ...change, opacity: 1 - amount / 100 };
+  if (animation.effect === "fontColor") return { ...change, color: animation.color ?? DEFAULT_FONT_COLOR };
+  return change;
+}
+
+const round = (value: number) => Math.round(value * 10000) / 10000;
+
+const turnCss = (change: Change) => round(change.turn) + "deg";
+const scaleCss = (change: Change) => round(change.scaleX) + " " + round(change.scaleY);
+
+function lookOf(change: Change): LastingLook {
+  return {
+    ...(change.turn !== 0 ? { rotate: turnCss(change) } : {}),
+    ...(change.scaleX !== 1 || change.scaleY !== 1 ? { scale: scaleCss(change) } : {}),
+    ...(change.opacity !== 1 ? { opacity: round(change.opacity) } : {}),
+    ...(change.color ? { color: change.color } : {}),
+  };
+}
+
+// Where one lasting emphasis takes its own property.
+function targetOf(change: Change, effect: string): LastingLook {
+  if (effect === "spin") return { rotate: turnCss(change) };
+  if (effect === "growShrink") return { scale: scaleCss(change) };
+  if (effect === "transparency") return { opacity: round(change.opacity) };
+  return { color: change.color ?? DEFAULT_FONT_COLOR };
+}
 
 // Applies every animation up to this step to one box, line, word or letter; only this step's ones play.
 function elementState(targeted: Targeted[], step: number, play: boolean): ElementState {
@@ -335,6 +504,10 @@ function elementState(targeted: Targeted[], step: number, play: boolean): Elemen
   let hidden = firstShowOrHide?.entry.animation.kind === "entrance";
   let dimColor: string | undefined;
   let leavingNow = false;
+  // What lasting emphasis shows now, and what it will show once this step's ones finish.
+  let shown = UNCHANGED;
+  let ending = UNCHANGED;
+  let recoloring = false;
   const playing: PlayingEntry[] = [];
   for (const { entry, beginMs } of targeted) {
     if (entry.step > step) break;
@@ -342,7 +515,19 @@ function elementState(targeted: Targeted[], step: number, play: boolean): Elemen
     const { kind, after } = entry.animation;
     if (kind === "entrance") { hidden = false; dimColor = undefined; leavingNow = false; }
     if (kind === "exit") { hidden = true; leavingNow = now; }
-    if (now) playing.push({ entry, beginMs });
+    if (isLastingEffect(entry.animation)) {
+      const lasting = entry.animation.lasting;
+      const keeps = entry.step === step ? lasting !== "rewind" : !lasting;
+      if (now) {
+        const target = changedBy(ending, entry.animation);
+        playing.push({ entry, beginMs, to: targetOf(target, entry.animation.effect) });
+        if (keeps) ending = target;
+        if (entry.animation.effect === "fontColor") recoloring = true;
+      } else if (keeps) {
+        shown = changedBy(shown, entry.animation);
+        ending = changedBy(ending, entry.animation);
+      }
+    } else if (now) playing.push({ entry, beginMs });
     if (after === "hide" && kind !== "exit") {
       hidden = true;
       if (now) { leavingNow = true; playing.push({ entry, beginMs, hideAfter: true }); }
@@ -350,7 +535,28 @@ function elementState(targeted: Targeted[], step: number, play: boolean): Elemen
     if (entry.step < step && after === "hideNext") hidden = true;
     if (entry.step < step && after === "dim") dimColor = entry.animation.dimColor ?? DEFAULT_DIM_COLOR;
   }
-  return { hidden: hidden && !leavingNow, dimColor, playing };
+  const { color, ...look } = lookOf(shown);
+  const textColor = dimColor ?? color;
+  return {
+    hidden: hidden && !leavingNow, playing,
+    ...(textColor ? { textColor } : {}),
+    ...(textColor || recoloring ? { recolor: true } : {}),
+    ...(Object.keys(look).length > 0 ? { look } : {}),
+  };
+}
+
+// When a box's video should play: not while the box is hidden, from when its entrance starts, until its exit ends.
+export type MediaSchedule = { shown: boolean; startsInMs: number; stopsInMs: number | null };
+
+export function mediaScheduleOf(state: ElementState | undefined): MediaSchedule {
+  if (!state) return { shown: true, startsInMs: 0, stopsInMs: null };
+  if (state.hidden) return { shown: false, startsInMs: 0, stopsInMs: null };
+  const entrances = state.playing.filter(({ entry, hideAfter }) => !hideAfter && entry.animation.kind === "entrance");
+  const leaving = state.playing.filter(({ entry, hideAfter }) => hideAfter || entry.animation.kind === "exit");
+  const startsInMs = entrances.length > 0 ? Math.max(0, Math.min(...entrances.map(({ beginMs }) => beginMs))) : 0;
+  const stopsInMs = leaving.length > 0
+    ? Math.max(0, Math.min(...leaving.map(({ entry, beginMs }) => beginMs + (entry.endMs - entry.beginMs)))) : null;
+  return { shown: true, startsInMs, stopsInMs };
 }
 
 export type BoxState = {
@@ -374,6 +580,10 @@ export function boxStatesAt(boxes: SlideTextBox[], timeline: Timeline, step: num
     const targetsFor = (level: TimelineLevel, unitIndex: number): Targeted[] => own.flatMap((entry) => {
       if (entry.animation.kind === "blank" || entry.level !== level) return [];
       if (entry.lineIndex !== undefined) return entry.lineIndex === unitIndex ? [{ entry, beginMs: entry.beginMs }] : [];
+      if (entry.unitIndexes) {
+        const position = entry.unitIndexes.indexOf(unitIndex);
+        return position === -1 ? [] : [{ entry, beginMs: entry.beginMs + position * entry.gapMs }];
+      }
       return [{ entry, beginMs: entry.beginMs + (level === "box" ? 0 : unitIndex * entry.gapMs) }];
     });
     const blankCount = new Set(layout.lines.flat().flatMap((token) => token.parts).flatMap((part) => (part.blankIndex === null ? [] : [part.blankIndex]))).size;
@@ -451,14 +661,22 @@ export type AnimationCss = { animation: string; style: Record<string, string> };
 
 // The CSS animation for one playing entry, plus the variables and mask its keyframes read.
 export function animationCss(playing: PlayingEntry): AnimationCss {
-  const { entry, beginMs, hideAfter } = playing;
+  const { entry, beginMs, hideAfter, to } = playing;
   const { animation } = entry;
   if (hideAfter) return { animation: "lumenAnimAppear 1ms linear " + Math.round(entry.endMs - entry.beginMs + beginMs) + "ms 1 reverse forwards", style: {} };
+  // A lasting change holds its end; one that rewinds goes back once it has played.
+  const fill = to && animation.lasting === "rewind" ? "backwards" : "both";
   const timing = (name: string, easing: string, durationMs = entry.durationMs) => [
     name, Math.max(1, Math.round(durationMs)) + "ms", easing, Math.round(beginMs) + "ms", entry.iterations,
-    animation.kind === "exit" ? "reverse" : "normal", "both",
+    animation.kind === "exit" ? "reverse" : "normal", fill,
   ].join(" ");
   if (animation.kind === "blank") return { animation: timing("lumenBlankFill", "ease-out"), style: {} };
+  if (to) {
+    if (to.rotate) return { animation: timing("lumenAnimRotateTo", "ease-in-out"), style: { "--lumen-anim-rotate": to.rotate } };
+    if (to.scale) return { animation: timing("lumenAnimScaleTo", "ease-in-out"), style: { "--lumen-anim-scale": to.scale } };
+    if (to.opacity !== undefined) return { animation: timing("lumenAnimOpacityTo", "ease-in-out"), style: { "--lumen-anim-opacity": String(to.opacity) } };
+    return { animation: timing("lumenAnimColorTo", "ease-in-out"), style: { "--lumen-anim-text-color": to.color ?? DEFAULT_FONT_COLOR } };
+  }
   const direction = animation.direction;
   switch (animation.effect) {
     case "appear": return { animation: timing("lumenAnimAppear", "linear", 1), style: {} };
@@ -481,8 +699,6 @@ export function animationCss(playing: PlayingEntry): AnimationCss {
     case "pulse": return { animation: timing("lumenAnimPulse", "ease-in-out"), style: {} };
     case "colorPulse": return { animation: timing("lumenAnimColorPulse", "ease-in-out"), style: { "--lumen-anim-color": animation.color ?? DEFAULT_PULSE_COLOR } };
     case "teeter": return { animation: timing("lumenAnimTeeter", "ease-in-out"), style: {} };
-    case "spin": return { animation: timing("lumenAnimSpin", "ease-in-out"), style: { "--lumen-anim-turn": direction === "counterclockwise" ? "-360deg" : "360deg" } };
-    case "growShrink": return { animation: timing("lumenAnimGrowShrink", "ease-in-out"), style: { "--lumen-anim-scale": direction === "shrink" ? "0.8" : "1.25" } };
     case "boldFlash": return { animation: timing("lumenAnimBoldFlash", "ease-in-out"), style: {} };
     case "wave": return { animation: timing("lumenAnimWave", "ease-in-out"), style: {} };
     default: return { animation: timing("lumenAnimFade", "ease-out"), style: {} };
@@ -498,7 +714,7 @@ export function playingStyle(playing: PlayingEntry[]): Record<string, string> {
 
 // True when a playing animation moves the element, so its box must not clip it.
 export function movesOutside(playing: PlayingEntry[]): boolean {
-  return playing.some(({ entry }) => ["fly", "float", "bounce", "growTurn", "zoom", "swivel"].includes(entry.animation.effect));
+  return playing.some(({ entry }) => ["fly", "float", "bounce", "growTurn", "zoom", "swivel", "growShrink", "spin"].includes(entry.animation.effect));
 }
 
 // ---- Lineup files ----
@@ -509,6 +725,7 @@ const MAX_GAP_MS = 5000;
 const SEQUENCES = SEQUENCE_OPTIONS.map((option) => option.id);
 const STARTS = START_OPTIONS.map((option) => option.id);
 const AFTERS: AnimationAfter[] = ["hide", "hideNext", "dim"];
+const LASTINGS: AnimationLasting[] = ["untilNext", "rewind"];
 const COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
 
 function clampMs(value: unknown, fallback: number, max: number): number {
@@ -534,6 +751,10 @@ export function cleanAnimations(value: unknown, boxIds: string[]): SlideAnimatio
     const effect = typeof record.effect === "string" ? effectById(record.effect) : undefined;
     if (!effect || !effect.kinds.includes(kind)) return [];
     const direction = effect.directions?.some((option) => option.id === record.direction) ? (record.direction as string) : effect.directions?.[0].id;
+    const amountOptions = AMOUNT_OPTIONS[effect.id];
+    const amount = !amountOptions ? undefined
+      : typeof record.amount === "number" && Number.isFinite(record.amount) ? Math.min(amountOptions.max, Math.max(amountOptions.min, record.amount))
+        : effect.id === "growShrink" ? LEGACY_SIZES[record.direction as string] : undefined;
     const repeat = record.repeat === "untilNext" ? "untilNext"
       : typeof record.repeat === "number" && Number.isInteger(record.repeat) && record.repeat >= 2 && record.repeat <= 10 ? record.repeat : undefined;
     return [{
@@ -545,6 +766,52 @@ export function cleanAnimations(value: unknown, boxIds: string[]): SlideAnimatio
       ...(AFTERS.includes(record.after as AnimationAfter) ? { after: record.after as AnimationAfter } : {}),
       ...(typeof record.dimColor === "string" && COLOR_PATTERN.test(record.dimColor) ? { dimColor: record.dimColor } : {}),
       ...(typeof record.color === "string" && COLOR_PATTERN.test(record.color) ? { color: record.color } : {}),
+      ...(amount !== undefined ? { amount } : {}),
+      ...(isLastingEffect({ kind, effect: effect.id }) && LASTINGS.includes(record.lasting as AnimationLasting) ? { lasting: record.lasting as AnimationLasting } : {}),
+      ...cleanRange(record.range),
     }];
   });
+}
+
+function cleanRange(value: unknown): { range?: { start: number; end: number } } {
+  const record = value && typeof value === "object" ? (value as Record<string, unknown>) : null;
+  const start = record?.start;
+  const end = record?.end;
+  if (!Number.isInteger(start) || !Number.isInteger(end) || (start as number) < 0 || (end as number) <= (start as number)) return {};
+  return { range: { start: start as number, end: end as number } };
+}
+
+// ---- Highlighted ranges follow their text ----
+
+// Moves an offset past an edit that replaced [editStart, oldEditEnd) with text ending at newEditEnd.
+// Text typed right at either edge of a range stays outside it.
+function shiftOffset(offset: number, editStart: number, oldEditEnd: number, newEditEnd: number, isEnd: boolean): number {
+  if (offset === editStart && oldEditEnd === editStart) return isEnd ? offset : newEditEnd;
+  if (offset <= editStart) return offset;
+  if (offset >= oldEditEnd) return offset + newEditEnd - oldEditEnd;
+  return isEnd ? newEditEnd : editStart;
+}
+
+// Keeps each range animation on the same words after its box's text is edited; one whose words are gone is dropped.
+export function shiftAnimationRanges(animations: SlideAnimation[], before: SlideTextBox[], after: SlideTextBox[]): SlideAnimation[] {
+  const oldTexts = new Map(before.map((box) => [box.id, box.text]));
+  const newTexts = new Map(after.map((box) => [box.id, box.text]));
+  let changed = false;
+  const shifted = animations.flatMap((animation) => {
+    const oldText = oldTexts.get(animation.boxId);
+    const newText = newTexts.get(animation.boxId);
+    if (!animation.range || oldText === undefined || newText === undefined || oldText === newText) return [animation];
+    let prefix = 0;
+    while (prefix < oldText.length && prefix < newText.length && oldText[prefix] === newText[prefix]) prefix += 1;
+    let suffix = 0;
+    while (suffix < oldText.length - prefix && suffix < newText.length - prefix
+      && oldText[oldText.length - 1 - suffix] === newText[newText.length - 1 - suffix]) suffix += 1;
+    const oldEditEnd = oldText.length - suffix;
+    const newEditEnd = newText.length - suffix;
+    const start = shiftOffset(animation.range.start, prefix, oldEditEnd, newEditEnd, false);
+    const end = shiftOffset(animation.range.end, prefix, oldEditEnd, newEditEnd, true);
+    changed = true;
+    return newText.slice(start, end).trim() ? [{ ...animation, range: { start, end } }] : [];
+  });
+  return changed ? shifted : animations;
 }

@@ -9,6 +9,7 @@ const HOTKEY_GROUPS: { title: string; rows: { label: string; keys: string }[] }[
     title: "Presenting",
     rows: [
       { label: "Next / Previous slide", keys: "→ ← · Space · Backspace" },
+      { label: "Put the previewed item on screen", keys: "Enter" },
       { label: "Blank (background only)", keys: "B" },
       { label: "Black screen", keys: "Shift+B" },
       { label: "Present / exit", keys: "F5 · Esc" },

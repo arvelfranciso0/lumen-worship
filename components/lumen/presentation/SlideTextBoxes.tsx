@@ -1,10 +1,10 @@
 "use client";
 
-import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { cx } from "../cx";
 import type { CharStyle, SlideAnimation, SlideTextBox } from "../data";
 import {
-  animationCss, animationsOf, boxStatesAt, buildTimeline, movesOutside, playingStyle, textLayout,
+  animationCss, animationsOf, boxStatesAt, buildTimeline, mediaScheduleOf, movesOutside, playingStyle, textLayout,
   type BoxState, type ElementState, type TextPart, type TextToken,
 } from "../sermons/slideAnimation";
 import { LINE_BREAK, lineStarts, listMarkers, ownStyleAt, paragraphsOf, segmentsOf } from "../sermons/richText";
@@ -29,8 +29,10 @@ export function SlideTextBoxes({ boxes, animations, revealStep, animate = false,
     <div className={cx("absolute inset-0 pointer-events-none", className)} style={{ containerType: "size", ...style }}>
       {boxes.map((box) => {
         const state = states?.get(box.id);
-        const playingHere = !!state && hasPlaying(state);
-        return <SlideTextBoxView key={box.id + (playingHere ? "@" + revealStep : "")} box={box} state={state} />;
+        const playKey = state && hasPlaying(state) ? "@" + revealStep : "";
+        // A picture or video box keeps its element, so an emphasis doesn't restart its video; its animations restart instead.
+        if (box.image) return <SlideTextBoxView key={box.id} box={box} state={state} playKey={playKey} />;
+        return <SlideTextBoxView key={box.id + playKey} box={box} state={state} />;
       })}
     </div>
   );
@@ -45,16 +47,25 @@ function elementStyle(element: ElementState | undefined): CSSProperties {
   if (!element) return {};
   return {
     ...(playingStyle(element.playing) as CSSProperties),
+    ...(element.look as CSSProperties | undefined),
     ...(element.hidden ? { visibility: "hidden" } : {}),
-    ...(element.dimColor ? { color: element.dimColor } : {}),
+    ...(element.textColor ? { color: element.textColor } : {}),
   };
 }
 
+const changesShape = (element: ElementState) => !!(element.look?.rotate || element.look?.scale);
+
 // One text box; state says what's showing and playing, and leaving it out shows the whole box still.
-export function SlideTextBoxView({ box, state }: { box: SlideTextBox; state?: BoxState }) {
+export function SlideTextBoxView({ box, state, playKey }: { box: SlideTextBox; state?: BoxState; playKey?: string }) {
   const base = boxCharStyle(box);
   const fontClassName = fontClassOfStyle(base);
-  const unitsMove = !!state && [...state.lines, ...state.words, ...state.letters].some((element) => movesOutside(element.playing));
+  const unitsMove = !!state && [...state.lines, ...state.words, ...state.letters]
+    .some((element) => movesOutside(element.playing) || changesShape(element));
+  const textRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!playKey) return;
+    for (const animation of textRef.current?.getAnimations() ?? []) { animation.cancel(); animation.play(); }
+  }, [playKey]);
   const shaped = hasShape(box);
   return (
     <div
@@ -65,11 +76,12 @@ export function SlideTextBoxView({ box, state }: { box: SlideTextBox; state?: Bo
       }}
     >
       <div
+        ref={textRef}
         className={cx("absolute inset-0 leading-[1.15]", fontClassName)}
         style={{ ...boxTextCss(base, shaped || !!box.table), textAlign: box.align, ...elementStyle(state?.box) }}
       >
         {shaped && <SlideShapeLayer box={box} />}
-        {box.image ? <SlideImageView box={box} /> : box.table ? <SlideTableView box={box} /> : (
+        {box.image ? <SlideImageView box={box} schedule={mediaScheduleOf(state?.box)} /> : box.table ? <SlideTableView box={box} /> : (
           <div
             className={cx(
               "absolute inset-0 flex flex-col whitespace-pre-wrap wrap-break-word",
@@ -99,7 +111,7 @@ function BoxText({ box, state }: { box: SlideTextBox; state?: BoxState }) {
     <div style={textFlowCss(box)}>
       {layout.lines.map((tokens, lineIndex) => {
         const lineState = state?.lines[lineIndex];
-        const context: TextContext = { box, base, shadowless, state, dimmed: !!(state?.box.dimColor || lineState?.dimColor) };
+        const context: TextContext = { box, base, shadowless, state, dimmed: !!(state?.box.recolor || lineState?.recolor) };
         const marker = tokens.length > 0 ? markers[lineIndex] : "";
         const markerStyle = { ...base, ...ownStyleAt(box.runs, starts[lineIndex] ?? 0) };
         const endsWithBreak = box.text.split("\n")[lineIndex]?.endsWith(LINE_BREAK) ?? false;
@@ -124,9 +136,11 @@ const shownText = (text: string) => text.replace(/\u000b/g, "\n");
 
 function Token({ token, context }: { token: TextToken; context: TextContext }) {
   const { state } = context;
-  const parts = <Parts parts={token.parts} context={context} splitLetters={!token.space && !!state?.splitLetters} />;
+  const word = !token.space && state?.splitWords ? state.words[token.wordIndex] : undefined;
+  const wordContext = word?.recolor ? { ...context, dimmed: true } : context;
+  const parts = <Parts parts={token.parts} context={wordContext} splitLetters={!token.space && !!state?.splitLetters} />;
   if (token.space || !state?.splitWords) return parts;
-  return <span className="inline-block" style={elementStyle(state.words[token.wordIndex])}>{parts}</span>;
+  return <span className="inline-block" style={elementStyle(word)}>{parts}</span>;
 }
 
 // A part's letters in their runs' formatting; split letters each get a span of their own.

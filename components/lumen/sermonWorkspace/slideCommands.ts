@@ -86,7 +86,7 @@ function pasteText(editor: SermonEditor, text: string, place: ClipboardPlace) {
   else editor.addTextBox(text.replace(/\r\n/g, "\n"));
 }
 
-// Ctrl+V: Lumen's own copy, a picture placed on the slide (a video goes behind it), or text from another app.
+// Ctrl+V: Lumen's own copy, a picture or video placed on the slide, or text from another app.
 export function pasteFromEvent(editor: SermonEditor, slideImport: SlideImport, data: DataTransfer, place: ClipboardPlace) {
   const { clip } = sermonClipboard();
   if (clip && data.getData(CLIP_MIME) === clip.id) { pasteClip(editor, clip); return; }
@@ -94,7 +94,7 @@ export function pasteFromEvent(editor: SermonEditor, slideImport: SlideImport, d
   if (media.length > 0) {
     if (place === "slides") slideImport.importDesignedSlides(media);
     else if (media[0].type.startsWith("image/")) slideImport.insertPicture(media);
-    else slideImport.setSlidePicture(media);
+    else slideImport.insertVideo(media);
     return;
   }
   const text = data.getData("text/plain").trim();

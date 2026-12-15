@@ -41,6 +41,29 @@ shared utility, none of which belong to a single feature.
 component (`{ lumen }: { lumen: UseLumen }`). There is no context provider and no separate state
 library — if you need a new piece of state or action, it goes in this hook.
 
+### Preview and live
+
+Browsing never changes the screen. `state.mode/songId/idx/book/chapter/liveLineupId/liveEntryId` are what's live; each sidebar
+tab keeps its own preview in `state.views` (`ViewTarget`, not saved; helpers in `song/liveView.ts`). The Bible tab always shows a
+chapter (`browsedBible`: its preview, else the last one shown). Clicks (single or double) in Songs, Lineups, Bible chapters and verses, the phone sermon list,
+global search or a typed reference (`previewPatch`) only open a preview; in a preview a slide click only selects it (`pickViewSlide`, the first
+until then) and only Go live or Enter puts it on screen (`goLive`/`goLiveFromView`, `goLivePatch`; from a lineup it becomes the
+running set); a slide click in the grid of what's live moves the screen. A preview's `slideIndex` is that selection (also set
+by a search hit, typed verse or verse number); a verse of the chapter already on screen goes
+live at once. `useLumen` returns `song`, `slides`, `bible`, `lineupScope`, `songBaseSections` and the slide-editing
+actions for what the grid shows, with `view`/`isPreview` and `viewLook`/`viewLyricStyle`/`viewLyricScale`/`viewLyricFamily`;
+`live` (`song`, `slides`, `bible`, `lineupScope`), `idx`, `cur`, `nxt`, `prv`, `look` and `lyricStyle` are what's on screen,
+and `go()`, the output, stage screens and phones only use those. A stored view equal to what's live counts as none, so the song
+editor pins `views[tab]` to the song it edits and keeps it if the screen moves on. Before Present (`presenting || outputEnabled` false) nothing is on screen: every tab's grid is a selection (`view` defaults to
+what's live at `idx`), slide clicks and Next/Previous/arrows (`go` returned by `useLumen` is `stepSelection` then) only move the
+selection, the Live Output box says Not presenting, and Present/F5 (`presentSelection`) puts the selection live and starts the
+show. Phones still use the live `go()`, but before Present they see "Not presenting" (`presenting: false` in their live
+state, `notPresentingState`) with Prev/Next/Blank/Black off, and their Show only sets what Present will start; stage screens
+name no song and show no slide, and the Screens tab's audience preview says Not presenting (`AudiencePreview`, except in the
+background framing editor). While a slide's video plays, the phones' screen picture refreshes every second
+(`VIDEO_CAPTURE_EVERY_MS` in `remoteServer.js`) instead of settling; a phone downloads it only while it's shown (`loadScreenPicture`), once for both views. The sermon editor's End Show appears only while that sermon is on screen. The live column shows "On screen: …"
+with Show slides (`showLive`); lists mark what's on screen with `ui/LiveBadge.tsx` while presenting.
+
 ### Persistence: repository pattern, two backends
 
 `lib/repository/` defines an `AppRepository` interface (`loadAll`, `upsertSong`, `upsertLineup`,
@@ -128,6 +151,28 @@ that phones on the same Wi-Fi reach by scanning a QR code made in the sidebar's 
   `serverNow` so pages on other devices count down correctly even when their clock is off.
 - Chords live in `Section.lineChords` (parallel to `lines`), never in the line text, and are never
   sent to the audience output or the phone.
+- A sermon on screen gives the phone a presenter view: a JPEG of the audience window (`outputWindow.capture`, served at
+  `GET /remote/screen`, refreshed after each state push and announced by the `screen` event), Slide n of m, a timer, and its
+  speaker notes only with the `notes` permission (off for new QR codes; `stateFor` strips notes otherwise). With `draw`, its pen
+  opens the picture full screen in landscape (turned by CSS on an upright phone) with Undo, Redo, Clear and Prev/Next; it posts the
+  whole drawing to `POST /remote/ink` (`cleanInk`: 0–10000 coordinates, set colors), which needs screen control and the slide on
+  screen (`slideKey`, from `liveSlideKey`), and the output draws it with `presentation/InkLayer.tsx`. A new slide clears it.
+  The live state carries `revealStep`, so animation steps reach the phone; after a change the server keeps taking pictures every 300 ms
+  until two in a row match (1.5–8 s), so transitions and animations end up in the picture.
+  While it's presented, live video replaces that picture on the phone (WebRTC, no STUN): the phone posts an offer to
+  `POST /remote/stream` (`startScreenStream` in `remote.js`) and `main/screenStream.js` has a hidden window (`electron/screenStream/`,
+  preload `preload/screenStream.js`) capture the first audience window (`getMediaSourceId` with `chromeMediaSource: "tab"`) and answer,
+  one connection per pairing, four at most. `WebRtcHideLocalIpsWithMdns` is off and `withLanAddress` (`main/streamSdp.js`) swaps any
+  `.local` name for the address the phone used. The pictures show until the video plays and whenever it can't connect.
+  Phones never see other sermons: the Sermons tab shows only the one on screen, and `useRemoteControl` lists and plays only it.
+- Tapping a song, lineup item or Bible verse on a phone opens a preview sheet (its slides from the `songSlides` /
+  `lineupEntrySlides` queries; a verse shows its text); the person on the phone picks a start slide (`slideIndex` on the
+  play commands) and Show puts it on screen, or Get ready while paused. Next, Previous, Blank, Black and the Live tab's slide
+  taps stay instant.
+- A slide with its own video (`hasVideo` in the live state) gets a play bar per video on the phone (`renderVideo`), inside each video on the screen picture (`placeVideoBars`, from `VideoState.area`; a tap on a video shows its bar and hides the others, `tapVideoAt`) or listed when there's no picture: it sends the `video`
+  command (the `slides` permission and screen control, like Next), which the laptop runs with `sendLiveVideoCommand`; the first
+  audience window's report reaches phones straight from the main process as the `video` event (`pushVideoStatus`), every 2 s or on a change (`videoStatusNews`); the phone moves the time along in between.
+  The pen's full-screen view shows the same bars inside its picture, where a tap works them instead of drawing a dot.
 - Commands are carried out by `hooks/useRemoteControl.ts` with the same `go()`/`patch()` calls the
   UI uses. Pairings live only in memory, so restarting Lumen disconnects every phone.
 
@@ -163,7 +208,9 @@ for boxes ≥ 6.5, body for the rest), Effects and Background Styles (12 generat
 not `pickableLooks`). `Look.light` marks a light background so text on it turns dark. The Font Color, shape and table galleries show the
 slide's scheme (`editor.themeColors`, `editor.shapeColors`, `quickStylesFor`, `tableStylesFor`).
 Typing lyrics merges into the slides with `mergeLyricsIntoSlides`, keeping designs of matching slides. Nothing saves until
-Save, which calls `saveEditedSlides` (edit) or `addSong` (new); Ctrl+Z in the workspace undoes the draft, not the app.
+Save, which calls `saveEditedSlides` (edit) or `addSong` (new). Both editors' Save sits at the right of the tab row (`workspace/EditorActions.tsx`);
+neither has Undo/Redo buttons of its own: while one is open, the header's Undo/Redo and Ctrl+Z act on its draft (`workspace/undoTarget.ts`;
+the sermon editor falls back to the app's history when its draft has none).
 A song's own design is `Song.style` (`SongStyle`: font, lyricStyle, scale, lookId), stored only in `songMetaOverrides`
 (so no migration). Without it the song uses `defaultSongStyle`: Lumen's design (`SYSTEM_SONG_STYLE` in
 `song/songStyle.ts`) on `sermonDefaultLook`, so black or white by the app theme. Its lyrics have no color of their own:
@@ -175,7 +222,7 @@ Moving backgrounds (`media/motionBackgrounds.ts`) are built-in looks drawn as an
 and tint (`motion-<design>-<tint>`); `Look.still` is the same picture without animation, which `LookBackground` shows
 wherever `preview` is set, so only the live screens move. Only each design's own tint is in `pickableLooks`.
 The old `look`/`font`/`lyricStyle`/`scale` prefs are no longer read. The Media tab only shows, uploads and deletes
-backgrounds; they're applied from the editors' Insert tab or the toolbar's Background ▾ (`layout/BackgroundDropdown.tsx`).
+backgrounds (on desktop it fills the sidebar and slides area, `showMediaPanel` in `LumenApp`); they're applied from the editors' Insert tab or the toolbar's Background ▾ (`layout/BackgroundDropdown.tsx`).
 In a song it sets the current slide (`setSlideLooks`, lineup-scoped like other slide edits) and has Apply to All, Apply to
 All <group> Slides (the current slide's name, or its section type when the grid groups by type; `sameGroupSlides`) and Apply to Remaining; in the Bible it sets `state.bibleLookId` (persisted pref; null is the default) for every verse. On the canvas a plain slide's lyrics select like a box; dragging or resizing them turns them into a
 box the same size (`designFromPlain` with a font size, `PLAIN_TEXT_AREA`). `useLumen` resolves the live song's `songStyle` and exposes `lyricStyle`, `lyricScale`, `lyricFamily` and
@@ -201,7 +248,7 @@ sidebar and slides: a ribbon (`SermonRibbon.tsx`, tabs in `ribbon/`), slide thum
 (`SermonBackstage.tsx`, `sermonRibbonTab: "file"`), shown over the editor (Esc or ← goes back; `useSermonShortcuts` ignores keys
 under it) and on its own when no sermon is open (`state.openSermonId`). Its rail has Home (a New row and Recent, `recentSermons`/
 `modifiedLabel`), New, Open, Import and, with a sermon open, Info (the sermon's Name field, which renames it, and Delete), Export (names the open
-sermon) and Close. Recent rows and Open cards have a right-click / ⋯ menu (Open, Rename…, Export…, Delete…) for any sermon. New offers
+sermon) and Close. Slide Show → Add to Lineup (`ribbon/AddToLineupMenu.tsx`) adds the open sermon to the end of a lineup or starts a new one with it. Recent rows and Open cards have a right-click / ⋯ menu (Open, Rename…, Export…, Delete…) for any sermon. New offers
 Blank plus templates (`SERMON_TEMPLATES` in `sermons/sermonTemplates.ts`) grouped by `label` (`SERMON_TEMPLATE_LABELS`), one row
 per label until Show more (`workspace/TemplateSections.tsx`, shared with the song templates); picking one creates and opens the sermon at
 once, named "Sermon N" (`nextSermonName`) and dated today, with no dialog. Six classic ones that share slide layouts, `DESIGNED_TEMPLATES`
@@ -212,12 +259,14 @@ other templates, then Use this template). A sermon remembers its template (`Serm
 slides as made (both are SQLite columns; `saveSermon` keeps them unless the draft names them). While the slides still match (`isUntouched`),
 the editor shows a Templates tab after File (`SermonTemplatesTab.tsx`, in place of the canvas) whose templates replace the whole sermon
 (`switchSermonTemplate`); the first slide edit hides it, and undo brings it back. New Slide (Home and Insert) lists the template's own slides
-(`NewSlideMenu templateId`), built fresh by its `build`, above the plain layouts. Home shows one row (the first of each label); the gallery, sermon grid and `useNewSermon` live in `SermonLibrary.tsx`. Phones keep the plain list (`layout/sidebar/SermonList.tsx`). `useSermonEditor` keeps a
-draft and saves it through `saveSermon` 400 ms after each edit; when the saved sermon changes elsewhere (undo, redo) the draft
-is replaced. Opening a sermon here never changes what's live; Slide Show puts it live.
+(`NewSlideMenu templateId`), built fresh by its `build`, above the plain layouts. Home shows one row (the first of each label); the gallery, sermon grid and `useNewSermon` live in `SermonLibrary.tsx`. Phones keep the plain list (`layout/sidebar/SermonList.tsx`). `useSermonEditor` edits the sermon's
+unsaved copy (`state.sermonEdits`, memory only, logic in `sermons/sermonEdits.ts`, held by `sermonWorkspace/useSermonEdits.ts`), written 400 ms
+after each edit; the saved sermon, and so the screen, changes only on Save (the tab row's Save button or Ctrl+S), Present or Show This Slide.
+The copy survives tab switches and opening other sermons (lists tag it Unsaved), closing Lumen asks, and Discard drops it; a change to the
+saved sermon made elsewhere (a template switch, global undo) replaces it. Opening a sermon here never changes what's live; Slide Show puts it live.
 While an editor is open, the live column's Present button and F5 start that editor's document from slide 1 instead of what's live
 (`workspace/presentTarget.ts`, `useRegisterPresentTarget`): the open sermon, or the song being edited, which is saved first
-(`useSongEditorForm.submit` returns false when it can't be saved, e.g. a new song with no title). On the Songs and Bible tabs a loaded
+(`useSongEditorForm.submit` returns false when it can't be saved, e.g. a new song with no title). On the Songs tab, with no preview, a live
 sermon shows `layout/SermonLiveNotice.tsx` instead of its slides. The live column (`PreviewPanel`) shows the
 speaker notes of the live slide and the next one (`presentation/SlideNotes.tsx`), above the service-wide Operator notes.
 A sermon slide with no `lookId` shows `sermonDefaultLook` (black, or `WHITE_LOOK` in the light theme), not the service
@@ -275,8 +324,25 @@ In both editors, Insert → Bible Verses (`ribbon/BibleVersesMenu.tsx`, logic in
 the typed reference matches (books, then chapters, then verses with a checkbox each); Copy (or Enter) puts the ticked
 verses on the clipboard to paste on any slide. It adds no slides itself.
 In both editors, Insert → Picture places a picture box (`SlideTextBox.image`, a `forSlide` background's id; `lookIdsOf` counts it
-so cleanup and lineup and `.lumensermon` export keep it); its ▾ menu still offers Picture as Background. Picture addresses come from
-`SlideImagesContext` (`presentation/slideImages.ts`): `LumenApp` provides it from `allLooks`, the output window from `imageUrls`.
+so cleanup and lineup and `.lumensermon` export keep it); backgrounds come only from the Background group. Insert → Video, pasting a
+video, or dropping videos on the slide places a video box the same way (`insertVideo`/`dropOnSlide` in `useSlideImport`), with its
+own `SlideTextBox.videoPlayback` set in the Playback tab while it's selected (`selectedVideoBox`). A placed video with an entrance
+animation waits, paused at its start and without play bars, until its box appears, and stops when it leaves (`mediaScheduleOf` in
+`sermons/slideAnimation.ts`, the `schedule` prop of `BackgroundVideo`); the audience screen then reports no videos (`videos: []`). Playback's Start (`VideoPlayback.autoStart`,
+`startsAutomatically`) is When Clicked On by default for a placed video, which shows its first frame until someone presses Play
+(`waitForPlay`), and Automatically by default for a slide's background video.
+Media addresses come from `SlideImagesContext` (`presentation/slideImages.ts`, `SlideMedia`): `LumenApp` provides it from `allLooks`,
+the output window from `imageUrls`. Placed videos play only under `SlideVideoContext` (the audience output and the browser's
+full-screen show); everywhere else they show their still frame with a ▶ mark. A selected video on the canvas gets a play bar inside its bottom edge
+(`sermonWorkspace/VideoBoxPlayer.tsx`: play/pause, seek, time, sound) that plays it in place. While presenting a slide with its own
+video (behind it or placed on it), the live column shows the same bar (`presentation/VideoControlBar.tsx`, `LiveVideoControls.tsx`,
+`hooks/useLiveVideo.ts`): commands go to every audience window over `output:video`, and the first one reports back over
+`output:video-status` (checked in `electron/main/videoControl.js`); audience videos register in `presentation/audienceVideos.ts`
+by id (the box's id, or `BACKGROUND_VIDEO_ID`), every bar is one video's own (`VideoCommand.videoId`; a report lists them all in
+`VideoStatus.videos`), and one the operator paused isn't restarted by the looping watchdog. Moving the mouse over a video on an audience screen shows the same bar
+inside that video's bottom edge for 2.5 s, each video's on its own, and a click elsewhere hides it (`presentation/AudienceVideoBar.tsx`,
+`audienceVideoFrames`; PowerPoint's slide-show controls); an output window's own commands reach the
+other output windows through the main process, and keys pressed on it still drive the show, not the bar.
 `SlideTextBox.rotation` turns any box, by the rotate handle above the selected box in both editors.
 `Section.textBoxes` (drawn by `presentation/SlideTextBoxes.tsx`) replaces `lines` on screen; `lines` still mirror the box
 text (`linesFromTextBoxes`) for stage screens, search and phones. New slides come from `SLIDE_LAYOUTS` (empty boxes show
@@ -284,9 +350,16 @@ their `placeholder` in the editor only) dressed like PowerPoint's slide master (
 scheme most slides share, not imported pages, and the title and body color and font of the largest boxes; the New Slide menu's
 pictures show it); a plain slide becomes boxes when its text is first edited (`designFromPlain`).
 `Section.animations` is a PowerPoint-style ordered list (entrance/emphasis/exit/blank, On Next/With/After previous,
-by line/word/letter) built in the ribbon's Animations tab and the Animation Pane; `[[word]]` in a
+by line/word/letter) built in the ribbon's Animations tab and the Animation Pane (the gallery changes the box's effect of the picked kind and adds one of a new kind, so an entrance and an exit sit together, and picking a tile that's already on removes that effect; Add Animation always adds); an effect picked while text is highlighted
+in a box gets `SlideAnimation.range` (offsets like runs) and animates only those whole lines, else the words it touches
+(`rangeTargets`), kept on the same words through edits by `shiftAnimationRanges`; `[[word]]` in a
 box is a fill-in blank with its own entry. Slides without the list read the older per-box `animation`/`appearOnNext`
-(`animationsOf`). `buildTimeline`/`boxStatesAt` in `sermons/slideAnimation.ts` turn it into Next steps; Next/Previous step
+(`animationsOf`). Grow/Shrink, Spin, Transparency and Font Color keep their change, as in PowerPoint (`isLastingEffect`): `SlideAnimation.amount` is the size,
+turn or transparency (`AMOUNT_OPTIONS`, `amountOf`; older Grow/Shrink stored grow/shrink as the direction) and `lasting` keeps it until the
+slide ends (unset), the next Next, or rewinds it; `elementState` returns the kept `look` (the CSS `rotate`/`scale` properties, so other effects'
+transforms add to them, and opacity) and `textColor`, and Previous shows them too. A picture or video box isn't re-mounted for an animation
+(its CSS animations restart instead), so an emphasis never restarts its video.
+`buildTimeline`/`boxStatesAt` in `sermons/slideAnimation.ts` turn it into Next steps; Next/Previous step
 through them first (`state.reveal` in `go()`), and the audience output gets `revealStep` and `animations`.
 One sermon exports to a `.lumensermon` file (the lineup file format with no lineups, `decodeLineupFile(file, "sermon")`)
 with the pictures and videos it shows; importing asks to replace or keep both when a different copy is here
