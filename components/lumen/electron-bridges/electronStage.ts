@@ -9,6 +9,8 @@ export type ElectronStageBridge = {
   setScreens: (screens: StageScreen[]) => Promise<void>;
   openWindow: (screenId: string, title: string, displayId?: number | null) => Promise<StageWindowInfo[]>;
   closeWindow: (screenId: string) => Promise<StageWindowInfo[]>;
+  // This computer's address of a screen, for OBS; null when the screen isn't known yet.
+  localUrl?: (screenId: string) => Promise<string | null>;
   getWindows: () => Promise<StageWindowInfo[]>;
   onWindowsChanged: (callback: (windows: StageWindowInfo[]) => void) => () => void;
   identifyDisplays: () => Promise<void>;

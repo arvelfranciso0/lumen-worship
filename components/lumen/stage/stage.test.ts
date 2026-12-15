@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createStageScreen, defaultElement, moveElement, resizeElement, STAGE_PRESETS } from "./stageLayout.ts";
+import {
+  createStageScreen, defaultElement, moveElement, OVERLAY_ELEMENT_KINDS, OVERLAY_PRESETS, overlayContentOf, resizeElement, STAGE_PRESETS,
+} from "./stageLayout.ts";
 import { buildStageState, nextEntryTitle } from "./stageSnapshot.ts";
 import { chordPieces } from "./chordPieces.ts";
 
@@ -79,5 +81,22 @@ test("no piece covers another in the ready-made layouts", () => {
         assert.equal(overlaps, false, `${preset.label}: ${first.kind} and ${second.kind}`);
       }
     });
+  }
+});
+
+test("overlay layouts keep song pieces apart and Bible pieces apart, and never use team pieces", () => {
+  for (const preset of OVERLAY_PRESETS) {
+    const elements = preset.elements();
+    for (const content of ["song", "bible"] as const) {
+      const shown = elements.filter((element) => [null, content].includes(overlayContentOf(element.kind)));
+      shown.forEach((first, firstIndex) => {
+        for (const second of shown.slice(firstIndex + 1)) {
+          const overlaps = first.x < second.x + second.w && second.x < first.x + first.w
+            && first.y < second.y + second.h && second.y < first.y + first.h;
+          assert.equal(overlaps, false, `${preset.label}: ${first.kind} and ${second.kind}`);
+        }
+      });
+    }
+    assert.ok(elements.every((element) => OVERLAY_ELEMENT_KINDS.includes(element.kind) && !element.chords), preset.id);
   }
 });

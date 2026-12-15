@@ -190,3 +190,75 @@ test("a screen is sent only what its pieces show", () => {
   assert.equal(typeof serverNow, "number");
   assert.deepEqual(resent, full);
 });
+
+const overlayScreen = (overrides = {}) => screen({
+  id: "0e0e0e", kind: "overlay", name: "Livestream",
+  overlay: { font: "serif", shadow: true, outline: true, fadeMs: 300, showSermons: false },
+  elements: [
+    { kind: "currentLyrics", x: 8, y: 76, w: 84, h: 18, fontSize: 5.5, align: "center", color: "#ffffff", chords: true, box: { color: "#000000", opacity: 0.6 } },
+    { kind: "songInfo", x: 8, y: 70, w: 40, h: 5, fontSize: 3, align: "left", color: "#ffffff", box: { color: "red", opacity: 1 } },
+    { kind: "notes", x: 3, y: 80, w: 46, h: 8, fontSize: 3.5, align: "left", color: "#60a5fa" },
+    { kind: "verse", x: 8, y: 76, w: 84, h: 18, fontSize: 5, align: "center", color: "#ffffff" },
+  ],
+  ...overrides,
+});
+
+const LIVE = {
+  current: { label: "Verse 1", lines: [{ text: "Amazing grace", chords: [{ at: 0, chord: "G" }] }] },
+  next: { label: "Chorus", lines: [] },
+  songTitle: "Amazing Grace", songKey: "G", nextSong: "Next", notes: "Drums build", message: "Repeat",
+  timer: { endsAt: null, remainingMs: 0 }, hidden: false, contentKind: "song",
+};
+
+function openOverlay(hub, state, overrides) {
+  hub.setScreens([overlayScreen(overrides)]);
+  hub.pushState(state);
+  const client = fakeResponse();
+  hub.handleRequest({ method: "GET" }, eventsUrl("0e0e0e", KEY), "/stage/events", client, { local: true });
+  return client;
+}
+
+test("an overlay keeps only stream-safe pieces, without chords, and its settings", () => {
+  const [clean] = sanitizeScreens([overlayScreen({ overlay: { font: "comic", fadeMs: 99999 } })]);
+  assert.equal(clean.kind, "overlay");
+  assert.deepEqual(clean.overlay, { font: "sans", shadow: true, outline: false, fadeMs: 2000, showSermons: false });
+  assert.deepEqual(clean.elements.map((element) => element.kind), ["currentLyrics", "songInfo", "verse"]);
+  assert.equal(clean.elements[0].chords, false);
+  assert.deepEqual(clean.elements[0].box, { color: "#000000", opacity: 0.6 });
+  assert.equal("box" in clean.elements[1], false);
+  assert.equal(sanitizeScreens([screen()])[0].kind, undefined);
+  const stage = sanitizeScreens([screen({ elements: [{ kind: "verse", x: 1, y: 1, w: 10, h: 10 }] })])[0];
+  assert.deepEqual(stage.elements, []);
+});
+
+test("an overlay is sent the words and title only, and nothing while hidden, blanked or on a sermon", () => {
+  const sent = openOverlay(makeHub(), LIVE).events;
+  assert.equal(sent[0].data.kind, "overlay");
+  assert.deepEqual(sent.at(-1).data, {
+    current: { label: "Verse 1", lines: [{ text: "Amazing grace", chords: [] }] }, songTitle: "Amazing Grace", contentKind: "song", hidden: false,
+  });
+
+  const verse = { ...LIVE, contentKind: "bible", songTitle: "John 3:16" };
+  assert.equal(openOverlay(makeHub(), verse).events.at(-1).data.contentKind, "bible");
+  assert.equal(openOverlay(makeHub(), verse).events.at(-1).data.songTitle, "", "no reference piece");
+  const withoutVerse = openOverlay(makeHub(), verse, { elements: overlayScreen().elements.filter((element) => element.kind !== "verse") });
+  assert.equal(withoutVerse.events.at(-1).data.current, null);
+
+  const empty = { current: null, songTitle: "", contentKind: "song", hidden: true };
+  assert.deepEqual(openOverlay(makeHub(), { ...LIVE, hidden: true }).events.at(-1).data, empty);
+  assert.deepEqual(openOverlay(makeHub(), LIVE, { blanked: true }).events.at(-1).data, empty);
+  assert.deepEqual(openOverlay(makeHub(), { ...LIVE, contentKind: "sermon" }).events.at(-1).data, empty);
+  const sermonShown = openOverlay(makeHub(), { ...LIVE, contentKind: "sermon" }, {
+    overlay: { font: "sans", shadow: true, outline: false, fadeMs: 0, showSermons: true },
+  });
+  assert.equal(sermonShown.events.at(-1).data.hidden, false);
+});
+
+test("OBS on this computer counts as connected to an overlay", () => {
+  const hub = makeHub();
+  openOverlay(hub, LIVE);
+  assert.equal(hub.connectedCounts()["0e0e0e"], 1);
+  assert.equal(hub.hasOverlays(), true);
+  hub.setScreens([screen()]);
+  assert.equal(hub.hasOverlays(), false);
+});

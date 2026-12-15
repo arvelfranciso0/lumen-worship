@@ -26,7 +26,7 @@ export function migrateOutputDisplayId(outputDisplayId: number | "auto" | "windo
 export type PresentOpen = { screenId: string; title: string; displayId: number };
 export type PresentSkip = { screenId: string; reason: "unassigned" | "unplugged" | "in-use" };
 
-// Which stage screens Present opens, and where; never covers the audience or another stage screen.
+// Which stage screens Present opens, and where; never covers the audience or another stage screen. Overlays live in OBS.
 export function planPresentStageScreens(
   screens: StageScreen[], displays: DisplayInfo[], audienceDisplayIds: number[], openWindows: StageWindowInfo[],
 ): { open: PresentOpen[]; skipped: PresentSkip[] } {
@@ -35,7 +35,7 @@ export function planPresentStageScreens(
   const taken = new Set<number>(openWindows.flatMap((entry) => (entry.displayId === null ? [] : [entry.displayId])));
   for (const displayId of audienceDisplayIds) taken.add(displayId);
   for (const screen of screens) {
-    if (screen.withPresent === false || openWindows.some((entry) => entry.screenId === screen.id)) continue;
+    if (screen.kind === "overlay" || screen.withPresent === false || openWindows.some((entry) => entry.screenId === screen.id)) continue;
     if (screen.displayId === undefined || screen.displayId === null) {
       skipped.push({ screenId: screen.id, reason: "unassigned" });
       continue;

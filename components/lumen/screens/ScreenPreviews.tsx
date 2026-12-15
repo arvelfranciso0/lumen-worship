@@ -6,7 +6,7 @@ import { LookBackground } from "../presentation/LookBackground";
 import { SlideStage } from "../presentation/SlideStage";
 import { StageElementView } from "../stage/StageElementView";
 import { useStageTicker } from "../stage/useStageTicker";
-import type { StageScreen } from "../stage/stageLayout";
+import { isOverlay, TRANSPARENT_BACKGROUND, type StageScreen } from "../stage/stageLayout";
 import type { StageState } from "../stage/stageSnapshot";
 import type { UseLumen } from "../useLumen";
 
@@ -58,21 +58,33 @@ export function AudiencePreview({ lumen, children, showIdle = false }: { lumen: 
   );
 }
 
-// A stage screen's layout filled with what is live now.
+// Whether a livestream overlay shows nothing right now; matches overlayPayload in electron/main/stageScreens.js.
+function overlayIsEmpty(screen: StageScreen, stageState: StageState): boolean {
+  return stageState.hidden || !!screen.blanked || (stageState.contentKind === "sermon" && !screen.overlay?.showSermons);
+}
+
+// A stage screen's layout filled with what is live now; an overlay shows only what reaches the stream.
 export const StagePreview = memo(function StagePreview({ screen, stageState }: { screen: StageScreen; stageState: StageState }) {
   const { clock, timerText, timerTone } = useStageTicker(stageState.timer);
+  const overlay = isOverlay(screen) ? screen.overlay : undefined;
+  const empty = overlay ? overlayIsEmpty(screen, stageState) : false;
   return (
     <div
       data-stage-canvas
       className="relative w-full aspect-video rounded-2 overflow-hidden pointer-events-none"
-      style={{ background: screen.background, containerType: "size" }}
+      style={{ background: overlay ? TRANSPARENT_BACKGROUND : screen.background, containerType: "size" }}
     >
-      {screen.blanked && (
+      {screen.blanked && !overlay && (
         <div className="absolute inset-0 z-10 bg-black flex items-center justify-center text-[11px] font-semibold tracking-[.08em] uppercase text-warn">
           Blanked
         </div>
       )}
-      {screen.elements.map((element) => (
+      {overlay && empty && (
+        <div className="absolute inset-0 flex items-center justify-center text-[11px] font-semibold tracking-[.08em] uppercase text-white/55">
+          {screen.blanked ? "Hidden from the stream" : "Nothing on the stream"}
+        </div>
+      )}
+      {!empty && screen.elements.map((element) => (
         <div
           key={element.kind}
           className="absolute"
@@ -82,6 +94,8 @@ export const StagePreview = memo(function StagePreview({ screen, stageState }: {
             element={element}
             state={stageState}
             clock={clock}
+            overlay={overlay}
+            sample={!overlay}
             {...(element.kind === "timer" ? { timerText, timerTone } : {})}
           />
         </div>

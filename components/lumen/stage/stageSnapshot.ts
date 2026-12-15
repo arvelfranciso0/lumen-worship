@@ -7,6 +7,7 @@ import type { StageTimer } from "./stageTimer.ts";
 
 export type StageLine = { text: string; chords: ChordMark[] };
 export type StageSlide = { label: string; lines: StageLine[] };
+export type StageContentKind = "song" | "bible" | "sermon";
 
 // Everything a stage screen can show; sent to every stage screen on each change.
 export type StageState = {
@@ -19,6 +20,9 @@ export type StageState = {
   message: string;
   // endsAt is on the operator's clock; stage pages correct for their own clock with the server's time.
   timer: Pick<StageTimer, "endsAt" | "remainingMs">;
+  // The audience sees no words (Blank, Black or not presenting); livestream overlays follow it, stage screens don't.
+  hidden: boolean;
+  contentKind: StageContentKind;
 };
 
 export function toStageSlide(slide: Slide | undefined, semitones: number): StageSlide | null {
@@ -52,6 +56,8 @@ export function buildStageState(input: {
   nextSong: string;
   message: string;
   timer?: StageTimer;
+  hidden?: boolean;
+  contentKind?: StageContentKind;
 }): StageState {
   const { current, next, semitones } = input;
   return {
@@ -63,5 +69,7 @@ export function buildStageState(input: {
     notes: current?.note?.trim() ?? "",
     message: input.message.trim(),
     timer: { endsAt: input.timer?.endsAt ?? null, remainingMs: input.timer?.remainingMs ?? 0 },
+    hidden: input.hidden ?? false,
+    contentKind: input.contentKind ?? "song",
   };
 }

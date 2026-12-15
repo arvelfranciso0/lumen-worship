@@ -125,6 +125,7 @@ contextBridge.exposeInMainWorld("electronStage", {
   setScreens: (screens) => ipcRenderer.invoke("stage:setScreens", screens),
   openWindow: (screenId, title, displayId) => ipcRenderer.invoke("stage:openWindow", screenId, title, displayId),
   closeWindow: (screenId) => ipcRenderer.invoke("stage:closeWindow", screenId),
+  localUrl: (screenId) => ipcRenderer.invoke("stage:localUrl", screenId),
   getWindows: () => ipcRenderer.invoke("stage:windows"),
   onWindowsChanged: (callback) => {
     const handler = (_event, windows) => callback(windows);

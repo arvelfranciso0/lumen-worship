@@ -15,7 +15,13 @@ const MAX_SCREENS = 8;
 const MAX_CLIENTS_PER_SCREEN = 24;
 const ELEMENT_KINDS = new Set([
   "currentLyrics", "nextLyrics", "section", "nextSection", "songInfo", "nextSong", "clock", "timer", "message", "notes",
+  "verse", "reference",
 ]);
+// Livestream overlays show only stream-safe pieces: never chords, notes or messages to the team.
+// Songs show in the lyrics and title pieces, Bible verses in the verse and reference pieces, which only overlays have.
+const OVERLAY_KINDS = new Set(["currentLyrics", "section", "songInfo", "verse", "reference"]);
+const OVERLAY_ONLY_KINDS = new Set(["verse", "reference"]);
+const OVERLAY_FONTS = new Set(["sans", "serif", "rounded", "condensed"]);
 const ALIGNS = new Set(["left", "center", "right"]);
 const COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
 
@@ -23,8 +29,26 @@ const clampNumber = (value, min, max, fallback) => (
   typeof value === "number" && Number.isFinite(value) ? Math.min(Math.max(value, min), max) : fallback
 );
 
-function sanitizeElement(input) {
+function sanitizeBox(input) {
+  if (!input || typeof input !== "object" || typeof input.color !== "string" || !COLOR_PATTERN.test(input.color)) return null;
+  return { color: input.color, opacity: clampNumber(input.opacity, 0, 1, 0.6) };
+}
+
+function sanitizeOverlay(input) {
+  const overlay = input && typeof input === "object" ? input : {};
+  return {
+    font: OVERLAY_FONTS.has(overlay.font) ? overlay.font : "sans",
+    shadow: overlay.shadow !== false,
+    outline: overlay.outline === true,
+    fadeMs: Math.round(clampNumber(overlay.fadeMs, 0, 2000, 300)),
+    showSermons: overlay.showSermons === true,
+  };
+}
+
+function sanitizeElement(input, isOverlay) {
   if (!input || typeof input !== "object" || !ELEMENT_KINDS.has(input.kind)) return null;
+  if (isOverlay ? !OVERLAY_KINDS.has(input.kind) : OVERLAY_ONLY_KINDS.has(input.kind)) return null;
+  const box = isOverlay ? sanitizeBox(input.box) : null;
   return {
     kind: input.kind,
     x: clampNumber(input.x, 0, 100, 0),
@@ -34,7 +58,8 @@ function sanitizeElement(input) {
     fontSize: clampNumber(input.fontSize, 1, 30, 5),
     align: ALIGNS.has(input.align) ? input.align : "left",
     color: typeof input.color === "string" && COLOR_PATTERN.test(input.color) ? input.color : "#ffffff",
-    chords: input.chords === true,
+    chords: !isOverlay && input.chords === true,
+    ...(box ? { box } : {}),
   };
 }
 
@@ -46,22 +71,25 @@ function sanitizeScreens(input) {
     if (!candidate || typeof candidate !== "object") continue;
     if (typeof candidate.id !== "string" || !/^[0-9a-f]{6,32}$/.test(candidate.id)) continue;
     if (typeof candidate.key !== "string" || !/^[0-9a-f]{32}$/.test(candidate.key)) continue;
+    const isOverlay = candidate.kind === "overlay";
     const seenKinds = new Set();
     const elements = [];
     for (const element of Array.isArray(candidate.elements) ? candidate.elements : []) {
-      const clean = sanitizeElement(element);
+      const clean = sanitizeElement(element, isOverlay);
       if (!clean || seenKinds.has(clean.kind)) continue;
       seenKinds.add(clean.kind);
       elements.push(clean);
     }
-    screens.push({
+    const screen = {
       id: candidate.id,
       key: candidate.key,
-      name: String(candidate.name || "").trim().slice(0, 40) || "Stage screen",
+      name: String(candidate.name || "").trim().slice(0, 40) || (isOverlay ? "Livestream overlay" : "Stage screen"),
       background: typeof candidate.background === "string" && COLOR_PATTERN.test(candidate.background) ? candidate.background : "#000000",
       blanked: candidate.blanked === true,
       elements,
-    });
+    };
+    if (isOverlay) Object.assign(screen, { kind: "overlay", overlay: sanitizeOverlay(candidate.overlay) });
+    screens.push(screen);
   }
   return screens;
 }
@@ -73,8 +101,23 @@ function slideForScreen(slide, lyricsPiece, sectionShown) {
   return { ...slide, lines: slide.lines.map((line) => ({ ...line, chords: [] })) };
 }
 
+// An overlay's state: the words on screen and their title, for the song or Bible pieces; empty while the screen is cleared.
+function overlayPayload(state, screen) {
+  const pieces = new Map(screen.elements.map((element) => [element.kind, element]));
+  const hidden = state.hidden === true || screen.blanked
+    || (state.contentKind === "sermon" && !screen.overlay.showSermons);
+  const bible = state.contentKind === "bible";
+  return {
+    current: hidden ? null : slideForScreen(state.current, pieces.get(bible ? "verse" : "currentLyrics"), pieces.has("section")),
+    songTitle: !hidden && pieces.has(bible ? "reference" : "songInfo") ? state.songTitle : "",
+    contentKind: bible ? "bible" : "song",
+    hidden,
+  };
+}
+
 // The state for one screen, holding only what its pieces show, plus this computer's time for pages whose clock is off.
 function statePayload(state, screen) {
+  if (screen.kind === "overlay") return overlayPayload(state, screen);
   const pieces = new Map(screen.elements.map((element) => [element.kind, element]));
   return {
     ...state,
@@ -90,6 +133,7 @@ function statePayload(state, screen) {
 }
 
 function layoutPayload(screen) {
+  if (screen.kind === "overlay") return { kind: "overlay", name: screen.name, overlay: screen.overlay, elements: screen.elements };
   return { name: screen.name, background: screen.background, blanked: screen.blanked, elements: screen.elements };
 }
 
@@ -219,14 +263,18 @@ function createStageHub({ pageHeaders, sendJson, writeEvent, onClientsChanged })
     return entries.get(screenId)?.screen ?? null;
   }
 
-  // Devices connected over Wi-Fi per screen; windows on this computer are not counted.
+  // Devices connected over Wi-Fi per screen; windows on this computer are not counted, but OBS on it is.
   function connectedCounts() {
     return Object.fromEntries([...entries].map(([screenId, entry]) => [
-      screenId, [...entry.clients].filter((client) => !client.stageLocal).length,
+      screenId, [...entry.clients].filter((client) => entry.screen.kind === "overlay" || !client.stageLocal).length,
     ]));
   }
 
-  return { setScreens, pushState, handleRequest, ping, closeAll, getScreen, connectedCounts, screenIds: () => [...entries.keys()] };
+  const hasOverlays = () => [...entries.values()].some((entry) => entry.screen.kind === "overlay");
+
+  return {
+    setScreens, pushState, handleRequest, ping, closeAll, getScreen, connectedCounts, hasOverlays, screenIds: () => [...entries.keys()],
+  };
 }
 
 module.exports = { createStageHub, sanitizeScreens };

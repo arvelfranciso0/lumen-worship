@@ -17,6 +17,9 @@ const MAX_QUEUE_DESCRIPTION_LENGTH = 120;
 
 const FIRST_PORT = 4848;
 const LAST_PORT = 4858;
+// The loopback server tries these first, so a livestream overlay's address stays the same in OBS.
+const FIRST_LOCAL_PORT = 4870;
+const LAST_LOCAL_PORT = 4879;
 const MAX_BODY_BYTES = 2048;
 const MAX_SONG_BODY_BYTES = 96 * 1024;
 const MAX_INK_BODY_BYTES = 700 * 1024;
@@ -178,8 +181,13 @@ function createRemoteServer({
     };
   }
 
+  // A livestream overlay's address says so, so its page is transparent before it hears from Lumen.
+  function stagePath(screen) {
+    return `/stage${screen.kind === "overlay" ? "?overlay" : ""}#${screen.id}.${screen.key}`;
+  }
+
   function stageUrl(screen, address) {
-    return address && port ? `http://${address}:${port}/stage#${screen.id}.${screen.key}` : null;
+    return address && port ? `http://${address}:${port}${stagePath(screen)}` : null;
   }
 
   async function describeStageScreen(screenId, counts, address) {
@@ -611,22 +619,35 @@ function createRemoteServer({
     response.end();
   }
 
-  // Starts the loopback stage server on a free port the first time a window needs it.
+  function listenLocally(candidatePort) {
+    return new Promise((resolve, reject) => {
+      const candidate = http.createServer(handleLocalRequest);
+      candidate.once("error", reject);
+      candidate.listen(candidatePort, "127.0.0.1", () => resolve(candidate));
+    });
+  }
+
+  // Starts the loopback stage server the first time a window or overlay needs it, on a fixed port when one is free.
   function ensureLocalServer() {
     if (localServer) return Promise.resolve(localServer);
     if (!localStarting) {
-      localStarting = new Promise((resolve, reject) => {
-        const candidate = http.createServer(handleLocalRequest);
-        candidate.once("error", (error) => {
-          localStarting = null;
-          reject(error);
-        });
-        candidate.listen(0, "127.0.0.1", () => {
-          localServer = candidate;
-          localHeartbeatTimer = setInterval(() => stage.ping(), HEARTBEAT_MS);
-          resolve(candidate);
-        });
-      });
+      localStarting = (async () => {
+        for (let candidatePort = FIRST_LOCAL_PORT; candidatePort <= LAST_LOCAL_PORT + 1; candidatePort++) {
+          try {
+            // Past the fixed range, any free port.
+            const candidate = await listenLocally(candidatePort > LAST_LOCAL_PORT ? 0 : candidatePort);
+            localServer = candidate;
+            localHeartbeatTimer = setInterval(() => stage.ping(), HEARTBEAT_MS);
+            return candidate;
+          } catch (error) {
+            if (error.code !== "EADDRINUSE" || candidatePort > LAST_LOCAL_PORT) {
+              localStarting = null;
+              throw error;
+            }
+          }
+        }
+        throw new Error("No free local port");
+      })();
     }
     return localStarting;
   }
@@ -950,9 +971,10 @@ function createRemoteServer({
     if (JSON.stringify(control.getOwner()) !== ownerBefore) controlChanged();
   }
 
-  // Stage screen layouts come from the operator's saved prefs.
+  // Stage screen layouts come from the operator's saved prefs; a livestream overlay keeps the local server up for OBS.
   function setStageScreens(screens) {
     stage.setScreens(screens);
+    if (stage.hasOverlays()) ensureLocalServer().catch(() => {});
   }
 
   function pushStageState(event, payload) {
@@ -960,12 +982,12 @@ function createRemoteServer({
     stage.pushState(payload);
   }
 
-  // Loopback address of a stage screen, for opening it in a window on this computer.
+  // Loopback address of a stage screen, for a window or OBS on this computer.
   async function stageLocalUrl(screenId) {
     const screen = stage.getScreen(screenId);
     if (!screen) return null;
     const { port: localPort } = (await ensureLocalServer()).address();
-    return `http://127.0.0.1:${localPort}/stage#${screen.id}.${screen.key}`;
+    return `http://127.0.0.1:${localPort}${stagePath(screen)}`;
   }
 
   // Stops Wi-Fi sharing and the local stage server, for when Lumen closes.

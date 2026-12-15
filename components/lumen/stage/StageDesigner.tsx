@@ -5,8 +5,9 @@ import { cx } from "../cx";
 import { StageElementView } from "./StageElementView";
 import { useStageTicker } from "./useStageTicker";
 import {
-  defaultElement, elementLabel, moveElement, resizeElement, STAGE_ELEMENT_CATALOG,
-  type StageAlign, type StageElement, type StageElementKind, type StageScreen,
+  DEFAULT_OVERLAY_SETTINGS, defaultElement, elementLabel, isOverlay, moveElement, OVERLAY_ONLY_KINDS, OVERLAY_PIECE_GROUPS,
+  overlayContentOf, overlayElement, resizeElement, STAGE_ELEMENT_CATALOG, TRANSPARENT_BACKGROUND,
+  type OverlayContent, type StageAlign, type StageElement, type StageElementKind, type StageScreen,
 } from "./stageLayout";
 import type { StageState } from "./stageSnapshot";
 
@@ -18,6 +19,57 @@ const ALIGN_OPTIONS: { value: StageAlign; label: string }[] = [
 
 const PANEL_LABEL_CLASS = "text-[11px] font-semibold tracking-[.08em] uppercase text-muted";
 
+
+const DEFAULT_BAR = { color: "#000000", opacity: 0.6 };
+
+// Whether an overlay piece shows on the canvas while previewing the given content.
+function onCanvasFor(kind: StageElementKind, content: OverlayContent) {
+  const pieceContent = overlayContentOf(kind);
+  return !pieceContent || pieceContent === content;
+}
+
+// An overlay piece's bar behind its words: on or off, its colour and how see-through it is.
+function BarSettings({ element, onChange }: { element: StageElement; onChange: (update: (element: StageElement) => StageElement) => void }) {
+  const bar = element.box ?? null;
+  return (
+    <div className="flex flex-col gap-2">
+      <label className="flex items-center gap-2 text-[12.5px] cursor-pointer">
+        <input
+          type="checkbox"
+          checked={!!bar}
+          onChange={() => onChange((current) => ({ ...current, box: current.box ? null : DEFAULT_BAR }))}
+          className="accent-accent w-4 h-4"
+        />
+        Bar behind the words
+      </label>
+      {bar && (
+        <>
+          <label className="flex items-center justify-between text-[12px] text-muted">
+            Bar color
+            <input
+              type="color"
+              value={bar.color}
+              onChange={(changeEvent) => onChange((current) => ({ ...current, box: { ...bar, color: changeEvent.target.value } }))}
+              className="w-10 h-7 rounded-1.5 border border-border bg-panel2 p-0.5 cursor-pointer"
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-[12px] text-muted">
+            <span className="flex justify-between">Bar opacity <span className="font-mono">{Math.round(bar.opacity * 100)}%</span></span>
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.05}
+              value={bar.opacity}
+              onChange={(changeEvent) => onChange((current) => ({ ...current, box: { ...bar, opacity: Number(changeEvent.target.value) } }))}
+              className="accent-accent"
+            />
+          </label>
+        </>
+      )}
+    </div>
+  );
+}
 
 // Drag-and-drop editor for one stage screen: move and resize pieces, choose what shows and how it looks.
 export function StageDesigner({
@@ -33,6 +85,19 @@ export function StageDesigner({
   const [selectedKind, setSelectedKind] = useState<StageElementKind | null>(null);
   const { clock, timerText, timerTone } = useStageTicker(stageState.timer);
   const selected = screen.elements.find((element) => element.kind === selectedKind) ?? null;
+  const overlay = isOverlay(screen) ? screen.overlay ?? DEFAULT_OVERLAY_SETTINGS : undefined;
+  const labelOf = (kind: StageElementKind) => elementLabel(kind, !!overlay);
+  // An overlay's canvas shows the song pieces or the Bible pieces, which may share a place.
+  const [previewContent, setPreviewContent] = useState<OverlayContent>(stageState.contentKind === "bible" ? "bible" : "song");
+  const pieceGroups = overlay
+    ? OVERLAY_PIECE_GROUPS.map((group) => ({ label: group.label, kinds: group.kinds }))
+    : [{ label: "", kinds: STAGE_ELEMENT_CATALOG.map((entry) => entry.kind).filter((kind) => !OVERLAY_ONLY_KINDS.includes(kind)) }];
+  const onCanvas = (kind: StageElementKind) => !overlay || onCanvasFor(kind, previewContent);
+  const selectPiece = (kind: StageElementKind) => {
+    const content = overlay ? overlayContentOf(kind) : null;
+    if (content) setPreviewContent(content);
+    setSelectedKind(kind);
+  };
 
   // Clicking anywhere outside the canvas and its settings lets go of the selected piece.
   useEffect(() => {
@@ -63,9 +128,12 @@ export function StageDesigner({
     const shown = screen.elements.some((element) => element.kind === kind);
     onChange((current) => ({
       ...current,
-      elements: shown ? current.elements.filter((element) => element.kind !== kind) : [...current.elements, defaultElement(kind)],
+      elements: shown
+        ? current.elements.filter((element) => element.kind !== kind)
+        : [...current.elements, overlay ? overlayElement(kind) : defaultElement(kind)],
     }));
-    setSelectedKind(shown ? null : kind);
+    if (shown) setSelectedKind(null);
+    else selectPiece(kind);
   };
 
   const startDrag = (pointerEvent: React.PointerEvent, element: StageElement, mode: Drag["mode"]) => {
@@ -116,8 +184,30 @@ export function StageDesigner({
   return (
     <div ref={rootRef} className="flex gap-4 min-h-0 max-lg:flex-col">
       <div className="flex-1 min-w-0 flex flex-col gap-2">
-        <div className="text-[11.5px] text-faint">
-          Drag a piece to move it and its corner to resize. Arrow keys nudge it, Delete hides it. Faded text is a sample.
+        <div className="flex items-center gap-3">
+          <div className="flex-1 text-[11.5px] text-faint">
+            Drag a piece to move it and its corner to resize. Arrow keys nudge it, Delete hides it. Faded text is a sample.
+          </div>
+          {overlay && (
+            <div role="group" aria-label="Pieces to show" className="flex gap-1 p-0.75 rounded-2.25 border border-border bg-panel2 flex-none">
+              {(["song", "bible"] as const).map((content) => (
+                <button
+                  key={content}
+                  onClick={() => {
+                    setPreviewContent(content);
+                    if (selectedKind && !onCanvasFor(selectedKind, content)) setSelectedKind(null);
+                  }}
+                  aria-pressed={previewContent === content}
+                  className={cx(
+                    "h-7 px-3 rounded-1.75 border-none text-[12px] cursor-pointer",
+                    previewContent === content ? "bg-accent-soft text-accent font-semibold" : "bg-transparent text-muted hover:text-text"
+                  )}
+                >
+                  {content === "song" ? "Song" : "Bible verse"}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
         <div
           ref={canvasRef}
@@ -128,7 +218,7 @@ export function StageDesigner({
           onKeyDown={onCanvasKeyDown}
           onPointerDown={() => setSelectedKind(null)}
           className="relative w-full aspect-video rounded-2.5 overflow-hidden outline-none ring-1 ring-border2 focus-visible:ring-2 focus-visible:ring-accent select-none"
-          style={{ background: screen.background, containerType: "size" }}
+          style={{ background: overlay ? TRANSPARENT_BACKGROUND : screen.background, containerType: "size" }}
         >
           {/* Faint 10% grid to help line pieces up. */}
           <div
@@ -139,7 +229,7 @@ export function StageDesigner({
               backgroundSize: "10% 10%",
             }}
           />
-          {screen.elements.map((element) => {
+          {screen.elements.filter((element) => onCanvas(element.kind)).map((element) => {
             const isSelected = element.kind === selectedKind;
             return (
               <div
@@ -149,7 +239,7 @@ export function StageDesigner({
                 onPointerMove={continueDrag}
                 onPointerUp={endDrag}
                 onPointerCancel={endDrag}
-                title={elementLabel(element.kind)}
+                title={labelOf(element.kind)}
                 className={cx(
                   "absolute cursor-move touch-none",
                   isSelected ? "outline-2 outline-accent z-10" : "outline-1 outline-dashed outline-white/25 hover:outline-white/60"
@@ -160,12 +250,13 @@ export function StageDesigner({
                   element={element}
                   state={stageState}
                   clock={clock}
+                  overlay={overlay}
                   {...(element.kind === "timer" ? { timerText, timerTone } : {})}
                 />
                 {isSelected && (
                   <>
                     <span className="absolute left-0 -top-5 px-1.5 rounded-t-1 bg-accent text-white text-[10.5px] leading-5 whitespace-nowrap pointer-events-none">
-                      {elementLabel(element.kind)}
+                      {labelOf(element.kind)}
                     </span>
                     <span
                       data-resize-handle
@@ -173,7 +264,7 @@ export function StageDesigner({
                       onPointerMove={continueDrag}
                       onPointerUp={endDrag}
                       onPointerCancel={endDrag}
-                      aria-label={"Resize " + elementLabel(element.kind)}
+                      aria-label={"Resize " + labelOf(element.kind)}
                       className="absolute right-0 bottom-0 w-3.5 h-3.5 bg-accent border-2 border-white rounded-0.75 cursor-nwse-resize touch-none"
                     />
                   </>
@@ -187,40 +278,43 @@ export function StageDesigner({
       <div className="w-60 flex-none flex flex-col gap-4 max-lg:w-full">
         <section className="flex flex-col gap-2">
           <div className={PANEL_LABEL_CLASS}>Pieces</div>
-          <div className="flex flex-col gap-1">
-            {STAGE_ELEMENT_CATALOG.map((entry) => {
-              const shown = screen.elements.some((element) => element.kind === entry.kind);
-              return (
-                <div
-                  key={entry.kind}
-                  className={cx(
-                    "flex items-center gap-2 h-8 px-2 rounded-2 border text-[12.5px]",
-                    entry.kind === selectedKind ? "border-accent bg-accent-soft" : "border-transparent"
-                  )}
-                >
-                  <input
-                    type="checkbox"
-                    checked={shown}
-                    onChange={() => toggleElement(entry.kind)}
-                    aria-label={"Show " + entry.label}
-                    className="accent-accent w-4 h-4 flex-none cursor-pointer"
-                  />
-                  <button
-                    onClick={() => shown && setSelectedKind(entry.kind)}
-                    disabled={!shown}
-                    className="flex-1 min-w-0 text-left truncate border-none bg-transparent p-0 text-text cursor-pointer disabled:text-faint disabled:cursor-default"
+          {pieceGroups.map((group) => (
+            <div key={group.label} className="flex flex-col gap-1">
+              {group.label && <div className="text-[11px] text-faint px-2 pt-1">{group.label}</div>}
+              {group.kinds.map((kind) => {
+                const shown = screen.elements.some((element) => element.kind === kind);
+                return (
+                  <div
+                    key={kind}
+                    className={cx(
+                      "flex items-center gap-2 h-8 px-2 rounded-2 border text-[12.5px]",
+                      kind === selectedKind ? "border-accent bg-accent-soft" : "border-transparent"
+                    )}
                   >
-                    {entry.label}
-                  </button>
-                </div>
-              );
-            })}
-          </div>
+                    <input
+                      type="checkbox"
+                      checked={shown}
+                      onChange={() => toggleElement(kind)}
+                      aria-label={"Show " + labelOf(kind)}
+                      className="accent-accent w-4 h-4 flex-none cursor-pointer"
+                    />
+                    <button
+                      onClick={() => shown && selectPiece(kind)}
+                      disabled={!shown}
+                      className="flex-1 min-w-0 text-left truncate border-none bg-transparent p-0 text-text cursor-pointer disabled:text-faint disabled:cursor-default"
+                    >
+                      {labelOf(kind)}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          ))}
         </section>
 
         {selected ? (
           <section className="flex flex-col gap-3">
-            <div className={PANEL_LABEL_CLASS}>{elementLabel(selected.kind)}</div>
+            <div className={PANEL_LABEL_CLASS}>{labelOf(selected.kind)}</div>
             <label className="flex flex-col gap-1 text-[12px] text-muted">
               <span className="flex justify-between">Text size <span className="font-mono">{selected.fontSize}</span></span>
               <input
@@ -260,7 +354,8 @@ export function StageDesigner({
                 className="w-10 h-7 rounded-1.5 border border-border bg-panel2 p-0.5 cursor-pointer"
               />
             </label>
-            {(selected.kind === "currentLyrics" || selected.kind === "nextLyrics") && (
+            {overlay && <BarSettings element={selected} onChange={(update) => updateElement(selected.kind, update)} />}
+            {!overlay && (selected.kind === "currentLyrics" || selected.kind === "nextLyrics") && (
               <label className="flex items-center gap-2 text-[12.5px] cursor-pointer">
                 <input
                   type="checkbox"

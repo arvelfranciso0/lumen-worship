@@ -95,6 +95,7 @@ function registerIpcHandlers({
     if (!url) throw new Error("This stage screen isn't ready yet. Try again.");
     return stageWindowManager.open(screenId, url, String(title || "Stage screen").slice(0, 60), typeof displayId === "number" ? displayId : null);
   }));
+  ipcMain.handle("stage:localUrl", operatorOnly((screenId) => remoteServer.stageLocalUrl(String(screenId || ""))));
   ipcMain.handle("stage:closeWindow", operatorOnly((screenId) => stageWindowManager.close(screenId)));
   ipcMain.handle("stage:windows", operatorOnly(() => stageWindowManager.list()));
   ipcMain.handle("display:identify", operatorOnly(() => stageWindowManager.identifyDisplays()));

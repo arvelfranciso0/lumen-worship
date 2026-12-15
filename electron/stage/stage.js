@@ -6,6 +6,17 @@
   const statusBox = document.getElementById("status");
   const hint = document.getElementById("hint");
   const [screenId, screenKey] = decodeURIComponent(location.hash.slice(1)).split(".");
+  // A livestream overlay for OBS: transparent, and never shows status text on the stream.
+  const overlayPage = new URLSearchParams(location.search).has("overlay");
+  if (overlayPage) document.documentElement.classList.add("overlay");
+
+  // Font stacks for overlays; keep in step with OVERLAY_FONTS in components/lumen/stage/stageLayout.ts.
+  const OVERLAY_FONTS = {
+    sans: 'system-ui, "Segoe UI", Roboto, Arial, sans-serif',
+    serif: 'Georgia, "Times New Roman", serif',
+    condensed: '"Bahnschrift SemiCondensed", "Arial Narrow", "Roboto Condensed", sans-serif',
+    rounded: '"Arial Rounded MT Bold", "Nunito", "Segoe UI", sans-serif',
+  };
 
   let layout = null;
   let state = null;
@@ -17,7 +28,7 @@
 
   function showStatus(text) {
     statusBox.textContent = text;
-    statusBox.hidden = !text;
+    statusBox.hidden = !text || overlayPage;
   }
 
   // Splits a lyric line into words with chords on top; keep in step with components/lumen/stage/chordPieces.ts.
@@ -133,6 +144,8 @@
       case "timer": fillTimer(node, element); break;
       case "message": node.textContent = state ? state.message : ""; break;
       case "notes": node.textContent = state ? state.notes : ""; break;
+      case "verse": renderLyrics(node, current, false); break;
+      case "reference": node.textContent = state ? state.songTitle : ""; break;
     }
   }
 
@@ -147,7 +160,93 @@
     }
   }
 
+  // Text shadow for an overlay's words; keep in step with overlayTextShadow in components/lumen/stage/stageLayout.ts.
+  function overlayTextShadow(overlay) {
+    const shadows = [];
+    if (overlay.outline) {
+      for (const [offsetX, offsetY] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+        shadows.push(offsetX * 0.045 + "em " + offsetY * 0.045 + "em 0 #000");
+      }
+    }
+    if (overlay.shadow) shadows.push("0 0.06em 0.28em rgba(0, 0, 0, 0.85)");
+    return shadows.join(", ") || "none";
+  }
+
+  function hexToRgba(hex, opacity) {
+    const value = parseInt(hex.slice(1), 16);
+    return "rgba(" + (value >> 16) + ", " + ((value >> 8) & 255) + ", " + (value & 255) + ", " + opacity + ")";
+  }
+
+  // An overlay piece with nothing to say, or for the other kind of content, is left out so its bar doesn't show on the stream.
+  function overlayPieceEmpty(element) {
+    const current = state && state.current;
+    const bible = !!state && state.contentKind === "bible";
+    const forBible = element.kind === "verse" || element.kind === "reference";
+    if (element.kind !== "section" && forBible !== bible) return true;
+    if (element.kind === "currentLyrics" || element.kind === "verse") return !current || current.lines.every((line) => !line.text.trim());
+    if (element.kind === "section") return !current || !current.label;
+    return !(state && state.songTitle);
+  }
+
+  function drawElements(layer) {
+    const overlay = layout.kind === "overlay" ? layout.overlay : null;
+    for (const element of layout.elements) {
+      if (overlay && overlayPieceEmpty(element)) continue;
+      const node = makeElement("div", "element " + element.kind);
+      node.dataset.kind = element.kind;
+      Object.assign(node.style, {
+        left: element.x + "%", top: element.y + "%", width: element.w + "%", height: element.h + "%",
+        color: element.color, textAlign: element.align,
+      });
+      if (element.kind === "message") node.style.justifyContent = { left: "flex-start", center: "center", right: "flex-end" }[element.align];
+      if (overlay) {
+        node.style.fontFamily = OVERLAY_FONTS[overlay.font] || OVERLAY_FONTS.sans;
+        node.style.textShadow = overlayTextShadow(overlay);
+        if (element.box) {
+          node.classList.add("has-box");
+          node.style.background = hexToRgba(element.box.color, element.box.opacity);
+        }
+      }
+      fillElement(node, element);
+      layer.appendChild(node);
+      fitText(node, element);
+    }
+  }
+
+  // What an overlay shows; a change fades, a redraw of the same words doesn't.
+  let overlaySignature = null;
+
+  function renderOverlay() {
+    const signature = JSON.stringify([layout, state && state.current, state && state.songTitle, state && state.hidden]);
+    const changed = signature !== overlaySignature;
+    overlaySignature = signature;
+    const fadeMs = layout.overlay.fadeMs;
+    const previousLayers = [...canvas.children];
+    const layer = makeElement("div", "layer");
+    canvas.appendChild(layer);
+    if (!(state && state.hidden)) drawElements(layer);
+    if (!changed || fadeMs === 0) {
+      for (const previous of previousLayers) previous.remove();
+      return;
+    }
+    const transition = "opacity " + fadeMs + "ms ease";
+    layer.style.opacity = "0";
+    layer.style.transition = transition;
+    for (const previous of previousLayers) {
+      previous.style.transition = transition;
+      previous.style.opacity = "0";
+      setTimeout(() => previous.remove(), fadeMs + 50);
+    }
+    void layer.offsetWidth;
+    layer.style.opacity = "1";
+  }
+
   function render() {
+    if (layout && layout.kind === "overlay") {
+      document.body.style.background = "transparent";
+      renderOverlay();
+      return;
+    }
     canvas.replaceChildren();
     if (!layout) return;
     // Blanked by the operator: plain black until it is shown again.
@@ -156,18 +255,9 @@
       return;
     }
     document.body.style.background = layout.background;
-    for (const element of layout.elements) {
-      const node = makeElement("div", "element " + element.kind);
-      node.dataset.kind = element.kind;
-      Object.assign(node.style, {
-        left: element.x + "%", top: element.y + "%", width: element.w + "%", height: element.h + "%",
-        color: element.color, textAlign: element.align,
-      });
-      if (element.kind === "message") node.style.justifyContent = { left: "flex-start", center: "center", right: "flex-end" }[element.align];
-      fillElement(node, element);
-      canvas.appendChild(node);
-      fitText(node, element);
-    }
+    const layer = makeElement("div", "layer");
+    canvas.appendChild(layer);
+    drawElements(layer);
   }
 
   // Draws once per frame, however many updates arrive.
@@ -216,7 +306,8 @@
     const query = "id=" + encodeURIComponent(screenId || "") + "&key=" + encodeURIComponent(screenKey || "");
     fetch("/stage/events?" + query, { signal: probe.signal }).then((response) => {
       probe.abort();
-      if (response.status !== 401) return scheduleReconnect();
+      // OBS keeps an overlay open across Lumen restarts, so it never gives up.
+      if (response.status !== 401 || overlayPage) return scheduleReconnect();
       stopped = true;
       showStatus("This link no longer works. Copy it again from Lumen.");
     }).catch(scheduleReconnect);
@@ -257,6 +348,11 @@
     });
     source.addEventListener("error", () => {
       if (stopped) return;
+      // Words from a show that has stopped must not stay on the stream.
+      if (overlayPage && state) {
+        state = null;
+        scheduleRender();
+      }
       showStatus("Can't reach Lumen. Retrying…");
       if (source.readyState === EventSource.CLOSED) checkLinkThenReconnect();
     });

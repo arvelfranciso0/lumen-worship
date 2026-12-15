@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { Song } from "../data";
 import { getElectronStage, type StageWindowInfo } from "../electron-bridges/electronStage";
 import type { LumenState, Slide } from "../lumenState";
+import { isSermonSongId } from "../sermons/sermons";
 import { buildStageState, nextEntryTitle } from "../stage/stageSnapshot";
 
 type StageScreensInput = {
@@ -40,15 +41,23 @@ export function useStageScreens({ state, current, next, song, bible, reference, 
     ? nextEntryTitle(state.setEntries, state.liveEntryId, (songId) => findSong(songId)?.title)
     : "";
 
+  const hidden = !presenting || state.blank || state.black;
+  // "John 3:16" for the verse on screen (its slide label is "v16"), else the chapter.
+  const bibleReference = current?.label.startsWith("v") ? reference + ":" + current.label.slice(1) : reference;
+  const contentKind = bible ? "bible" : isSermonSongId(song.id) ? "sermon" : "song";
   const stageState = useMemo(() => buildStageState({
     current, next,
     semitones: bible ? 0 : state.transposeSemitones,
-    songTitle: !presenting ? "" : bible ? reference : song.title,
+    songTitle: !presenting ? "" : bible ? bibleReference : song.title,
     songKey: bible || !presenting ? "" : song.key,
     nextSong,
     message: state.stageMessage,
     timer: state.stageTimer,
-  }), [current, next, bible, presenting, state.transposeSemitones, reference, song.title, song.key, nextSong, state.stageMessage, state.stageTimer]);
+    hidden, contentKind,
+  }), [
+    current, next, bible, presenting, state.transposeSemitones, bibleReference, song.title, song.key, nextSong, state.stageMessage, state.stageTimer,
+    hidden, contentKind,
+  ]);
 
   useEffect(() => {
     const electronStage = getElectronStage();

@@ -32,6 +32,22 @@ test("a malformed request URL is refused instead of throwing", async () => {
   }
 });
 
+test("an overlay starts the local server on a fixed port, with an address marked for OBS", async () => {
+  const { server } = makeServer();
+  try {
+    server.setStageScreens([{ ...SCREEN, kind: "overlay" }]);
+    const url = new URL(await server.stageLocalUrl(SCREEN.id));
+    assert.equal(url.hostname, "127.0.0.1");
+    assert.equal(url.search, "?overlay");
+    assert.equal(url.hash, "#" + SCREEN.id + "." + SCREEN.key);
+    // Another program may hold the fixed ports; then any free port is used.
+    assert.ok(Number(url.port) > 0);
+    assert.match(await rawRequest(Number(url.port), "GET /stage?overlay HTTP/1.1"), /200/);
+  } finally {
+    await server.shutdown();
+  }
+});
+
 test("status changes made together reach the operator as one up-to-date message", async () => {
   const { server, sent } = makeServer();
   server.setStageScreens([SCREEN]);

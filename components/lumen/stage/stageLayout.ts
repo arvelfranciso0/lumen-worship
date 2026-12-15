@@ -1,7 +1,8 @@
 // Stage screen layouts: which pieces show and where, as percentages of a 16:9 canvas.
 
 export type StageElementKind =
-  | "currentLyrics" | "nextLyrics" | "section" | "nextSection" | "songInfo" | "nextSong" | "clock" | "timer" | "message" | "notes";
+  | "currentLyrics" | "nextLyrics" | "section" | "nextSection" | "songInfo" | "nextSong" | "clock" | "timer" | "message" | "notes"
+  | "verse" | "reference";
 
 export type StageAlign = "left" | "center" | "right";
 
@@ -17,9 +18,28 @@ export type StageElement = {
   color: string;
   // Lyrics only: draws chords above the words.
   chords?: boolean;
+  // Overlays only: a coloured bar behind the words.
+  box?: OverlayBox | null;
+};
+
+export type OverlayBox = { color: string; opacity: number };
+
+export type OverlayFont = "sans" | "serif" | "condensed" | "rounded";
+
+// How a livestream overlay's words look on video.
+export type OverlaySettings = {
+  font: OverlayFont;
+  shadow: boolean;
+  outline: boolean;
+  fadeMs: number;
+  // Sermon slides' words show too; off by default, as sermons usually go to the stream as a picture.
+  showSermons: boolean;
 };
 
 export type StageScreen = {
+  // A livestream overlay for OBS, or (unset) a stage screen for the team.
+  kind?: "stage" | "overlay";
+  overlay?: OverlaySettings;
   id: string;
   key: string;
   name: string;
@@ -34,6 +54,42 @@ export type StageScreen = {
 };
 
 export const MAX_STAGE_SCREENS = 8;
+
+export const isOverlay = (screen: StageScreen) => screen.kind === "overlay";
+
+// Font stacks for overlays; keep in step with OVERLAY_FONTS in electron/stage/stage.js.
+export const OVERLAY_FONTS: { id: OverlayFont; label: string; stack: string }[] = [
+  { id: "sans", label: "Sans", stack: 'system-ui, "Segoe UI", Roboto, Arial, sans-serif' },
+  { id: "serif", label: "Serif", stack: 'Georgia, "Times New Roman", serif' },
+  { id: "condensed", label: "Condensed", stack: '"Bahnschrift SemiCondensed", "Arial Narrow", "Roboto Condensed", sans-serif' },
+  { id: "rounded", label: "Rounded", stack: '"Arial Rounded MT Bold", "Nunito", "Segoe UI", sans-serif' },
+];
+
+// Grey squares that stand for a transparent picture, behind a livestream overlay.
+export const TRANSPARENT_BACKGROUND = "repeating-conic-gradient(#3a3a41 0% 25%, #2b2b31 0% 50%) 0 0 / 16px 16px";
+
+export const DEFAULT_OVERLAY_SETTINGS: OverlaySettings = { font: "sans", shadow: true, outline: false, fadeMs: 300, showSermons: false };
+
+// Pieces a livestream overlay can show, nothing meant only for the team: songs' pieces, Bible pieces, and ones for both.
+export type OverlayContent = "song" | "bible";
+export const OVERLAY_PIECE_GROUPS: { content: OverlayContent | null; label: string; kinds: StageElementKind[] }[] = [
+  { content: "song", label: "Songs", kinds: ["currentLyrics", "songInfo"] },
+  { content: "bible", label: "Bible", kinds: ["verse", "reference"] },
+  { content: null, label: "Both", kinds: ["section"] },
+];
+export const OVERLAY_ELEMENT_KINDS: StageElementKind[] = OVERLAY_PIECE_GROUPS.flatMap((group) => group.kinds);
+// Pieces only overlays have.
+export const OVERLAY_ONLY_KINDS: StageElementKind[] = ["verse", "reference"];
+
+// Whether a piece shows for songs, the Bible, or (null) both.
+export function overlayContentOf(kind: StageElementKind): OverlayContent | null {
+  return OVERLAY_PIECE_GROUPS.find((group) => group.kinds.includes(kind))?.content ?? null;
+}
+
+// Overlay labels for pieces whose stage name means something else on a stream.
+const OVERLAY_LABELS: Partial<Record<StageElementKind, string>> = {
+  currentLyrics: "Lyrics", songInfo: "Song title",
+};
 export const MIN_ELEMENT_SIZE = 4;
 
 type ElementDefaults = Omit<StageElement, "kind">;
@@ -55,10 +111,15 @@ export const STAGE_ELEMENT_CATALOG: { kind: StageElementKind; label: string; sam
   { kind: "timer", label: "Countdown", sample: "5:00", defaults: { x: 75, y: 12, w: 22, h: 10, fontSize: 8, align: "right", color: "#ffffff" } },
   { kind: "message", label: "Message to the team", sample: "Repeat the chorus", defaults: { x: 51, y: 79, w: 46, h: 10, fontSize: 5, align: "center", color: "#f87171" } },
   { kind: "notes", label: "Slide notes", sample: "Drums build here", defaults: { x: 3, y: 80, w: 46, h: 8, fontSize: 3.5, align: "left", color: "#60a5fa" } },
+  {
+    kind: "verse", label: "Bible verse", sample: "For God so loved the world, that he gave his only begotten Son",
+    defaults: { x: 8, y: 76, w: 84, h: 18, fontSize: 5, align: "center", color: "#ffffff" },
+  },
+  { kind: "reference", label: "Bible reference", sample: "John 3:16", defaults: { x: 8, y: 70, w: 40, h: 5.5, fontSize: 3.2, align: "left", color: "#ffffff" } },
 ];
 
-export function elementLabel(kind: StageElementKind): string {
-  return STAGE_ELEMENT_CATALOG.find((entry) => entry.kind === kind)?.label ?? kind;
+export function elementLabel(kind: StageElementKind, overlay = false): string {
+  return (overlay && OVERLAY_LABELS[kind]) || (STAGE_ELEMENT_CATALOG.find((entry) => entry.kind === kind)?.label ?? kind);
 }
 
 export function defaultElement(kind: StageElementKind): StageElement {
@@ -89,6 +150,36 @@ export const STAGE_PRESETS: { id: string; label: string; description: string; el
   },
 ];
 
+const OVERLAY_BAR: OverlayBox = { color: "#000000", opacity: 0.6 };
+
+// A piece placed for an overlay: no chords, white words.
+export function overlayElement(kind: StageElementKind, place: Partial<StageElement> = {}): StageElement {
+  return { ...defaultElement(kind), color: "#ffffff", chords: false, ...place };
+}
+
+const TITLE_BAR: OverlayBox = { color: "#000000", opacity: 0.75 };
+
+// Song and Bible pieces may share a place: only one of them shows at a time.
+export const OVERLAY_PRESETS: { id: string; label: string; description: string; elements: () => StageElement[] }[] = [
+  {
+    id: "lowerThird", label: "Lower third", description: "Words in a bar along the bottom, the title or reference above",
+    elements: () => [
+      overlayElement("currentLyrics", { x: 8, y: 76, w: 84, h: 18, fontSize: 5.5, align: "center", box: OVERLAY_BAR }),
+      overlayElement("songInfo", { x: 8, y: 70, w: 40, h: 5.5, fontSize: 3.2, align: "left", box: TITLE_BAR }),
+      overlayElement("verse", { x: 8, y: 76, w: 84, h: 18, fontSize: 5, align: "center", box: OVERLAY_BAR }),
+      overlayElement("reference", { x: 8, y: 70, w: 40, h: 5.5, fontSize: 3.2, align: "left", box: TITLE_BAR }),
+    ],
+  },
+  {
+    id: "fullLyrics", label: "Full-screen words", description: "Large centred words with a shadow, no bar",
+    elements: () => [
+      overlayElement("currentLyrics", { x: 6, y: 10, w: 88, h: 80, fontSize: 9, align: "center" }),
+      overlayElement("verse", { x: 6, y: 10, w: 88, h: 70, fontSize: 7, align: "center" }),
+      overlayElement("reference", { x: 6, y: 82, w: 88, h: 8, fontSize: 4, align: "center" }),
+    ],
+  },
+];
+
 function randomHex(byteCount: number): string {
   const bytes = new Uint8Array(byteCount);
   crypto.getRandomValues(bytes);
@@ -98,6 +189,31 @@ function randomHex(byteCount: number): string {
 export function createStageScreen(name: string, presetId = "band"): StageScreen {
   const preset = STAGE_PRESETS.find((entry) => entry.id === presetId) ?? STAGE_PRESETS[0];
   return { id: randomHex(6), key: randomHex(16), name, background: "#000000", elements: preset.elements() };
+}
+
+export function createOverlayScreen(name: string, presetId = "lowerThird"): StageScreen {
+  const preset = OVERLAY_PRESETS.find((entry) => entry.id === presetId) ?? OVERLAY_PRESETS[0];
+  return {
+    kind: "overlay", overlay: { ...DEFAULT_OVERLAY_SETTINGS }, id: randomHex(6), key: randomHex(16), name, background: "#000000",
+    elements: preset.elements(), withPresent: false,
+  };
+}
+
+// The text shadow for an overlay's words: an outline from eight shadows, then a soft drop shadow; mirrored in stage.js.
+export function overlayTextShadow(settings: OverlaySettings): string {
+  const shadows: string[] = [];
+  if (settings.outline) {
+    for (const [offsetX, offsetY] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+      shadows.push(offsetX * 0.045 + "em " + offsetY * 0.045 + "em 0 #000");
+    }
+  }
+  if (settings.shadow) shadows.push("0 0.06em 0.28em rgba(0, 0, 0, 0.85)");
+  return shadows.join(", ") || "none";
+}
+
+export function boxBackground(box: OverlayBox): string {
+  const value = parseInt(box.color.slice(1), 16);
+  return "rgba(" + (value >> 16) + ", " + ((value >> 8) & 255) + ", " + (value & 255) + ", " + box.opacity + ")";
 }
 
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);

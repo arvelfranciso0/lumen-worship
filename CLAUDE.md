@@ -147,6 +147,13 @@ that phones on the same Wi-Fi reach by scanning a QR code made in the sidebar's 
   (`electron/main/presentationKeys.js` → `presentation:key` → `useKeyboardShortcuts`), so arrows move slides and Esc ends the show;
   windows on a second monitor open without taking focus.
   The chord word-splitting in `stage/chordPieces.ts` is mirrored in `electron/stage/stage.js`.
+  A livestream overlay for OBS (a lower third) is a stage screen with `kind: "overlay"` (`createOverlayScreen`, `OVERLAY_PRESETS`):
+  songs fill its Lyrics and Song title pieces, Bible verses its own Bible verse and Bible reference pieces (overlay-only kinds `verse`/
+  `reference`; `OVERLAY_PIECE_GROUPS`, so the two sets may share a place), plus Section for both; an optional bar behind each (`StageElement.box`) and `overlay` settings
+  (font, shadow, outline, fade, sermon text; `screens/OverlayPanel.tsx`). OBS loads it as a Browser Source from `/stage?overlay#id.key`,
+  which draws on a transparent page with fades and never shows status text. `stageScreens.js` sends it only `current`, `songTitle`,
+  `contentKind` and `hidden` (the stage state's `hidden`: Blank, Black or not presenting, plus its own Hide and sermons unless allowed). The loopback
+  server tries ports 4870–4879 first so the address stays the same, and starts as soon as an overlay exists. Present never opens one.
   The stage Countdown piece reads `state.stageTimer` (`stage/stageTimer.ts`, mirrored in `stage.js`); state events carry
   `serverNow` so pages on other devices count down correctly even when their clock is off.
 - Chords live in `Section.lineChords` (parallel to `lines`), never in the line text, and are never
