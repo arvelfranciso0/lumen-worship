@@ -40,3 +40,18 @@ test("verse words are searched once three characters are typed", () => {
   assert.deepEqual(ofKind("in", "bible-verse"), []);
   assert.deepEqual(ofKind("   ", "bible-verse"), []);
 });
+
+test("songs are found by any lyric line, which the result names", () => {
+  const index = {
+    ...INDEX,
+    songs: [{
+      id: "song-1", title: "Living Hope", artist: "Phil", tags: ["easter"],
+      sections: [{ label: "Verse", lines: ["How great the chasm"] }, { label: "Chorus", lines: ["Hallelujah, praise the One", "who set me free"] }],
+    }],
+  } as unknown as SearchIndex;
+  const found = (query: string) => searchAll(query, index).filter((result) => result.kind === "song");
+  assert.deepEqual(found("set me free").map((result) => result.subtitle), ["“who set me free”"]);
+  assert.deepEqual(found("living").map((result) => result.subtitle), ["Phil"]);
+  assert.deepEqual(found("easter").map((result) => result.id), ["song-1"]);
+  assert.deepEqual(found("nowhere"), []);
+});

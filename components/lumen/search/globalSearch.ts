@@ -1,5 +1,6 @@
 import type { BibleBook, Lineup, LookOption, Sermon, Song } from "../data";
 import { parseBibleQuery, resolveBibleQueryTarget } from "../bible/bibleSearch.ts";
+import { normalizeSearchText } from "./songSearch.ts";
 
 export type SearchResult = {
   kind: "song" | "sermon" | "bible-book" | "bible-verse" | "lineup" | "background" | "slide-note";
@@ -63,11 +64,14 @@ export function searchAll(query: string, index: SearchIndex): SearchResult[] {
   if (!q) return [];
   const results: SearchResult[] = [];
 
+  const lyricQuery = normalizeSearchText(query);
   for (const song of index.songs) {
-    const firstLine = song.sections[0]?.lines[0] || "";
-    const haystack = [song.title, song.artist, song.tags.join(" "), song.ccli || "", firstLine].join(" ").toLowerCase();
-    if (haystack.includes(q)) {
-      results.push({ kind: "song", id: song.id, title: song.title, subtitle: song.artist });
+    const haystack = [song.title, song.artist, song.tags.join(" "), song.ccli || ""].join(" ").toLowerCase();
+    // A song found by its words names the line, like the library's search does.
+    const lyricLine = haystack.includes(q) ? null
+      : song.sections.flatMap((section) => section.lines).find((line) => normalizeSearchText(line).includes(lyricQuery));
+    if (haystack.includes(q) || lyricLine) {
+      results.push({ kind: "song", id: song.id, title: song.title, subtitle: lyricLine ? "“" + lyricLine.trim() + "”" : song.artist });
     }
     for (const [sectionIndex, section] of song.sections.entries()) {
       if (section.note && section.note.toLowerCase().includes(q)) {

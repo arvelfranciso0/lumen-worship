@@ -56,14 +56,9 @@ export function OutputWindowApp() {
 
   useEffect(() => {
     const electronDisplay = getElectronDisplay();
-    console.log("[output] OutputWindowApp mounted; electronDisplay bridge present:", !!electronDisplay);
     if (!electronDisplay) return;
-    const unsubscribe = electronDisplay.onState((newState) => {
-      console.log("[output] received state push:", newState);
-      setOutputState(newState);
-    });
+    const unsubscribe = electronDisplay.onState(setOutputState);
     electronDisplay.notifyReady();
-    console.log("[output] notifyReady() sent");
     return unsubscribe;
   }, []);
 

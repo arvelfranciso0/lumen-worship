@@ -1,6 +1,6 @@
 "use client";
 
-import { editsOf, hasUnsavedEdits } from "../sermons/sermonEdits";
+import { editedTitleOf, editsOf, hasUnsavedEdits } from "../sermons/sermonEdits";
 import { useMemo, useState } from "react";
 import { cx } from "../cx";
 import { filterSermons, nextSermonName, sermonSubtitle, slidesKey, sortSermons, todayIsoDate } from "../sermons/sermons";
@@ -177,12 +177,12 @@ export function SermonGrid({ lumen, display, onOpen, onMenu }: { lumen: UseLumen
             const subtitle = sermonSubtitle(sermon);
             const slideCount = sermon.sections.length;
             const live = lumen.isPresenting && state.mode === "songs" && state.songId === sermon.id;
-            const title = sermon.title || "Untitled sermon";
+            const title = editedTitleOf(state.sermonEdits, sermon) || "Untitled sermon";
             return (
               <div key={sermon.id} className="group relative" onContextMenu={sermonMenuOnRightClick(sermon.id, onMenu)}>
                 <button
                   onClick={() => onOpen(sermon.id)}
-                  title={"Open " + (sermon.title || "sermon")}
+                  title={"Open " + title}
                   className="w-full flex flex-col gap-2 p-2 rounded-3 border border-border bg-panel text-left cursor-pointer hover:border-accent hover:shadow-app"
                 >
                   <div className="relative rounded-1.5 overflow-hidden">

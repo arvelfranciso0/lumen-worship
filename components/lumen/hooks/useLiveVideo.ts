@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { getElectronDisplay } from "../electron-bridges/electronDisplay";
-import { audienceVideoStatus, runVideoCommand, statusAfterCommand, type VideoCommand, type VideoStatus } from "../presentation/audienceVideos";
+import {
+  audienceVideoStatus, runVideoCommand, sameVideoStatus, statusAfterCommand, type VideoCommand, type VideoStatus,
+} from "../presentation/audienceVideos";
 
 const LOCAL_POLL_MS = 250;
 
@@ -29,7 +31,7 @@ export function useLiveVideo(slideKey: string | null) {
       const local = audienceVideoStatus(slideKey);
       if (local.videos.length === 0 && !localShown) return;
       localShown = local.videos.length > 0;
-      setStatus(local);
+      setStatus((previous) => (sameVideoStatus(previous, local) ? previous : local));
     }, LOCAL_POLL_MS);
     return () => {
       unsubscribe?.();

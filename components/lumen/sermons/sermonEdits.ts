@@ -37,6 +37,11 @@ export function hasUnsavedEdits(edits: SermonEdits | null): boolean {
     || fields.date !== base.date || fields.series !== base.series || (fields.slideFit ?? "fit") !== (base.slideFit ?? "fit");
 }
 
+// The sermon's name as it will be saved, so a rename waiting for Save shows in the lists.
+export function editedTitleOf(all: Record<string, SermonEdits>, sermon: Sermon): string {
+  return editsOf(all, sermon)?.fields.title ?? sermon.title;
+}
+
 // Ids of the sermons with edits that haven't been saved.
 export function unsavedSermonIds(sermons: Sermon[], all: Record<string, SermonEdits>): string[] {
   return sermons.filter((sermon) => hasUnsavedEdits(editsOf(all, sermon))).map((sermon) => sermon.id);

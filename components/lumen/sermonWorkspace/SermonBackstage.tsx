@@ -1,6 +1,6 @@
 "use client";
 
-import { editsOf, hasUnsavedEdits } from "../sermons/sermonEdits";
+import { editedTitleOf, editsOf, hasUnsavedEdits } from "../sermons/sermonEdits";
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { cx } from "../cx";
 import type { Sermon } from "../data";
@@ -258,12 +258,12 @@ export function SermonBackstage({ lumen, sermonDocument }: { lumen: UseLumen; se
                       {recent.map((sermon) => {
                         const isOpen = sermon.id === openSermonId;
                         const live = lumen.isPresenting && state.mode === "songs" && state.songId === sermon.id;
-                        const title = sermon.title || "Untitled sermon";
+                        const title = editedTitleOf(state.sermonEdits, sermon) || "Untitled sermon";
                         return (
                           <div key={sermon.id} role="row" className="group flex items-center rounded-2 hover:bg-raise" onContextMenu={sermonMenuOnRightClick(sermon.id, requestMenu)}>
                             <button
                               onClick={() => openSermon(sermon.id)}
-                              title={"Open " + (sermon.title || "sermon")}
+                              title={"Open " + title}
                               className="flex-1 min-w-0 grid grid-cols-[1fr_180px] gap-4 items-center px-3 py-2 border-none bg-transparent text-left cursor-pointer"
                             >
                               <span role="cell" className="flex items-center gap-3 min-w-0">

@@ -326,7 +326,8 @@ export function SlideCanvas({ lumen, editor, showStepBadges }: { lumen: UseLumen
   const framedGroup = selectedGroup ?? (selectedBoxIds.length === 1 ? groupIdOf(boxes, selectedBoxIds[0]) : null);
   const framedMembers = framedGroup ? boxes.filter((box) => box.groupId === framedGroup) : [];
   const groupFrame = framedMembers.length > 1 ? { members: framedMembers, bounds: boundsOf(framedMembers) } : null;
-  const shownBox = (box: SlideTextBox) => (section.lookId || !display.adaptTextToTheme ? box : boxOnDefaultBackground(box, display.boxTextColor ?? display.textColor));
+  const themeTextColor = section.lookId || !display.adaptTextToTheme ? null : display.boxTextColor ?? display.textColor;
+  const shownBox = (box: SlideTextBox) => (themeTextColor === null ? box : boxOnDefaultBackground(box, themeTextColor));
   const plainShown = designed ? section : shownSection(section, display);
 
   // Clicking a box selects it, or its whole group (Shift or Ctrl adds to the selection); dragging moves every selected box.
@@ -824,7 +825,7 @@ export function SlideCanvas({ lumen, editor, showStepBadges }: { lumen: UseLumen
                     onMenu={(mouseEvent) => openBoxMenu(mouseEvent, box)}
                   />
                 ) : box.text || shaped || box.image ? (
-                  <SlideTextBoxView box={{ ...shownBox(box), x: 0, y: 0, w: 100, h: 100, rotation: undefined }} />
+                  <SlideTextBoxView box={framedBox(box, themeTextColor)} />
                 ) : (
                   <div
                     className={cx("absolute inset-0 flex flex-col opacity-45 leading-[1.15]", fontClassOfStyle(boxCharStyle(box)))}
@@ -914,4 +915,16 @@ export function SlideCanvas({ lumen, editor, showStepBadges }: { lumen: UseLumen
       )}
     </div>
   );
+}
+
+const framedBoxes = new WeakMap<SlideTextBox, { textColor: string | null; framed: SlideTextBox }>();
+
+// The box drawn inside its own frame, the same object until the box or the theme color changes, so unchanged boxes don't redraw.
+function framedBox(box: SlideTextBox, textColor: string | null): SlideTextBox {
+  const cached = framedBoxes.get(box);
+  if (cached && cached.textColor === textColor) return cached.framed;
+  const shown = textColor === null ? box : boxOnDefaultBackground(box, textColor);
+  const framed = { ...shown, x: 0, y: 0, w: 100, h: 100, rotation: undefined };
+  framedBoxes.set(box, { textColor, framed });
+  return framed;
 }

@@ -229,8 +229,10 @@ box the same size (`designFromPlain` with a font size, `PLAIN_TEXT_AREA`). `useL
 `look` for it; use those when drawing the live song. The main toolbar has no style controls (only Song details, Group and
 Song ▾); the app's tab bar stays above the song workspace and asks before discarding unsaved changes
 (`songWorkspace/songEditorLeave.ts`); closing the window asks too, and waits for a running import (`hooks/useCloseGuard.ts`, `hooks/closeHold.ts`).
-Global search (`search/globalSearch.ts`) covers songs, sermons, Bible verses, lineups and backgrounds; its background results open the Media tab. Sermon slides and Bible verses (unless `bibleLookId` is set) use `defaultSongStyle` /
+Global search (`search/globalSearch.ts`) covers songs (by title, artist, tags, CCLI or any lyric line, which the result then quotes), sermons, Bible verses, lineups and backgrounds; its background results open the Media tab.
+Sermon slides and Bible verses (unless `bibleLookId` is set) use `defaultSongStyle` /
 `defaultLyricFamily`.
+Slide pictures (`SlideStage`, `SlideTextBoxView`, the editors' `SlidePictureView` and the grid's `SlideCardPicture`) are memoized, so pass them stable props, not objects rebuilt on every render.
 `setSongMetaOverride` saves the whole merged patch, because both backends replace the stored patch.
 
 ### Sermons

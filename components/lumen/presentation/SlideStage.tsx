@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties, Ref } from "react";
+import { memo, type CSSProperties, type Ref } from "react";
 import { cx } from "../cx";
 import type { HighlightRange, LyricStyle, SlideAnimation, SlideTextBox } from "../data";
 import { HighlightedLine } from "./HighlightedLine";
@@ -38,7 +38,7 @@ type SlideStageProps = {
 };
 
 // The lyric/verse lines and reference caption, sized in container-query units.
-export function SlideStage({
+export const SlideStage = memo(function SlideStage({
   lines, lineHighlights, compareVerseNumber, caption, lyricStyle, fontClassName, scale,
   hidden = false, transitionStyle, transitionKey, stageRef, selectable = false, captionMinFontSize, textBoxes, animations, revealStep, animate,
 }: SlideStageProps) {
@@ -89,4 +89,26 @@ export function SlideStage({
       />
     </>
   );
+}, sameStageProps);
+
+const sameList = <Item,>(first: readonly Item[] | undefined, second: readonly Item[] | undefined) =>
+  first === second || (!!first && !!second && first.length === second.length && first.every((item, index) => item === second[index]));
+
+const sameStyle = (first: object | undefined, second: object | undefined) => {
+  if (first === second) return true;
+  if (!first || !second) return false;
+  const firstEntries = Object.entries(first);
+  return firstEntries.length === Object.keys(second).length
+    && firstEntries.every(([key, value]) => (second as Record<string, unknown>)[key] === value);
+};
+
+// Skips a redraw when nothing changed but the identity of rebuilt lines, highlights or styles.
+function sameStageProps(previous: SlideStageProps, next: SlideStageProps): boolean {
+  for (const key of Object.keys({ ...previous, ...next }) as (keyof SlideStageProps)[]) {
+    if (previous[key] === next[key]) continue;
+    if (key === "lines" || key === "lineHighlights") { if (!sameList<unknown>(previous[key], next[key])) return false; continue; }
+    if (key === "lyricStyle" || key === "transitionStyle") { if (!sameStyle(previous[key], next[key])) return false; continue; }
+    return false;
+  }
+  return true;
 }

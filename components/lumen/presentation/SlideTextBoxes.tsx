@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { memo, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { cx } from "../cx";
 import type { CharStyle, SlideAnimation, SlideTextBox } from "../data";
 import {
@@ -56,7 +56,8 @@ function elementStyle(element: ElementState | undefined): CSSProperties {
 const changesShape = (element: ElementState) => !!(element.look?.rotate || element.look?.scale);
 
 // One text box; state says what's showing and playing, and leaving it out shows the whole box still.
-export function SlideTextBoxView({ box, state, playKey }: { box: SlideTextBox; state?: BoxState; playKey?: string }) {
+// Memoized, so typing in one box leaves the slide's other boxes alone.
+export const SlideTextBoxView = memo(function SlideTextBoxView({ box, state, playKey }: { box: SlideTextBox; state?: BoxState; playKey?: string }) {
   const base = boxCharStyle(box);
   const fontClassName = fontClassOfStyle(base);
   const unitsMove = !!state && [...state.lines, ...state.words, ...state.letters]
@@ -95,7 +96,7 @@ export function SlideTextBoxView({ box, state, playKey }: { box: SlideTextBox; s
       </div>
     </div>
   );
-}
+});
 
 type TextContext = { box: SlideTextBox; base: CharStyle; shadowless: boolean; state?: BoxState; dimmed: boolean };
 

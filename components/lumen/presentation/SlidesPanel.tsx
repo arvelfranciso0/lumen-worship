@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { memo, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { cx } from "../cx";
 import { LookBackground } from "./LookBackground";
 import { SlideStage } from "./SlideStage";
@@ -13,6 +13,7 @@ import { EditIcon, TrashIcon } from "../ui/icons";
 import { BLANK_LOOK } from "../sampleLooks";
 import { formatSermonDate, isSermonSongId } from "../sermons/sermons";
 import type { UseLumen } from "../useLumen";
+import type { LookOption } from "../data";
 
 // Minimum caption font size for the thumbnail-sized slide preview.
 const THUMBNAIL_CAPTION_MIN_SIZE = "5px";
@@ -313,18 +314,9 @@ export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
                       className="relative rounded-b-[9px] overflow-hidden"
                       style={{ aspectRatio: outputAspectRatio, containerType: "size" }}
                     >
-                      <LookBackground look={effectiveLook || look} preview />
-                      <SlideStage
-                        lines={slide.lines}
-                        textBoxes={slide.textBoxes}
-                        animations={slide.animations}
-                        lineHighlights={slide.lineHighlights}
-                        compareVerseNumber={slide.compare?.verseNumber}
-                        caption={slide.caption}
-                        lyricStyle={lyricStyleOn(lumen.viewLyricStyle, effectiveLook || look)}
-                        fontClassName={lyricFamily}
-                        scale={lumen.viewLyricScale}
-                        captionMinFontSize={THUMBNAIL_CAPTION_MIN_SIZE}
+                      <SlideCardPicture
+                        slide={slide} look={effectiveLook || look} lyricStyle={lumen.viewLyricStyle}
+                        fontClassName={lyricFamily} scale={lumen.viewLyricScale}
                       />
                       {/* Chords and the team note sit over the picture so every card is the same height. */}
                       {state.showChords && !bible && hasChords(slide.lineChords) && (
@@ -389,3 +381,26 @@ export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
     </div>
   );
 }
+
+// One card's picture; redraws only when its own slide or the styling changes, not on every Next.
+const SlideCardPicture = memo(function SlideCardPicture({ slide, look, lyricStyle, fontClassName, scale }: {
+  slide: UseLumen["slides"][number]; look: LookOption; lyricStyle: UseLumen["viewLyricStyle"]; fontClassName: string; scale: number;
+}) {
+  return (
+    <>
+      <LookBackground look={look} preview />
+      <SlideStage
+        lines={slide.lines}
+        textBoxes={slide.textBoxes}
+        animations={slide.animations}
+        lineHighlights={slide.lineHighlights}
+        compareVerseNumber={slide.compare?.verseNumber}
+        caption={slide.caption}
+        lyricStyle={lyricStyleOn(lyricStyle, look)}
+        fontClassName={fontClassName}
+        scale={scale}
+        captionMinFontSize={THUMBNAIL_CAPTION_MIN_SIZE}
+      />
+    </>
+  );
+});

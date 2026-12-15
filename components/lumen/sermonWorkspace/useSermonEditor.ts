@@ -583,6 +583,9 @@ export function useSlideEditor(source: SlideSource) {
   };
 
   const setTextSelection = (next: TextSelection) => {
+    const current = selectionRef.current;
+    if (current && current.boxId === next.boxId && sameCell(current.cell, next.cell)
+      && current.range.anchor === next.range.anchor && current.range.focus === next.range.focus) return;
     selectionRef.current = next;
     setTextSelectionState(next);
     setPendingStyle((previous) => (previous && !sameSelection(previous.at, next) ? null : previous));

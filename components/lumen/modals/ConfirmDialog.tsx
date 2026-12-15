@@ -25,6 +25,9 @@ export function ConfirmDialog({ lumen }: { lumen: UseLumen }) {
       className="fixed inset-0 z-140 bg-[rgba(6,6,8,.6)] backdrop-blur-[6px] flex items-center justify-center"
     >
       <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-label={dialog.title}
         onClick={(e) => e.stopPropagation()}
         className="w-90 max-w-[92vw] flex flex-col rounded-[16px] border border-border2 bg-panel shadow-app overflow-hidden animate-[fadeUp_.18s_ease_both]"
       >

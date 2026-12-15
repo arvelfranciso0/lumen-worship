@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import { cx } from "../cx";
 import { isCustomBackground, type LookOption, type Section, type SlideFit } from "../data";
 import { LookBackground } from "../presentation/LookBackground";
@@ -46,13 +46,29 @@ export function SlidePicture({ lumen, display, section, slideFit, className }: {
   slideFit: SlideFit;
   className?: string;
 }) {
+  return (
+    <SlidePictureView
+      look={slideLookOf(lumen, display, section)} aspectRatio={lumen.outputAspectRatio}
+      display={display} section={section} slideFit={slideFit} className={className}
+    />
+  );
+}
+
+// Redraws only when its own slide, background or display changes, so editing one slide leaves the others' pictures alone.
+const SlidePictureView = memo(function SlidePictureView({ look, aspectRatio, display, section, slideFit, className }: {
+  look: LookOption;
+  aspectRatio: number | string;
+  display: SlideDisplay;
+  section: Section;
+  slideFit: SlideFit;
+  className?: string;
+}) {
   const lyricFamily = display.fontClassName;
   const shown = shownSection(section, display);
-  const look = slideLookOf(lumen, display, section);
   return (
     <div
       className={cx("relative overflow-hidden bg-black", lyricFamily, className)}
-      style={{ containerType: "size", aspectRatio: lumen.outputAspectRatio }}
+      style={{ containerType: "size", aspectRatio }}
     >
       <LookBackground look={look} preview slideFit={slideFit} />
       <SlideStage
@@ -66,4 +82,4 @@ export function SlidePicture({ lumen, display, section, slideFit, className }: {
       />
     </div>
   );
-}
+});
