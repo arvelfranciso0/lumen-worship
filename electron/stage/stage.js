@@ -9,6 +9,11 @@
   // A livestream overlay for OBS: transparent, and never shows status text on the stream.
   const overlayPage = new URLSearchParams(location.search).has("overlay");
   if (overlayPage) document.documentElement.classList.add("overlay");
+  // On this computer an overlay moves to Lumen's own page, which also shows the full slide.
+  if (overlayPage && /^(127\.0\.0\.1|localhost)$/.test(location.hostname) && screenId && screenKey) {
+    location.replace("/slide?id=" + encodeURIComponent(screenId) + "&key=" + encodeURIComponent(screenKey));
+    return;
+  }
 
   // Font stacks for overlays; keep in step with OVERLAY_FONTS in components/lumen/stage/stageLayout.ts.
   const OVERLAY_FONTS = {
@@ -68,17 +73,8 @@
     return node;
   }
 
-  // One lyric line; with chords, words are grouped so a line only wraps at spaces; spans keep a designed slide's colors.
+  // One lyric line; with chords, words are grouped so a line only wraps at spaces.
   function renderLine(line, withChords) {
-    if (Array.isArray(line.spans) && line.spans.length > 0) {
-      const lineNode = makeElement("div", "line");
-      for (const span of line.spans) {
-        const spanNode = makeElement("span", "", span.text);
-        spanNode.style.color = span.color;
-        lineNode.appendChild(spanNode);
-      }
-      return lineNode;
-    }
     const chords = withChords ? line.chords : [];
     if (chords.length === 0) return makeElement("div", "line", line.text || " ");
     const lineNode = makeElement("div", "line with-chords");
@@ -153,10 +149,8 @@
       case "timer": fillTimer(node, element); break;
       case "message": node.textContent = state ? state.message : ""; break;
       case "notes": node.textContent = state ? state.notes : ""; break;
-      case "verse":
-      case "sermonText": renderLyrics(node, current, false); break;
-      case "reference":
-      case "sermonTitle": node.textContent = state ? state.songTitle : ""; break;
+      case "verse": renderLyrics(node, current, false); break;
+      case "reference": node.textContent = state ? state.songTitle : ""; break;
     }
   }
 
@@ -190,9 +184,9 @@
 
   // Which content each overlay piece is for; keep in step with OVERLAY_PIECE_GROUPS in components/lumen/stage/stageLayout.ts.
   const PIECE_CONTENT = {
-    currentLyrics: "song", songInfo: "song", verse: "bible", reference: "bible", sermonText: "sermon", sermonTitle: "sermon",
+    currentLyrics: "song", songInfo: "song", verse: "bible", reference: "bible",
   };
-  const WORD_PIECES = new Set(["currentLyrics", "verse", "sermonText"]);
+  const WORD_PIECES = new Set(["currentLyrics", "verse"]);
 
   // An overlay piece with nothing to say, or for another kind of content, is left out so its bar doesn't show on the stream.
   function overlayPieceEmpty(element) {

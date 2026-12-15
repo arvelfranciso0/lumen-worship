@@ -41,48 +41,6 @@ export function linesFromTextBoxes(boxes: SlideTextBox[]): string[] {
   return lines.length > 0 ? lines : [""];
 }
 
-// A stretch of a line in one color.
-export type ColoredSpan = { text: string; color: string };
-
-// The same lines as linesFromTextBoxes, each split where its color changes (the box's color, or a run's own).
-export function coloredLinesFromTextBoxes(boxes: SlideTextBox[]): ColoredSpan[][] {
-  const lines: ColoredSpan[][] = [];
-  for (const box of inReadingOrder(boxes)) {
-    const colorAt = box.text.split("").map(() => box.color);
-    for (const run of box.runs ?? []) {
-      if (!run.color) continue;
-      for (let charIndex = run.start; charIndex < Math.min(run.end, colorAt.length); charIndex++) colorAt[charIndex] = run.color;
-    }
-    // Drops the [[ ]] around fill-in blanks, keeping each letter's color.
-    const dropped = new Set<number>();
-    for (const match of box.text.matchAll(BLANK_MARK)) {
-      const start = match.index ?? 0;
-      for (const offset of [0, 1, match[0].length - 2, match[0].length - 1]) dropped.add(start + offset);
-    }
-    let line: ColoredSpan[] = [];
-    const endLine = () => {
-      const lastSpan = line.at(-1);
-      if (lastSpan) lastSpan.text = lastSpan.text.trimEnd();
-      const kept = line.filter((span) => span.text);
-      if (kept.map((span) => span.text).join("").replace(/\u200b/g, "").trim()) lines.push(kept);
-      line = [];
-    };
-    for (let charIndex = 0; charIndex < box.text.length; charIndex++) {
-      if (dropped.has(charIndex)) continue;
-      const char = box.text[charIndex];
-      if (char === "\n" || char === "\u000b") {
-        endLine();
-        continue;
-      }
-      const lastSpan = line.at(-1);
-      if (lastSpan && lastSpan.color === colorAt[charIndex]) lastSpan.text += char;
-      else line.push({ text: char, color: colorAt[charIndex] });
-    }
-    endLine();
-  }
-  return lines;
-}
-
 export const TEXT_ANIMATIONS: { id: TextAnimation; label: string }[] = [
   { id: "fade", label: "Fade in" },
   { id: "rise", label: "Rise up" },

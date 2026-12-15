@@ -147,23 +147,26 @@ that phones on the same Wi-Fi reach by scanning a QR code made in the sidebar's 
   (`electron/main/presentationKeys.js` → `presentation:key` → `useKeyboardShortcuts`), so arrows move slides and Esc ends the show;
   windows on a second monitor open without taking focus.
   The chord word-splitting in `stage/chordPieces.ts` is mirrored in `electron/stage/stage.js`.
-  A livestream overlay for OBS (a lower third) is a stage screen with `kind: "overlay"` (`createOverlayScreen`, `OVERLAY_PRESETS`):
-  songs fill its Lyrics and Song title pieces, Bible verses its Bible verse and Bible reference pieces, sermons its Sermon text and
-  Sermon title pieces (overlay-only kinds `verse`/`reference`/`sermonText`/`sermonTitle`; `OVERLAY_PIECE_GROUPS`, so the sets may share
-  a place), plus Section for all; an optional bar behind each (`StageElement.box`) and `overlay` settings (font, shadow, outline, fade;
-  `screens/OverlayPanel.tsx`). Sermon text with `slideColors` keeps each word's slide color: `toStageSlide` adds `StageLine.spans`
-  from `coloredLinesFromTextBoxes` (`sermons/slideDesign.ts`) when they match the slide's lines, and only such a piece is sent them. OBS loads it as a Browser Source from `/stage?overlay#id.key`,
-  which draws on a transparent page with fades and never shows status text. `stageScreens.js` sends it only `current`, `songTitle`,
-  `contentKind` and `hidden` (the stage state's `hidden`: Blank, Black or not presenting, plus its own Hide). The loopback
-  server tries ports 4870–4879 first so the address stays the same, and starts as soon as an OBS source exists. Present never opens one.
-  A full-slide source (`kind: "slide"`, `createSlideSourceScreen`, `screens/SlideSourcePanel.tsx`) puts the real audience slide in OBS,
-  beside the camera. Its address, `/slide?id&key` on the loopback server only, redirects to Lumen's own app (`resolveAppUrl`) at
-  `?slide=1`, where `presentation/SlideSourceApp.tsx` draws it with `AudienceSlide` (from `OutputWindowApp.tsx`) on a transparent page,
-  inside the frame dragged in the Screens tab (`SlideSourceSettings.frame`, `screens/SlideFrameEditor.tsx`, `slideFrameStyle`), so OBS keeps the source full size.
-  `useLumen` sends the `OutputState` while one exists even with no projector; `stageScreens.js` passes it on as `slide` events
-  (null unless presenting, not hidden and, with "Sermons only", a sermon), rewriting `lumen-media://` links to the loopback
+  The livestream source for OBS is a stage screen with `kind: "overlay"` (`createOverlayScreen`, `OVERLAY_PRESETS`), one Browser
+  Source that shows songs and Bible verses as words (a lower third) and a sermon as its real slide (`SlideSourceSettings.content`:
+  `sermons`, or `none` for nothing). Its designer has Song, Bible verse and Sermon tabs (`StageDesigner`): songs fill the Lyrics and
+  Song title pieces, Bible verses the Bible verse and Bible reference pieces (overlay-only kinds `verse`/`reference`;
+  `OVERLAY_PIECE_GROUPS`, so the sets may share a place), plus Section for both, with an optional bar behind each (`StageElement.box`)
+  and `overlay` settings (font, shadow, outline, fade; `screens/OverlayPanel.tsx`); the Sermon tab places the slide
+  (`screens/SlideFrameEditor.tsx`) and sets it up (`screens/SermonSlidePanel.tsx`). Sermons send no words.
+  `stageScreens.js` sends it only `current`, `songTitle`, `contentKind` and `hidden` (the stage state's `hidden`: Blank, Black or not
+  presenting, plus its own Hide). Its address on this computer, `/slide?id&key` on the loopback server, redirects to Lumen's own app
+  (`resolveAppUrl`) at `?slide=1`, where `presentation/LivestreamApp.tsx` draws the real slide with `AudienceSlide` (from
+  `OutputWindowApp.tsx`) inside the frame dragged in the Screens tab (`SlideSourceSettings.frame`, `screens/SlideFrameEditor.tsx`,
+  `slideFrameStyle`), else the words with `stage/OverlayWords.tsx`, on a transparent page, so OBS keeps the source full size. OBS on
+  another computer uses `/stage?overlay#id.key` (`electron/stage/`), which shows only song and Bible words, nothing for sermons;
+  that page sends itself to `/slide` when opened on this computer. Older `kind: "slide"` sources load as livestream sources with no word pieces, and older sermon word pieces are dropped (`migrateStageScreens`, `sanitizeScreens`).
+  `useLumen` sends the `OutputState` while one shows slides, even with no projector; `stageScreens.js` passes it on as `slide` events to
+  local pages only (null unless presenting, not hidden, a sermon and `content` is `sermons`), rewriting `lumen-media://` links to the loopback
   server's `/media/<file>?id&key`, and forwards the operator's video commands. With scene switching on and OBS's Page permissions
   set to Advanced, the page calls `obsstudio.setCurrentScene` when the content changes between a sermon and anything else (`stage/obsScenes.ts`).
+  The loopback server tries ports 4870–4879 first so the address stays the same, and starts as soon as a livestream source exists.
+  Present never opens one.
   The stage Countdown piece reads `state.stageTimer` (`stage/stageTimer.ts`, mirrored in `stage.js`); state events carry
   `serverNow` so pages on other devices count down correctly even when their clock is off.
 - Chords live in `Section.lineChords` (parallel to `lines`), never in the line text, and are never

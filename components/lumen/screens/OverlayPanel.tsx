@@ -6,9 +6,8 @@ import { getElectronRemote } from "../electron-bridges/electronRemote";
 import { getElectronStage } from "../electron-bridges/electronStage";
 import { DEFAULT_OVERLAY_SETTINGS, OVERLAY_FONTS, type OverlaySettings, type StageScreen } from "../stage/stageLayout";
 import type { UseLumen } from "../useLumen";
-import { BUTTON_CLASS, ChoiceGroup, CopyButton, PRIMARY_BUTTON_CLASS, SettingRow, StatusChip, Toggle } from "./screenParts";
+import { ChoiceGroup, CopyButton, PRIMARY_BUTTON_CLASS, SettingRow, Toggle } from "./screenParts";
 import { updateScreen } from "./screenActions";
-import { overlayStatus } from "./screenStatus";
 
 // How an overlay's words look on the stream: font, shadow, outline and fade.
 export function OverlayStyleSettings({ lumen, screen }: { lumen: UseLumen; screen: StageScreen }) {
@@ -74,35 +73,21 @@ function useLocalOverlayUrl(lumen: UseLumen, screenId: string) {
 
 const OVERLAY_STEPS = [
   "In OBS, under Sources, click + and choose Browser.",
-  "Paste the address into URL and set Width 1920 and Height 1080.",
-  "Put the source above your camera. The words show while you present and go when you Blank or stop.",
+  "Paste the address into URL and set Width 1920 and Height 1080. Leave it full size, above your camera.",
+  "Songs and Bible verses show as the words you placed above; a sermon shows the real slide in its frame. Put your camera beside the slide: right-click the camera, Transform, Edit Transform, and type its position and size.",
+  "Turn on Control audio via OBS if you want a slide's video sound in the stream. Everything goes when you Blank or stop.",
 ];
 
-// Where an OBS source goes: the address to paste into OBS, its status, and hiding it from the stream.
-// otherComputer offers the Wi-Fi address too, for sources a page on another computer can show.
-export function OverlayOutputBar({
-  lumen, screen, steps = OVERLAY_STEPS, otherComputer = true,
-}: { lumen: UseLumen; screen: StageScreen; steps?: string[]; otherComputer?: boolean }) {
+// Where a livestream source goes: the address to paste into OBS and how to set it up.
+export function OverlayOutputBar({ lumen, screen }: { lumen: UseLumen; screen: StageScreen }) {
   const { remoteStatus } = lumen;
   const localUrl = useLocalOverlayUrl(lumen, screen.id);
   const [showOther, setShowOther] = useState(false);
   const network = remoteStatus.stageScreens.find((entry) => entry.id === screen.id);
-  const hidden = !!screen.blanked;
-
   return (
     <section className="flex flex-col rounded-xl border border-border bg-panel2">
       <div className="flex items-center gap-2 flex-wrap p-[10px_12px] border-b border-border">
         <span className="text-[13px] font-semibold">Add it to OBS</span>
-        <span className="flex-1" />
-        <StatusChip status={overlayStatus(screen.id, remoteStatus.stageScreens, hidden)} />
-        <button
-          onClick={() => updateScreen(lumen, screen.id, (current) => ({ ...current, blanked: !current.blanked }))}
-          aria-pressed={hidden}
-          title={hidden ? "Show it on the stream again" : "Take it off the stream without changing the room's screens"}
-          className={cx(BUTTON_CLASS, hidden && "border-warn text-warn hover:text-warn")}
-        >
-          {hidden ? "Hidden" : "Hide from stream"}
-        </button>
       </div>
 
       <div className="flex flex-col gap-3 p-3">
@@ -113,14 +98,14 @@ export function OverlayOutputBar({
           {localUrl && <CopyButton text={localUrl} label="Copy address" />}
         </div>
         <ol className="m-0 pl-5 flex flex-col gap-1 text-[12.5px] text-muted">
-          {steps.map((step) => <li key={step}>{step}</li>)}
+          {OVERLAY_STEPS.map((step) => <li key={step}>{step}</li>)}
         </ol>
         <div className="text-[11.5px] text-faint">
           The address stays the same each time Lumen starts, so OBS reconnects by itself. Leave Lumen open while you stream.
         </div>
       </div>
 
-      {otherComputer && <div className="flex flex-col gap-3 p-3 border-t border-border">
+      <div className="flex flex-col gap-3 p-3 border-t border-border">
         <button
           onClick={() => setShowOther((shown) => !shown)}
           aria-expanded={showOther}
@@ -137,7 +122,7 @@ export function OverlayOutputBar({
             </div>
           ) : network?.url ? (
             <div className="flex flex-col gap-2">
-              <div className="text-[12.5px] text-muted">Use this address in OBS on the other computer. Turn sharing on again after Lumen restarts.</div>
+              <div className="text-[12.5px] text-muted">Use this address in OBS on the other computer. Only song and Bible words show there; sermon slides need OBS on this computer. Turn sharing on again after Lumen restarts.</div>
               <div className="flex items-center gap-2 min-w-0">
                 <code className="min-w-0 truncate text-[11px] text-faint" title={network.url}>{network.url}</code>
                 <CopyButton text={network.url} label="Copy address" />
@@ -147,7 +132,7 @@ export function OverlayOutputBar({
             <div className="text-[12.5px] text-muted">This computer isn&apos;t on a network. Connect to Wi-Fi or a network cable.</div>
           )
         )}
-      </div>}
+      </div>
     </section>
   );
 }

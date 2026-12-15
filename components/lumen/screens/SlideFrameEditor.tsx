@@ -1,27 +1,30 @@
 "use client";
 
 import { useRef } from "react";
-import { moveSlideFrame, resizeSlideFrame, slideFrameOf, type SlideFrame, type StageScreen } from "../stage/stageLayout";
+import { CornerHandles } from "../stage/CornerHandles";
+import { moveSlideFrame, resizeSlideFrame, slideFrameOf, slideSettingsOf, type Corner, type SlideFrame, type StageScreen } from "../stage/stageLayout";
+import { updateScreen } from "./screenActions";
 import type { UseLumen } from "../useLumen";
 import { SlideSourcePreview, SlideSourceSlide } from "./ScreenPreviews";
 
-type Drag = { mode: "move" | "resize"; startX: number; startY: number; origin: SlideFrame };
+type Drag = { mode: "move" | "resize"; corner: Corner; startX: number; startY: number; origin: SlideFrame };
 
 // The stream's size OBS is set to, for the numbers to copy into the camera's Edit Transform.
 const STREAM_WIDTH = 1920;
 const STREAM_HEIGHT = 1080;
 
-// Where a full-slide source sits on the stream: drag the slide to move it, its corner to resize it; arrows nudge it.
-export function SlideFrameEditor({ lumen, screen, onChange }: { lumen: UseLumen; screen: StageScreen; onChange: (frame: SlideFrame) => void }) {
+// Where a livestream source's real slide sits on the stream: drag the slide to move it, any corner to resize it; arrows nudge it.
+export function SlideFrameEditor({ lumen, screen }: { lumen: UseLumen; screen: StageScreen }) {
   const frame = slideFrameOf(screen.slide);
+  const onChange = (next: SlideFrame) => updateScreen(lumen, screen.id, (current) => ({ ...current, slide: { ...slideSettingsOf(current), frame: next } }));
   const canvasRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<Drag | null>(null);
 
-  const startDrag = (pointerEvent: React.PointerEvent, mode: Drag["mode"]) => {
+  const startDrag = (pointerEvent: React.PointerEvent, mode: Drag["mode"], corner: Corner = "bottomRight") => {
     if (pointerEvent.button !== 0) return;
     pointerEvent.preventDefault();
     pointerEvent.stopPropagation();
-    dragRef.current = { mode, startX: pointerEvent.clientX, startY: pointerEvent.clientY, origin: frame };
+    dragRef.current = { mode, corner, startX: pointerEvent.clientX, startY: pointerEvent.clientY, origin: frame };
     pointerEvent.currentTarget.setPointerCapture(pointerEvent.pointerId);
   };
 
@@ -33,7 +36,7 @@ export function SlideFrameEditor({ lumen, screen, onChange }: { lumen: UseLumen;
     const deltaY = ((pointerEvent.clientY - drag.startY) / rect.height) * 100;
     onChange(drag.mode === "move"
       ? moveSlideFrame(drag.origin, deltaX, deltaY)
-      : resizeSlideFrame(drag.origin, Math.abs(deltaX) > Math.abs(deltaY) ? deltaX : deltaY));
+      : resizeSlideFrame(drag.origin, deltaX, deltaY, drag.corner));
   };
 
   const endDrag = () => { dragRef.current = null; };
@@ -52,7 +55,7 @@ export function SlideFrameEditor({ lumen, screen, onChange }: { lumen: UseLumen;
   const pixels = (percent: number, size: number) => Math.round((percent / 100) * size);
 
   return (
-    <div className="flex flex-col gap-2 max-w-xl w-full">
+    <div className="flex flex-col gap-2 w-full">
       <div ref={canvasRef}>
         <SlideSourcePreview lumen={lumen} screen={screen}>
           {/* Guides through the middle of the stream, where the slide snaps. */}
@@ -61,8 +64,8 @@ export function SlideFrameEditor({ lumen, screen, onChange }: { lumen: UseLumen;
           <div
             tabIndex={0}
             role="group"
-            aria-label="Slide on the stream: drag to move, drag the corner to resize, arrow keys to nudge"
-            title="Drag to move, drag the corner to resize"
+            aria-label="Slide on the stream: drag to move, drag a corner to resize, arrow keys to nudge"
+            title="Drag to move, drag a corner to resize"
             onPointerDown={(pointerEvent) => startDrag(pointerEvent, "move")}
             onPointerMove={continueDrag}
             onPointerUp={endDrag}
@@ -72,21 +75,13 @@ export function SlideFrameEditor({ lumen, screen, onChange }: { lumen: UseLumen;
             style={{ left: frame.x + "%", top: frame.y + "%", width: frame.w + "%", height: frame.w + "%" }}
           >
             <div className="w-full h-full pointer-events-none">
-              <SlideSourceSlide lumen={lumen} screen={screen} />
+              <SlideSourceSlide lumen={lumen} screen={screen} placeholder={slideSettingsOf(screen).content === "none" ? "Off" : "Sermon slide"} />
             </div>
-            <span
-              onPointerDown={(pointerEvent) => startDrag(pointerEvent, "resize")}
-              onPointerMove={continueDrag}
-              onPointerUp={endDrag}
-              onPointerCancel={endDrag}
-              aria-hidden="true"
-              className="absolute -right-1.5 -bottom-1.5 w-3.5 h-3.5 bg-accent border-2 border-white rounded-0.75 cursor-nwse-resize touch-none"
-            />
+            <CornerHandles label="the slide" onStart={(pointerEvent, corner) => startDrag(pointerEvent, "resize", corner)} onMove={continueDrag} onEnd={endDrag} />
           </div>
         </SlideSourcePreview>
       </div>
       <div className="text-[11.5px] text-muted">
-        Drag the slide to move it and its corner to resize it; it snaps to the edges and the middle.
         At {STREAM_WIDTH} × {STREAM_HEIGHT} it sits at {pixels(frame.x, STREAM_WIDTH)}, {pixels(frame.y, STREAM_HEIGHT)},
         size {pixels(frame.w, STREAM_WIDTH)} × {pixels(frame.w, STREAM_HEIGHT)}.
       </div>

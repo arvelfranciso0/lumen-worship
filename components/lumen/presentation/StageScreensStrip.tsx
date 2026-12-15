@@ -2,9 +2,9 @@
 
 import { cx } from "../cx";
 import { getElectronDisplay } from "../electron-bridges/electronDisplay";
-import { AudiencePreview, SlideSourcePreview, StagePreview } from "../screens/ScreenPreviews";
+import { AudiencePreview, LivestreamPreview, StagePreview } from "../screens/ScreenPreviews";
 import { audienceDisplayName, audienceStatus, overlayStatus, stageStatus, type ScreenStatus } from "../screens/screenStatus";
-import { isObsSource, isSlideSource, type StageScreen } from "../stage/stageLayout";
+import { isOverlay, type StageScreen } from "../stage/stageLayout";
 import type { UseLumen } from "../useLumen";
 
 type ScreenTileProps = {
@@ -89,16 +89,16 @@ export function StageScreensStrip({ lumen }: { lumen: UseLumen }) {
             <ScreenTile
               key={screen.id}
               name={screen.name}
-              status={isObsSource(screen)
+              status={isOverlay(screen)
                 ? overlayStatus(screen.id, remoteStatus.stageScreens, screen.blanked)
                 : stageStatus(screen.id, stageWindows, remoteStatus.stageScreens, outputStatus.displays, screen.blanked)}
               blanked={!!screen.blanked}
-              overlay={isObsSource(screen)}
+              overlay={isOverlay(screen)}
               onOpen={() => openScreen(screen.id)}
               onToggleBlank={() => toggleBlank(screen)}
             >
-              {isSlideSource(screen)
-                ? <SlideSourcePreview lumen={lumen} screen={screen} />
+              {isOverlay(screen)
+                ? <LivestreamPreview lumen={lumen} screen={screen} />
                 : <StagePreview screen={screen} stageState={stageState} />}
             </ScreenTile>
           ))}

@@ -15,24 +15,22 @@ const MAX_SCREENS = 8;
 const MAX_CLIENTS_PER_SCREEN = 24;
 const ELEMENT_KINDS = new Set([
   "currentLyrics", "nextLyrics", "section", "nextSection", "songInfo", "nextSong", "clock", "timer", "message", "notes",
-  "verse", "reference", "sermonText", "sermonTitle",
+  "verse", "reference",
 ]);
 // Livestream overlays show only stream-safe pieces: never chords, notes or messages to the team.
-// Songs, Bible verses and sermons each show in their own words and title pieces; only overlays have the Bible and sermon ones.
-const OVERLAY_KINDS = new Set(["currentLyrics", "section", "songInfo", "verse", "reference", "sermonText", "sermonTitle"]);
-const OVERLAY_ONLY_KINDS = new Set(["verse", "reference", "sermonText", "sermonTitle"]);
+// Songs and Bible verses each show in their own words and title pieces; only overlays have the Bible ones. Sermons show no words.
+const OVERLAY_KINDS = new Set(["currentLyrics", "section", "songInfo", "verse", "reference"]);
+const OVERLAY_ONLY_KINDS = new Set(["verse", "reference"]);
 const PIECES_FOR = {
   song: { words: "currentLyrics", title: "songInfo" },
   bible: { words: "verse", title: "reference" },
-  sermon: { words: "sermonText", title: "sermonTitle" },
 };
+const CONTENT_KINDS = new Set(["song", "bible", "sermon"]);
 // What a full-slide source for OBS shows, and the OBS scenes it switches between.
-const SLIDE_CONTENT = new Set(["sermons", "all"]);
+const SLIDE_CONTENT = new Set(["sermons", "none"]);
 const SCENE_NAME_LENGTH = 60;
 // Lumen's own media links, rewritten for OBS, which can't open them.
 const MEDIA_LINK_PATTERN = /lumen-media:\/\/local\/([^"?#\\]+)/g;
-// A color a slide's words may carry to an overlay.
-const SPAN_COLOR_PATTERN = /^#[0-9a-f]{3,8}$/i;
 const OVERLAY_FONTS = new Set(["sans", "serif", "rounded", "condensed"]);
 const ALIGNS = new Set(["left", "center", "right"]);
 const COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
@@ -71,7 +69,6 @@ function sanitizeElement(input, isOverlay) {
     color: typeof input.color === "string" && COLOR_PATTERN.test(input.color) ? input.color : "#ffffff",
     chords: !isOverlay && input.chords === true,
     ...(box ? { box } : {}),
-    ...(isOverlay && input.kind === "sermonText" && input.slideColors === true ? { slideColors: true } : {}),
   };
 }
 
@@ -87,6 +84,7 @@ function sanitizeSlideFrame(input) {
   return { x: clampNumber(frame.x, 0, 100 - width, 0), y: clampNumber(frame.y, 0, 100 - width, 0), w: width };
 }
 
+// When a livestream overlay shows the full slide instead of words, and where and how.
 function sanitizeSlide(input) {
   const slide = input && typeof input === "object" ? input : {};
   const scenes = slide.scenes && typeof slide.scenes === "object" ? slide.scenes : {};
@@ -111,8 +109,9 @@ function sanitizeScreens(input) {
     if (!candidate || typeof candidate !== "object") continue;
     if (typeof candidate.id !== "string" || !/^[0-9a-f]{6,32}$/.test(candidate.id)) continue;
     if (typeof candidate.key !== "string" || !/^[0-9a-f]{32}$/.test(candidate.key)) continue;
-    const isOverlay = candidate.kind === "overlay";
+    // A full-slide source from before they were one with overlays is an overlay with no words.
     const isSlide = candidate.kind === "slide";
+    const isOverlay = candidate.kind === "overlay" || isSlide;
     const seenKinds = new Set();
     const elements = [];
     for (const element of isSlide || !Array.isArray(candidate.elements) ? [] : candidate.elements) {
@@ -124,23 +123,15 @@ function sanitizeScreens(input) {
     const screen = {
       id: candidate.id,
       key: candidate.key,
-      name: String(candidate.name || "").trim().slice(0, 40) || (isOverlay ? "Livestream overlay" : isSlide ? "Livestream slide" : "Stage screen"),
+      name: String(candidate.name || "").trim().slice(0, 40) || (isOverlay ? "Livestream" : "Stage screen"),
       background: typeof candidate.background === "string" && COLOR_PATTERN.test(candidate.background) ? candidate.background : "#000000",
       blanked: candidate.blanked === true,
       elements,
     };
-    if (isOverlay) Object.assign(screen, { kind: "overlay", overlay: sanitizeOverlay(candidate.overlay) });
-    if (isSlide) Object.assign(screen, { kind: "slide", slide: sanitizeSlide(candidate.slide) });
+    if (isOverlay) Object.assign(screen, { kind: "overlay", overlay: sanitizeOverlay(candidate.overlay), slide: sanitizeSlide(candidate.slide) });
     screens.push(screen);
   }
   return screens;
-}
-
-// The colored spans of a line, when the piece keeps the slide's colors and they're well formed.
-function spansFor(line, lyricsPiece) {
-  if (!lyricsPiece?.slideColors || !Array.isArray(line.spans)) return null;
-  const spans = line.spans.filter((span) => typeof span?.text === "string" && SPAN_COLOR_PATTERN.test(span?.color));
-  return spans.length === line.spans.length ? spans.map((span) => ({ text: span.text, color: span.color })) : null;
 }
 
 // A slide for one screen: nothing when no piece shows it, no chords unless its lyrics piece shows them, colors only where kept.
@@ -149,10 +140,7 @@ function slideForScreen(slide, lyricsPiece, sectionShown) {
   if (!Array.isArray(slide.lines)) return slide;
   return {
     ...slide,
-    lines: slide.lines.map((line) => {
-      const spans = spansFor(line, lyricsPiece);
-      return { text: line.text, chords: lyricsPiece?.chords ? line.chords : [], ...(spans ? { spans } : {}) };
-    }),
+    lines: slide.lines.map((line) => ({ text: line.text, chords: lyricsPiece?.chords ? line.chords : [] })),
   };
 }
 
@@ -160,11 +148,11 @@ function slideForScreen(slide, lyricsPiece, sectionShown) {
 function overlayPayload(state, screen) {
   const pieces = new Map(screen.elements.map((element) => [element.kind, element]));
   const hidden = state.hidden === true || !!screen.blanked;
-  const contentKind = PIECES_FOR[state.contentKind] ? state.contentKind : "song";
-  const { words, title } = PIECES_FOR[contentKind];
+  const contentKind = CONTENT_KINDS.has(state.contentKind) ? state.contentKind : "song";
+  const shown = !hidden && PIECES_FOR[contentKind];
   return {
-    current: hidden ? null : slideForScreen(state.current, pieces.get(words), pieces.has("section")),
-    songTitle: !hidden && pieces.has(title) ? state.songTitle : "",
+    current: shown ? slideForScreen(state.current, pieces.get(shown.words), pieces.has("section")) : null,
+    songTitle: shown && pieces.has(shown.title) ? state.songTitle : "",
     contentKind,
     hidden,
   };
@@ -190,9 +178,9 @@ function statePayload(state, screen) {
 // The live slide for a full-slide source, with media links it can open; null before Present, while hidden, or when not its content.
 function slidePayload(screen, state, output, mediaOrigin) {
   const presenting = state?.presenting === true;
-  const contentKind = PIECES_FOR[state?.contentKind] ? state.contentKind : "song";
+  const contentKind = CONTENT_KINDS.has(state?.contentKind) ? state.contentKind : "song";
   const shows = presenting && state.hidden !== true && !screen.blanked && !!output && !!mediaOrigin
-    && (screen.slide.content === "all" || contentKind === "sermon");
+    && screen.slide.content === "sermons" && contentKind === "sermon";
   if (!shows) return { output: null, contentKind, presenting };
   const query = "?id=" + screen.id + "&key=" + screen.key;
   const linked = JSON.stringify(output).replace(MEDIA_LINK_PATTERN, (_link, file) => mediaOrigin + "/media/" + file + query);
@@ -200,8 +188,7 @@ function slidePayload(screen, state, output, mediaOrigin) {
 }
 
 function layoutPayload(screen) {
-  if (screen.kind === "overlay") return { kind: "overlay", name: screen.name, overlay: screen.overlay, elements: screen.elements };
-  if (screen.kind === "slide") return { kind: "slide", name: screen.name, slide: screen.slide };
+  if (screen.kind === "overlay") return { kind: "overlay", name: screen.name, overlay: screen.overlay, slide: screen.slide, elements: screen.elements };
   return { name: screen.name, background: screen.background, blanked: screen.blanked, elements: screen.elements };
 }
 
@@ -215,21 +202,21 @@ function createStageHub({ pageHeaders, sendJson, writeEvent, onClientsChanged, m
   // screenId → { screen, clients, lastSlide }
   const entries = new Map();
   let lastState = null;
-  // The audience output's last state, for full-slide sources.
+  // The audience output's last state, for overlays' full slides.
   let lastOutput = null;
 
-  // Sends a full-slide source its slide, unless it already has this one.
+  // Sends an overlay's pages on this computer its full slide, unless they already have this one; others only get words.
   function sendSlide(entry, client) {
+    if (entry.screen.kind !== "overlay" || (client && !client.stageLocal)) return;
     const payload = JSON.stringify(slidePayload(entry.screen, lastState, lastOutput, mediaOrigin()));
     if (!client && payload === entry.lastSlide) return;
     entry.lastSlide = payload;
-    for (const target of client ? [client] : entry.clients) writeEvent(target, "slide", JSON.parse(payload));
+    for (const target of client ? [client] : entry.clients) if (target.stageLocal) writeEvent(target, "slide", JSON.parse(payload));
   }
 
-  // Sends each client its own kind of update.
   function sendUpdate(entry, client) {
-    if (entry.screen.kind === "slide") sendSlide(entry, client);
-    else if (lastState) writeEvent(client, "state", statePayload(lastState, entry.screen));
+    if (lastState) writeEvent(client, "state", statePayload(lastState, entry.screen));
+    sendSlide(entry, client);
   }
 
   function endClients(entry, reason) {
@@ -275,29 +262,29 @@ function createStageHub({ pageHeaders, sendJson, writeEvent, onClientsChanged, m
   function pushState(state) {
     lastState = state;
     for (const entry of entries.values()) {
-      if (entry.screen.kind === "slide") sendSlide(entry);
-      else for (const client of entry.clients) writeEvent(client, "state", statePayload(state, entry.screen));
+      for (const client of entry.clients) writeEvent(client, "state", statePayload(state, entry.screen));
+      sendSlide(entry);
     }
   }
 
-  // The audience output's state, for full-slide sources.
+  // The audience output's state, for overlays' full slides.
   function pushOutput(output) {
     lastOutput = output;
-    for (const entry of entries.values()) if (entry.screen.kind === "slide") sendSlide(entry);
+    for (const entry of entries.values()) sendSlide(entry);
   }
 
-  // The operator's play, pause and seek, so a full-slide source's videos keep in step.
+  // The operator's play, pause and seek, so videos on an overlay's full slide keep in step.
   function pushVideo(command) {
     for (const entry of entries.values()) {
-      if (entry.screen.kind !== "slide") continue;
-      for (const client of entry.clients) writeEvent(client, "video", command);
+      if (entry.screen.kind !== "overlay") continue;
+      for (const client of entry.clients) if (client.stageLocal) writeEvent(client, "video", command);
     }
   }
 
-  // Whether a request carries the key of a full-slide source, which may then open media.
+  // Whether a request carries a livestream overlay's key, which may then open its full slide and media.
   function slideKeyMatches(screenId, key) {
     const entry = entries.get(screenId || "");
-    return !!entry && entry.screen.kind === "slide" && secretsMatch(key, entry.screen.key);
+    return !!entry && entry.screen.kind === "overlay" && secretsMatch(key, entry.screen.key);
   }
 
   function serveFile(pathname, response) {
@@ -316,7 +303,7 @@ function createStageHub({ pageHeaders, sendJson, writeEvent, onClientsChanged, m
   function handleEvents(request, url, response, local) {
     const entry = entries.get(url.searchParams.get("id") || "");
     // A full-slide source is for OBS on this computer only.
-    if (!entry || !secretsMatch(url.searchParams.get("key"), entry.screen.key) || (entry.screen.kind === "slide" && !local)) {
+    if (!entry || !secretsMatch(url.searchParams.get("key"), entry.screen.key)) {
       return sendJson(response, 401, { error: "invalid" });
     }
     if (entry.clients.size >= MAX_CLIENTS_PER_SCREEN) {
@@ -326,9 +313,9 @@ function createStageHub({ pageHeaders, sendJson, writeEvent, onClientsChanged, m
       writeEvent(oldest, "ended", { reason: "replaced" });
       oldest.end();
     }
-    // The full-slide page is served by Lumen's app on another local port, so it reads this stream across origins.
+    // An overlay's page with the full slide is served by Lumen's app on another local port, so it reads this stream across origins.
     const origin = request.headers?.origin;
-    const corsHeaders = entry.screen.kind === "slide" && isLoopbackOrigin(origin) ? { "Access-Control-Allow-Origin": origin } : {};
+    const corsHeaders = entry.screen.kind === "overlay" && local && isLoopbackOrigin(origin) ? { "Access-Control-Allow-Origin": origin } : {};
     response.writeHead(200, {
       ...pageHeaders, ...corsHeaders, "Content-Type": "text/event-stream; charset=utf-8", Connection: "keep-alive",
     });
@@ -384,12 +371,12 @@ function createStageHub({ pageHeaders, sendJson, writeEvent, onClientsChanged, m
   // Devices connected over Wi-Fi per screen; windows on this computer are not counted, but OBS on it is.
   function connectedCounts() {
     return Object.fromEntries([...entries].map(([screenId, entry]) => [
-      screenId, [...entry.clients].filter((client) => entry.screen.kind === "overlay" || entry.screen.kind === "slide" || !client.stageLocal).length,
+      screenId, [...entry.clients].filter((client) => entry.screen.kind === "overlay" || !client.stageLocal).length,
     ]));
   }
 
   // Livestream overlays and full-slide sources, which OBS keeps open.
-  const hasObsSources = () => [...entries.values()].some((entry) => entry.screen.kind === "overlay" || entry.screen.kind === "slide");
+  const hasObsSources = () => [...entries.values()].some((entry) => entry.screen.kind === "overlay");
 
   return {
     setScreens, pushState, pushOutput, pushVideo, slideKeyMatches, handleRequest, ping, closeAll, getScreen, connectedCounts,

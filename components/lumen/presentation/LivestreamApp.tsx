@@ -3,12 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import type { OutputState } from "../electron-bridges/electronDisplay";
 import { obsSceneFor } from "../stage/obsScenes";
-import { slideFrameOf, slideFrameStyle, type SlideSourceSettings } from "../stage/stageLayout";
+import { OverlayWords, type OverlayStatePayload } from "../stage/OverlayWords";
+import { DEFAULT_OVERLAY_SETTINGS, slideFrameOf, slideFrameStyle, type OverlaySettings, type SlideSourceSettings, type StageElement } from "../stage/stageLayout";
 import type { StageContentKind } from "../stage/stageSnapshot";
 import { runVideoCommand, type VideoCommand } from "./audienceVideos";
 import { AudienceSlide } from "./OutputWindowApp";
 
 type SlideEvent = { output: OutputState | null; contentKind: StageContentKind; presenting: boolean };
+type OverlayLayout = { kind?: string; overlay?: OverlaySettings; slide?: SlideSourceSettings; elements?: StageElement[] };
 
 // OBS's own API, given to Browser Sources whose page permissions allow it.
 type ObsStudio = { setCurrentScene?: (name: string) => void };
@@ -23,10 +25,12 @@ function readEvent<T>(event: Event): T | null {
   }
 }
 
-// A full-slide source for OBS: the audience slide on a see-through page, fed by Lumen's local server.
-export function SlideSourceApp() {
-  const [settings, setSettings] = useState<SlideSourceSettings | null>(null);
+// A livestream source for OBS on a see-through page, fed by Lumen's local server: the real slide when it has one, else the words.
+export function LivestreamApp() {
+  const [layout, setLayout] = useState<OverlayLayout | null>(null);
+  const [words, setWords] = useState<OverlayStatePayload | null>(null);
   const [slide, setSlide] = useState<SlideEvent | null>(null);
+  const settings = layout?.slide ?? null;
   const lastSceneRef = useRef<string | null>(null);
 
   // A see-through page, without the Next.js dev badge, which would otherwise show on the stream.
@@ -55,9 +59,10 @@ export function SlideSourceApp() {
       source?.close();
       source = new EventSource(address);
       source.addEventListener("layout", (event) => {
-        const layout = readEvent<{ kind?: string; slide?: SlideSourceSettings }>(event);
-        if (layout?.kind === "slide" && layout.slide) setSettings(layout.slide);
+        const nextLayout = readEvent<OverlayLayout>(event);
+        if (nextLayout?.kind === "overlay") setLayout(nextLayout);
       });
+      source.addEventListener("state", (event) => setWords(readEvent<OverlayStatePayload>(event)));
       source.addEventListener("slide", (event) => setSlide(readEvent<SlideEvent>(event)));
       source.addEventListener("video", (event) => {
         const command = readEvent<VideoCommand>(event);
@@ -65,6 +70,7 @@ export function SlideSourceApp() {
       });
       source.addEventListener("ended", (event) => {
         setSlide(null);
+        setWords(null);
         if (readEvent<{ reason?: string }>(event)?.reason !== "replaced") return;
         stopped = true;
         source?.close();
@@ -72,6 +78,7 @@ export function SlideSourceApp() {
       source.addEventListener("error", () => {
         if (stopped) return;
         setSlide(null);
+        setWords(null);
         if (source?.readyState === EventSource.CLOSED) reconnectTimer = window.setTimeout(connect, RECONNECT_MS);
       });
     };
@@ -96,7 +103,10 @@ export function SlideSourceApp() {
     (window as Window & { obsstudio?: ObsStudio }).obsstudio?.setCurrentScene?.(scene);
   }, [settings, slide]);
 
-  if (!settings || !slide?.output) return null;
+  if (!layout) return null;
+  if (!settings || !slide?.output) {
+    return <OverlayWords elements={layout.elements ?? []} overlay={layout.overlay ?? DEFAULT_OVERLAY_SETTINGS} payload={words} />;
+  }
   // The transform also makes the slide's full-screen layers fill this box instead of the page.
   return (
     <div className="fixed inset-0" style={slideFrameStyle(slideFrameOf(settings))}>

@@ -10,8 +10,8 @@ const OutputWindowApp = dynamic(
   { ssr: false }
 );
 
-const SlideSourceApp = dynamic(
-  () => import("@/components/lumen/presentation/SlideSourceApp").then((mod) => mod.SlideSourceApp),
+const LivestreamApp = dynamic(
+  () => import("@/components/lumen/presentation/LivestreamApp").then((mod) => mod.LivestreamApp),
   { ssr: false }
 );
 
@@ -27,6 +27,6 @@ export default function Home() {
 
   if (route === "pending") return <div className="fixed inset-0 bg-black" />;
   if (route === "output") return <OutputWindowApp />;
-  if (route === "slide") return <SlideSourceApp />;
+  if (route === "slide") return <LivestreamApp />;
   return <LumenApp accent="#8b5cf6" theme="dark" />;
 }

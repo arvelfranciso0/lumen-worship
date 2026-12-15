@@ -54,7 +54,7 @@ import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useAppUpdater } from "./hooks/useAppUpdater";
 import { useGpuCompat } from "./hooks/useGpuCompat";
 import { useStageScreens } from "./hooks/useStageScreens";
-import { isSlideSource } from "./stage/stageLayout";
+import { isOverlay, slideSettingsOf } from "./stage/stageLayout";
 import { useRemoteControl } from "./hooks/useRemoteControl";
 
 export type { ConfirmDialogState, LineupScope } from "./lumenState";
@@ -663,8 +663,8 @@ export function useLumen(props: LumenProps = {}) {
     state, go: navigate, patch, startPresenting: presentSelection, stopPresenting, undo: activeHistory.undo, redo: activeHistory.redo, goLivePreview,
   });
 
-  // Pushes the current live slide to the output window, and to full-slide sources in OBS, on every change.
-  const hasSlideSource = state.stageScreens.some(isSlideSource);
+  // Pushes the current live slide to the output window, and to livestream sources in OBS, on every change.
+  const hasSlideSource = state.stageScreens.some((screen) => isOverlay(screen) && slideSettingsOf(screen).content !== "none");
   useEffect(() => {
     const electronDisplay = getElectronDisplay();
     if (!electronDisplay || (!outputStatus.active && !hasSlideSource)) return;

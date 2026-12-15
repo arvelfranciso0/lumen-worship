@@ -35,14 +35,14 @@ test("a malformed request URL is refused instead of throwing", async () => {
   }
 });
 
-test("an overlay starts the local server on a fixed port, with an address marked for OBS", async () => {
+test("a livestream source starts the local server on a fixed port, with an address for OBS", async () => {
   const { server } = makeServer();
   try {
     server.setStageScreens([{ ...SCREEN, kind: "overlay" }]);
     const url = new URL(await server.stageLocalUrl(SCREEN.id));
     assert.equal(url.hostname, "127.0.0.1");
-    assert.equal(url.search, "?overlay");
-    assert.equal(url.hash, "#" + SCREEN.id + "." + SCREEN.key);
+    assert.equal(url.pathname, "/slide");
+    assert.equal(url.searchParams.get("id"), SCREEN.id);
     // Another program may hold the fixed ports; then any free port is used.
     assert.ok(Number(url.port) > 0);
     assert.match(await rawRequest(Number(url.port), "GET /stage?overlay HTTP/1.1"), /200/);
@@ -51,7 +51,7 @@ test("an overlay starts the local server on a fixed port, with an address marked
   }
 });
 
-// A server whose full-slide source serves media from a temporary folder, with a file just outside it.
+// A server whose livestream source serves media from a temporary folder, with a file just outside it.
 function makeSlideServer() {
   const parentDir = fs.mkdtempSync(path.join(os.tmpdir(), "lumen-slide-"));
   const mediaDir = path.join(parentDir, "backgrounds");
@@ -63,7 +63,7 @@ function makeSlideServer() {
     getOperatorWindow: () => operatorWindow, mediaDir,
     resolveAppUrl: async (query) => "http://localhost:3000/?" + query,
   });
-  server.setStageScreens([{ ...SCREEN, kind: "slide" }]);
+  server.setStageScreens([{ ...SCREEN, kind: "overlay" }]);
   const cleanUp = async () => {
     await server.shutdown();
     fs.rmSync(parentDir, { recursive: true, force: true });
@@ -71,7 +71,7 @@ function makeSlideServer() {
   return { server, cleanUp };
 }
 
-test("a full-slide source's address sends OBS on to Lumen's own page, with its key and the local port", async () => {
+test("a livestream source's address on this computer sends OBS on to Lumen's own page, with its key and the local port", async () => {
   const { server, cleanUp } = makeSlideServer();
   try {
     const url = new URL(await server.stageLocalUrl(SCREEN.id));
@@ -92,7 +92,7 @@ test("a full-slide source's address sends OBS on to Lumen's own page, with its k
   }
 });
 
-test("a full-slide source's media needs its key, plays in byte ranges and stays inside the media folder", async () => {
+test("a livestream source's media needs its key, plays in byte ranges and stays inside the media folder", async () => {
   const { server, cleanUp } = makeSlideServer();
   try {
     const { origin } = new URL(await server.stageLocalUrl(SCREEN.id));

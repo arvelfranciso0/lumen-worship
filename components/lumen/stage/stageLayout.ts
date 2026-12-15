@@ -3,7 +3,7 @@ import type { CSSProperties } from "react";
 
 export type StageElementKind =
   | "currentLyrics" | "nextLyrics" | "section" | "nextSection" | "songInfo" | "nextSong" | "clock" | "timer" | "message" | "notes"
-  | "verse" | "reference" | "sermonText" | "sermonTitle";
+  | "verse" | "reference";
 
 export type StageAlign = "left" | "center" | "right";
 
@@ -21,8 +21,6 @@ export type StageElement = {
   chords?: boolean;
   // Overlays only: a coloured bar behind the words.
   box?: OverlayBox | null;
-  // Sermon text only: each word keeps its color from the slide instead of `color`.
-  slideColors?: boolean;
 };
 
 export type OverlayBox = { color: string; opacity: number };
@@ -37,12 +35,12 @@ export type OverlaySettings = {
   fadeMs: number;
 };
 
-// A full-slide source for OBS: which slides it shows, how, and the OBS scenes it switches to.
 // Where the slide sits on the stream, in percent of its width and height; the slide keeps its shape, so its height is w too.
 export type SlideFrame = { x: number; y: number; w: number };
 
+// Whether a livestream source shows a sermon's real slide (or nothing), where, how, and the OBS scenes it switches to.
 export type SlideSourceSettings = {
-  content: "sermons" | "all";
+  content: "sermons" | "none";
   frame: SlideFrame;
   background: boolean;
   sound: boolean;
@@ -50,8 +48,8 @@ export type SlideSourceSettings = {
 };
 
 export type StageScreen = {
-  // A livestream overlay or full slide for OBS, or (unset) a stage screen for the team.
-  kind?: "stage" | "overlay" | "slide";
+  // A livestream overlay for OBS, or (unset) a stage screen for the team.
+  kind?: "stage" | "overlay";
   overlay?: OverlaySettings;
   slide?: SlideSourceSettings;
   id: string;
@@ -70,9 +68,6 @@ export type StageScreen = {
 export const MAX_STAGE_SCREENS = 8;
 
 export const isOverlay = (screen: StageScreen) => screen.kind === "overlay";
-export const isSlideSource = (screen: StageScreen) => screen.kind === "slide";
-// Screens OBS loads, which Present never opens.
-export const isObsSource = (screen: StageScreen) => isOverlay(screen) || isSlideSource(screen);
 
 // Font stacks for overlays; keep in step with OVERLAY_FONTS in electron/stage/stage.js.
 export const OVERLAY_FONTS: { id: OverlayFont; label: string; stack: string }[] = [
@@ -91,19 +86,19 @@ export const DEFAULT_SLIDE_SETTINGS: SlideSourceSettings = {
   content: "sermons", frame: { x: 50, y: 25, w: 50 }, background: true, sound: false, scenes: { enabled: false, sermon: "Sermon", other: "Worship" },
 };
 
-// Pieces a livestream overlay can show, nothing meant only for the team: each kind of content has its own, Section shows for all.
+// Pieces a livestream source can show, nothing meant only for the team: songs and the Bible have their own, Section shows for both.
+// Sermons show the real slide instead of words.
 export type OverlayContent = "song" | "bible" | "sermon";
 export const OVERLAY_PIECE_GROUPS: { content: OverlayContent | null; label: string; kinds: StageElementKind[] }[] = [
   { content: "song", label: "Songs", kinds: ["currentLyrics", "songInfo"] },
   { content: "bible", label: "Bible", kinds: ["verse", "reference"] },
-  { content: "sermon", label: "Sermons", kinds: ["sermonText", "sermonTitle"] },
   { content: null, label: "All", kinds: ["section"] },
 ];
 export const OVERLAY_ELEMENT_KINDS: StageElementKind[] = OVERLAY_PIECE_GROUPS.flatMap((group) => group.kinds);
 // Pieces only overlays have.
-export const OVERLAY_ONLY_KINDS: StageElementKind[] = ["verse", "reference", "sermonText", "sermonTitle"];
+export const OVERLAY_ONLY_KINDS: StageElementKind[] = ["verse", "reference"];
 
-// Whether a piece shows for songs, the Bible, sermons, or (null) all of them.
+// Whether a piece shows for songs, the Bible, or (null) both.
 export function overlayContentOf(kind: StageElementKind): OverlayContent | null {
   return OVERLAY_PIECE_GROUPS.find((group) => group.kinds.includes(kind))?.content ?? null;
 }
@@ -138,11 +133,6 @@ export const STAGE_ELEMENT_CATALOG: { kind: StageElementKind; label: string; sam
     defaults: { x: 8, y: 76, w: 84, h: 18, fontSize: 5, align: "center", color: "#ffffff" },
   },
   { kind: "reference", label: "Bible reference", sample: "John 3:16", defaults: { x: 8, y: 70, w: 40, h: 5.5, fontSize: 3.2, align: "left", color: "#ffffff" } },
-  {
-    kind: "sermonText", label: "Sermon text", sample: "Grace changes everything",
-    defaults: { x: 8, y: 76, w: 84, h: 18, fontSize: 5, align: "center", color: "#ffffff", slideColors: true },
-  },
-  { kind: "sermonTitle", label: "Sermon title", sample: "Sunday sermon", defaults: { x: 8, y: 70, w: 40, h: 5.5, fontSize: 3.2, align: "left", color: "#ffffff" } },
 ];
 
 export function elementLabel(kind: StageElementKind, overlay = false): string {
@@ -184,11 +174,6 @@ export function overlayElement(kind: StageElementKind, place: Partial<StageEleme
   return { ...defaultElement(kind), color: "#ffffff", chords: false, ...place };
 }
 
-// The sermon pieces placed like the song pieces of a layout.
-function sermonPieces(textPlace: Partial<StageElement>, titlePlace: Partial<StageElement>): StageElement[] {
-  return [overlayElement("sermonText", textPlace), overlayElement("sermonTitle", titlePlace)];
-}
-
 const TITLE_BAR: OverlayBox = { color: "#000000", opacity: 0.75 };
 
 // Song and Bible pieces may share a place: only one of them shows at a time.
@@ -200,10 +185,6 @@ export const OVERLAY_PRESETS: { id: string; label: string; description: string; 
       overlayElement("songInfo", { x: 8, y: 70, w: 40, h: 5.5, fontSize: 3.2, align: "left", box: TITLE_BAR }),
       overlayElement("verse", { x: 8, y: 76, w: 84, h: 18, fontSize: 5, align: "center", box: OVERLAY_BAR }),
       overlayElement("reference", { x: 8, y: 70, w: 40, h: 5.5, fontSize: 3.2, align: "left", box: TITLE_BAR }),
-      ...sermonPieces(
-        { x: 8, y: 76, w: 84, h: 18, fontSize: 5, align: "center", box: OVERLAY_BAR },
-        { x: 8, y: 70, w: 40, h: 5.5, fontSize: 3.2, align: "left", box: TITLE_BAR },
-      ),
     ],
   },
   {
@@ -212,7 +193,6 @@ export const OVERLAY_PRESETS: { id: string; label: string; description: string; 
       overlayElement("currentLyrics", { x: 6, y: 10, w: 88, h: 80, fontSize: 9, align: "center" }),
       overlayElement("verse", { x: 6, y: 10, w: 88, h: 70, fontSize: 7, align: "center" }),
       overlayElement("reference", { x: 6, y: 82, w: 88, h: 8, fontSize: 4, align: "center" }),
-      ...sermonPieces({ x: 6, y: 10, w: 88, h: 70, fontSize: 7, align: "center" }, { x: 6, y: 82, w: 88, h: 8, fontSize: 4, align: "center" }),
     ],
   },
 ];
@@ -231,8 +211,8 @@ export function createStageScreen(name: string, presetId = "band"): StageScreen 
 export function createOverlayScreen(name: string, presetId = "lowerThird"): StageScreen {
   const preset = OVERLAY_PRESETS.find((entry) => entry.id === presetId) ?? OVERLAY_PRESETS[0];
   return {
-    kind: "overlay", overlay: { ...DEFAULT_OVERLAY_SETTINGS }, id: randomHex(6), key: randomHex(16), name, background: "#000000",
-    elements: preset.elements(), withPresent: false,
+    kind: "overlay", overlay: { ...DEFAULT_OVERLAY_SETTINGS }, slide: { ...DEFAULT_SLIDE_SETTINGS, scenes: { ...DEFAULT_SLIDE_SETTINGS.scenes } },
+    id: randomHex(6), key: randomHex(16), name, background: "#000000", elements: preset.elements(), withPresent: false,
   };
 }
 
@@ -240,7 +220,7 @@ export const MIN_SLIDE_FRAME = 15;
 // How close, in percent, a dragged slide's edge or middle must come to a guide to snap to it.
 const SLIDE_SNAP = 2;
 
-// A full-slide source's frame, or the right half when it has none.
+// A livestream source's slide frame, or the right half when it has none.
 export function slideFrameOf(settings: SlideSourceSettings | undefined): SlideFrame {
   return settings?.frame ?? DEFAULT_SLIDE_SETTINGS.frame;
 }
@@ -258,11 +238,21 @@ export function moveSlideFrame(frame: SlideFrame, deltaX: number, deltaY: number
   return { x: snapTo(moved.x, guides(frame.w)), y: snapTo(moved.y, guides(frame.w)), w: frame.w };
 }
 
-// Resizes the slide from its bottom-right corner, keeping its shape and snapping to half and full size.
-export function resizeSlideFrame(frame: SlideFrame, deltaW: number): SlideFrame {
-  const largest = Math.min(100 - frame.x, 100 - frame.y);
-  const width = Math.round(Math.min(Math.max(frame.w + deltaW, MIN_SLIDE_FRAME), largest) * 10) / 10;
-  return { ...frame, w: Math.min(snapTo(width, [50, 100]), largest) };
+// Resizes the slide by dragging one corner, keeping its shape and the opposite corner still, snapping to half and full size.
+export function resizeSlideFrame(frame: SlideFrame, deltaX: number, deltaY: number, corner: Corner = "bottomRight"): SlideFrame {
+  const growX = fromLeft(corner) ? -deltaX : deltaX;
+  const growY = fromTop(corner) ? -deltaY : deltaY;
+  const grow = Math.abs(growX) > Math.abs(growY) ? growX : growY;
+  const right = frame.x + frame.w;
+  const bottom = frame.y + frame.w;
+  const largest = Math.min(fromLeft(corner) ? right : 100 - frame.x, fromTop(corner) ? bottom : 100 - frame.y);
+  const width = Math.round(Math.min(Math.max(frame.w + grow, MIN_SLIDE_FRAME), largest) * 10) / 10;
+  const size = Math.min(snapTo(width, [50, 100]), largest);
+  return {
+    x: fromLeft(corner) ? round1(right - size) : frame.x,
+    y: fromTop(corner) ? round1(bottom - size) : frame.y,
+    w: size,
+  };
 }
 
 // Draws a full-size slide inside its frame; a slide filling the stream needs no style.
@@ -271,11 +261,19 @@ export function slideFrameStyle(frame: SlideFrame): CSSProperties | undefined {
   return { transform: "translate(" + frame.x + "%, " + frame.y + "%) scale(" + frame.w / 100 + ")", transformOrigin: "0 0" };
 }
 
-export function createSlideSourceScreen(name: string): StageScreen {
-  return {
-    kind: "slide", slide: { ...DEFAULT_SLIDE_SETTINGS, scenes: { ...DEFAULT_SLIDE_SETTINGS.scenes } },
-    id: randomHex(6), key: randomHex(16), name, background: "#000000", elements: [], withPresent: false,
-  };
+// A livestream source's real-slide settings; overlays made before they had them show sermon slides on the right half.
+export const slideSettingsOf = (screen: StageScreen): SlideSourceSettings => screen.slide ?? DEFAULT_SLIDE_SETTINGS;
+
+// Saved screens as this version keeps them: an older full-slide source becomes a livestream source with no words,
+// and sermon word pieces go, since sermons now show the real slide.
+export function migrateStageScreens(screens: StageScreen[]): StageScreen[] {
+  return screens.map((screen) => {
+    if ((screen.kind as string) === "slide") return { ...screen, kind: "overlay", overlay: { ...DEFAULT_OVERLAY_SETTINGS }, elements: [] };
+    if (!isOverlay(screen)) return screen;
+    const slide = screen.slide && screen.slide.content !== "sermons" && screen.slide.content !== "none" ? { ...screen.slide, content: "sermons" as const } : screen.slide;
+    const elements = screen.elements.filter((element) => STAGE_ELEMENT_CATALOG.some((entry) => entry.kind === element.kind));
+    return elements.length === screen.elements.length && slide === screen.slide ? screen : { ...screen, elements, slide };
+  });
 }
 
 // The text shadow for an overlay's words: an outline from eight shadows, then a soft drop shadow; mirrored in stage.js.
@@ -310,11 +308,22 @@ export function moveElement<TBox extends PlacedBox>(element: TBox, deltaX: numbe
   };
 }
 
-// Resizes a box from its bottom-right corner, keeping a minimum size and staying on the canvas.
-export function resizeElement<TBox extends PlacedBox>(element: TBox, deltaW: number, deltaH: number): TBox {
+export type Corner = "topLeft" | "topRight" | "bottomLeft" | "bottomRight";
+export const CORNERS: Corner[] = ["topLeft", "topRight", "bottomLeft", "bottomRight"];
+const fromLeft = (corner: Corner) => corner === "topLeft" || corner === "bottomLeft";
+const fromTop = (corner: Corner) => corner === "topLeft" || corner === "topRight";
+
+// Resizes a box by dragging one corner, keeping the opposite corner still, a minimum size, and the box on the canvas.
+export function resizeElement<TBox extends PlacedBox>(element: TBox, deltaX: number, deltaY: number, corner: Corner = "bottomRight"): TBox {
+  const right = element.x + element.w;
+  const bottom = element.y + element.h;
+  const width = round1(fromLeft(corner) ? clamp(element.w - deltaX, MIN_ELEMENT_SIZE, right) : clamp(element.w + deltaX, MIN_ELEMENT_SIZE, 100 - element.x));
+  const height = round1(fromTop(corner) ? clamp(element.h - deltaY, MIN_ELEMENT_SIZE, bottom) : clamp(element.h + deltaY, MIN_ELEMENT_SIZE, 100 - element.y));
   return {
     ...element,
-    w: round1(clamp(element.w + deltaW, MIN_ELEMENT_SIZE, 100 - element.x)),
-    h: round1(clamp(element.h + deltaH, MIN_ELEMENT_SIZE, 100 - element.y)),
+    x: fromLeft(corner) ? round1(right - width) : element.x,
+    y: fromTop(corner) ? round1(bottom - height) : element.y,
+    w: width,
+    h: height,
   };
 }

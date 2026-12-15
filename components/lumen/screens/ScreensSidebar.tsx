@@ -5,7 +5,7 @@ import { cx } from "../cx";
 import { getElectronRemote } from "../electron-bridges/electronRemote";
 import { getElectronStage } from "../electron-bridges/electronStage";
 import {
-  createOverlayScreen, createSlideSourceScreen, createStageScreen, isObsSource, isOverlay, MAX_STAGE_SCREENS, STAGE_PRESETS, type StageScreen,
+  createOverlayScreen, createStageScreen, isOverlay, MAX_STAGE_SCREENS, STAGE_PRESETS, type StageScreen,
 } from "../stage/stageLayout";
 import type { UseLumen } from "../useLumen";
 import { displayName, displaySize } from "./displayNames";
@@ -102,7 +102,6 @@ export function ScreensSidebar({ lumen }: { lumen: UseLumen }) {
     addCreated(createStageScreen(uniqueName(name), presetId));
   };
   const addOverlay = () => addCreated(createOverlayScreen(uniqueName("Livestream")));
-  const addSlideSource = () => addCreated(createSlideSourceScreen(uniqueName("Livestream slide")));
 
   // The right-clicked row ("audience" or a screen id), and the row being renamed.
   const [menu, setMenu] = useState<{ rowId: string; position: MenuPosition } | null>(null);
@@ -154,8 +153,8 @@ export function ScreensSidebar({ lumen }: { lumen: UseLumen }) {
           <ScreenRow
             key={screen.id}
             name={screen.name}
-            kind={isOverlay(screen) ? "Livestream" : isObsSource(screen) ? "Livestream slide" : "Stage"}
-            status={isObsSource(screen)
+            kind={isOverlay(screen) ? "Livestream" : "Stage"}
+            status={isOverlay(screen)
               ? overlayStatus(screen.id, remoteStatus.stageScreens, screen.blanked)
               : stageStatus(screen.id, stageWindows, remoteStatus.stageScreens, outputStatus.displays, screen.blanked)}
             selected={view === screen.id}
@@ -187,17 +186,10 @@ export function ScreensSidebar({ lumen }: { lumen: UseLumen }) {
             ))}
             <button
               onClick={addOverlay}
-              title="Lyrics and Bible verses on a see-through background, for OBS"
+              title="Lyrics and Bible verses as a lower third, and the real sermon slide beside the camera, for OBS"
               className="h-8 px-3 rounded-2 border border-dashed border-border2 bg-transparent text-[12px] text-muted text-left cursor-pointer hover:text-text hover:border-accent"
             >
-              + Livestream overlay (OBS)
-            </button>
-            <button
-              onClick={addSlideSource}
-              title="The whole sermon slide, as the projector shows it, for OBS to place beside the camera"
-              className="h-8 px-3 rounded-2 border border-dashed border-border2 bg-transparent text-[12px] text-muted text-left cursor-pointer hover:text-text hover:border-accent"
-            >
-              + Livestream full slide (OBS)
+              + Livestream (OBS)
             </button>
           </div>
         )}

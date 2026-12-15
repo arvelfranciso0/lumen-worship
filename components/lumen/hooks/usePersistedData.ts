@@ -1,5 +1,6 @@
 "use client";
 
+import { migrateStageScreens } from "../stage/stageLayout";
 import { useEffect, useRef, useState } from "react";
 import { getRepository } from "@/lib/repository";
 import { normalizeBibleLanguage } from "../../../electron/bibleXml.js";
@@ -54,6 +55,7 @@ export function usePersistedData(state: LumenState, patch: PatchFn<LumenState>, 
         songOverrides: data.songOverrides,
         songMetaOverrides: data.songMetaOverrides,
         ...data.prefs,
+        ...(data.prefs.stageScreens ? { stageScreens: migrateStageScreens(data.prefs.stageScreens) } : {}),
         // Fills in layout sizes added after these prefs were saved.
         ...(data.prefs.layoutSizes ? { layoutSizes: { ...DEFAULT_LAYOUT_SIZES, ...data.prefs.layoutSizes } } : {}),
         ...(data.prefs.remotePermissions && !data.prefs.remotePermissionsVersion

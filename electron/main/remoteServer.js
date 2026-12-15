@@ -191,12 +191,16 @@ function createRemoteServer({
 
   // A livestream overlay's address says so, so its page is transparent before it hears from Lumen.
   function stagePath(screen) {
-    if (screen.kind === "slide") return `/slide?id=${screen.id}&key=${screen.key}`;
     return `/stage${screen.kind === "overlay" ? "?overlay" : ""}#${screen.id}.${screen.key}`;
   }
 
   function stageUrl(screen, address) {
     return address && port ? `http://${address}:${port}${stagePath(screen)}` : null;
+  }
+
+  // On this computer an overlay opens Lumen's own page, which also shows the full slide; other computers get the words only.
+  function localStagePath(screen) {
+    return screen.kind === "overlay" ? `/slide?id=${screen.id}&key=${screen.key}` : stagePath(screen);
   }
 
   async function describeStageScreen(screenId, counts, address) {
@@ -1055,7 +1059,7 @@ function createRemoteServer({
     const screen = stage.getScreen(screenId);
     if (!screen) return null;
     const { port: localPort } = (await ensureLocalServer()).address();
-    return `http://127.0.0.1:${localPort}${stagePath(screen)}`;
+    return `http://127.0.0.1:${localPort}${localStagePath(screen)}`;
   }
 
   // Stops Wi-Fi sharing and the local stage server, for when Lumen closes.

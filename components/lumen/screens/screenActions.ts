@@ -1,5 +1,5 @@
 import { getElectronStage } from "../electron-bridges/electronStage";
-import { isObsSource, type StageScreen } from "../stage/stageLayout";
+import { isOverlay, type StageScreen } from "../stage/stageLayout";
 import type { UseLumen } from "../useLumen";
 
 export function updateScreen(lumen: UseLumen, screenId: string, update: (screen: StageScreen) => StageScreen) {
@@ -10,7 +10,7 @@ export function updateScreen(lumen: UseLumen, screenId: string, update: (screen:
 
 // Asks before deleting a stage screen or OBS source, then closes it everywhere and goes back to All screens.
 export function confirmDeleteScreen(lumen: UseLumen, screen: StageScreen) {
-  const obsSource = isObsSource(screen);
+  const obsSource = isOverlay(screen);
   lumen.askConfirm({
     title: obsSource ? "Delete livestream source?" : "Delete stage screen?",
     body: obsSource
