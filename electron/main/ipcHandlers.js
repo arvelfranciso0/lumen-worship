@@ -58,9 +58,15 @@ function registerIpcHandlers({
   ipcMain.handle("output:open", (_event, displayIds, title) => outputWindowManager.open(displayIds, title));
   ipcMain.handle("output:close", () => outputWindowManager.close());
 
-  ipcMain.on("output:state", (event, payload) => outputWindowManager.pushState(event, payload));
+  ipcMain.on("output:state", (event, payload) => {
+    outputWindowManager.pushState(event, payload);
+    remoteServer.pushSlideState(event, payload);
+  });
   ipcMain.on("output:ready", (event) => outputWindowManager.handleReady(event));
-  ipcMain.on("output:video", (event, command) => outputWindowManager.sendVideoCommand(event, command));
+  ipcMain.on("output:video", (event, command) => {
+    outputWindowManager.sendVideoCommand(event, command);
+    remoteServer.pushSlideVideo(event, command);
+  });
   ipcMain.on("output:video-status", (event, status) => outputWindowManager.relayVideoStatus(event, status));
   ipcMain.on("screen-stream:answer", (event, payload) => screenStream.handleAnswer(event, payload));
   ipcMain.on("screen-stream:viewers", (event, count) => screenStream.handleViewers(event, count));

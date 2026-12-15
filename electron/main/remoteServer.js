@@ -12,6 +12,9 @@ const {
 const { createScreenControl } = require("./screenControl.js");
 const { createStageHub } = require("./stageScreens.js");
 const { cleanSdp, withLanAddress } = require("./streamSdp.js");
+const { mediaContentType, parseByteRange } = require("./byteRange.js");
+const { cleanVideoCommand } = require("./videoControl.js");
+const { resolveWithinDir } = require("../fsSecurity.js");
 
 const MAX_QUEUE_DESCRIPTION_LENGTH = 120;
 
@@ -107,8 +110,10 @@ function parseRequestUrl(request) {
 
 // captureOutput resolves a JPEG of the audience screen (null when it isn't open); sendInk draws a phone's pen on it;
 // requestStream answers a phone's offer for the screen as live video and stopStream ends it.
+// resolveAppUrl gives the address of Lumen's own app for a query (full-slide sources open it); mediaDir holds uploaded media.
 function createRemoteServer({
   getOperatorWindow, captureOutput = async () => null, sendInk = () => {}, requestStream = async () => null, stopStream = () => {},
+  resolveAppUrl = async () => null, mediaDir = null,
 }) {
   let server = null;
   let port = null;
@@ -127,7 +132,10 @@ function createRemoteServer({
   // pairingId → { id, key, label, permissions, sessionToken, deviceName, clients, qrDataUrl, qrForUrl }
   const pairings = new Map();
   const control = createScreenControl();
-  const stage = createStageHub({ pageHeaders: PAGE_HEADERS, sendJson, writeEvent, onClientsChanged: () => broadcastStatus() });
+  const stage = createStageHub({
+    pageHeaders: PAGE_HEADERS, sendJson, writeEvent, onClientsChanged: () => broadcastStatus(),
+    mediaOrigin: () => (localServer ? "http://127.0.0.1:" + localServer.address().port : null),
+  });
   // screenId → { forUrl, dataUrl }
   const stageQrCodes = new Map();
   // Loopback-only server for stage windows on this computer, independent of Wi-Fi sharing.
@@ -183,6 +191,7 @@ function createRemoteServer({
 
   // A livestream overlay's address says so, so its page is transparent before it hears from Lumen.
   function stagePath(screen) {
+    if (screen.kind === "slide") return `/slide?id=${screen.id}&key=${screen.key}`;
     return `/stage${screen.kind === "overlay" ? "?overlay" : ""}#${screen.id}.${screen.key}`;
   }
 
@@ -610,10 +619,56 @@ function createRemoteServer({
     response.end();
   }
 
+  // A full-slide source's stable address: sends OBS on to Lumen's own app, which draws the slide.
+  async function redirectToSlidePage(url, response) {
+    const screenId = url.searchParams.get("id") || "";
+    const key = url.searchParams.get("key") || "";
+    if (!stage.slideKeyMatches(screenId, key)) return sendJson(response, 401, { error: "invalid" });
+    const query = new URLSearchParams({ slide: "1", id: screenId, key, port: String(localServer.address().port) });
+    const target = await resolveAppUrl(query.toString()).catch(() => null);
+    if (!target) return sendJson(response, 503, { error: "unavailable" });
+    response.writeHead(302, { ...PAGE_HEADERS, Location: target });
+    response.end();
+  }
+
+  // An uploaded picture or video for a full-slide source, with byte ranges so videos can seek and loop.
+  async function serveSlideMedia(request, url, pathname, response) {
+    if (!mediaDir || !stage.slideKeyMatches(url.searchParams.get("id"), url.searchParams.get("key"))) {
+      return sendJson(response, 403, { error: "forbidden" });
+    }
+    let fileName;
+    try { fileName = decodeURIComponent(pathname.slice("/media/".length)); } catch { return sendJson(response, 400, { error: "bad-request" }); }
+    const resolvedPath = fileName ? resolveWithinDir(mediaDir, fileName) : null;
+    if (!resolvedPath) return sendJson(response, 403, { error: "forbidden" });
+    let size;
+    try {
+      const stats = await fs.promises.stat(resolvedPath);
+      if (!stats.isFile()) return sendJson(response, 404, { error: "not-found" });
+      size = stats.size;
+    } catch {
+      return sendJson(response, 404, { error: "not-found" });
+    }
+    const headers = { "Content-Type": mediaContentType(fileName), "Accept-Ranges": "bytes", "Access-Control-Allow-Origin": "*" };
+    const range = parseByteRange(request.headers.range, size);
+    if (range === "invalid") {
+      response.writeHead(416, { ...headers, "Content-Range": "bytes */" + size });
+      return response.end();
+    }
+    const { start, end } = range ?? { start: 0, end: size - 1 };
+    response.writeHead(range ? 206 : 200, {
+      ...headers, "Content-Length": String(size === 0 ? 0 : end - start + 1),
+      ...(range ? { "Content-Range": "bytes " + start + "-" + end + "/" + size } : {}),
+    });
+    if (size === 0) return response.end();
+    fs.createReadStream(resolvedPath, { start, end }).on("error", () => response.destroy()).pipe(response);
+  }
+
   function handleLocalRequest(request, response) {
     const url = parseRequestUrl(request);
     if (!url) return sendJson(response, 400, { error: "bad-request" });
     const pathname = url.pathname.replace(/\/+$/, "") || "/";
+    if (request.method === "GET" && pathname === "/slide") return redirectToSlidePage(url, response);
+    if (request.method === "GET" && pathname.startsWith("/media/")) return serveSlideMedia(request, url, pathname, response);
     if ((pathname === "/stage" || pathname.startsWith("/stage/")) && stage.handleRequest(request, url, pathname, response, { local: true })) return;
     response.writeHead(404, PAGE_HEADERS);
     response.end();
@@ -974,12 +1029,25 @@ function createRemoteServer({
   // Stage screen layouts come from the operator's saved prefs; a livestream overlay keeps the local server up for OBS.
   function setStageScreens(screens) {
     stage.setScreens(screens);
-    if (stage.hasOverlays()) ensureLocalServer().catch(() => {});
+    if (stage.hasObsSources()) ensureLocalServer().catch(() => {});
   }
 
   function pushStageState(event, payload) {
     if (!isFromOperator(event)) return;
     stage.pushState(payload);
+  }
+
+  // The audience output's state, for full-slide sources in OBS.
+  function pushSlideState(event, payload) {
+    if (!isFromOperator(event) || !payload || typeof payload !== "object") return;
+    stage.pushOutput(payload);
+  }
+
+  // The operator's video play bar, so videos on full-slide sources keep in step.
+  function pushSlideVideo(event, command) {
+    if (!isFromOperator(event)) return;
+    const clean = cleanVideoCommand(command);
+    if (clean) stage.pushVideo(clean);
   }
 
   // Loopback address of a stage screen, for a window or OBS on this computer.
@@ -1007,7 +1075,7 @@ function createRemoteServer({
 
   return {
     start, stop, getStatus, createPairing, updatePairing, setPaused, disconnectPairing, deletePairing, setAddress,
-    resolveSubmission, operatorControl, setStageScreens, pushStageState, stageLocalUrl, shutdown,
+    resolveSubmission, operatorControl, setStageScreens, pushStageState, pushSlideState, pushSlideVideo, stageLocalUrl, shutdown,
     pushState, pushVideoStatus, handleQueryResult, refreshScreen, isRunning: () => !!server,
   };
 }

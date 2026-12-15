@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useContext, useEffect, useRef, useState, type CSSProperties } from "react";
 import { cx } from "../cx";
 import { isCustomBackground, startsAutomatically, type LookOption, type SlideFit, type VideoPlayback } from "../data";
 import { framedMediaStyle, isDefaultFraming, useMediaAspect } from "./backgroundFraming";
 import { BACKGROUND_VIDEO_ID, holdPaused, isHeldPaused, registerAudienceVideo } from "./audienceVideos";
 import type { MediaSchedule } from "../sermons/slideAnimation";
+import { SlideSoundContext } from "./slideImages";
 
 type LookBackgroundProps = {
   look: LookOption;
@@ -62,6 +63,7 @@ function FramedLook({ look, className, ...mediaProps }: MediaProps) {
 }
 
 function LookMedia({ look, preview, className, style, playback, audible, restartKey }: MediaProps) {
+  const soundAllowed = useContext(SlideSoundContext);
   if (isCustomBackground(look)) {
     if (look.mediaType === "video") {
       // Preview spots show the captured poster, or a placeholder while it's not ready.
@@ -84,7 +86,7 @@ function LookMedia({ look, preview, className, style, playback, audible, restart
           key={playback ? restartKey : undefined}
           src={look.url}
           loop={playback ? playback.loop : true}
-          muted={!(audible && playback?.sound)}
+          muted={!(audible && soundAllowed && playback?.sound)}
           audienceId={audible && playback ? BACKGROUND_VIDEO_ID : undefined}
           waitForPlay={!!audible && !startsAutomatically(playback, false)}
           style={style}

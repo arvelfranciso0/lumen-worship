@@ -2,16 +2,16 @@
 
 import { cx } from "../cx";
 import { getElectronDisplay } from "../electron-bridges/electronDisplay";
-import { AudiencePreview, StagePreview } from "../screens/ScreenPreviews";
+import { AudiencePreview, SlideSourcePreview, StagePreview } from "../screens/ScreenPreviews";
 import { audienceDisplayName, audienceStatus, overlayStatus, stageStatus, type ScreenStatus } from "../screens/screenStatus";
-import { isOverlay, type StageScreen } from "../stage/stageLayout";
+import { isObsSource, isSlideSource, type StageScreen } from "../stage/stageLayout";
 import type { UseLumen } from "../useLumen";
 
 type ScreenTileProps = {
   name: string;
   status: ScreenStatus;
   blanked: boolean;
-  // A livestream overlay hides its words instead of going black.
+  // A livestream source hides from the stream instead of going black.
   overlay?: boolean;
   onOpen: () => void;
   onToggleBlank: () => void;
@@ -21,7 +21,7 @@ type ScreenTileProps = {
 // One screen's thumbnail, status dot, name and Blank toggle.
 function ScreenTile({ name, status, blanked, overlay = false, onOpen, onToggleBlank, children }: ScreenTileProps) {
   const blankTitle = overlay
-    ? (blanked ? "Show the words on the stream again" : "Take the words off the stream")
+    ? (blanked ? "Show it on the stream again" : "Take it off the stream")
     : (blanked ? "Show this screen's content again" : "Show plain black on this screen without closing it");
   return (
     <div className="flex flex-col gap-1.25 min-w-0">
@@ -29,7 +29,7 @@ function ScreenTile({ name, status, blanked, overlay = false, onOpen, onToggleBl
         onClick={onOpen}
         title={"Open " + name + " in Screens"}
         aria-label={"Open " + name + " in Screens"}
-        className="block w-full p-0 border border-border rounded-2 bg-transparent overflow-hidden cursor-pointer hover:border-border2"
+        className="block w-full p-0 border border-border bg-transparent overflow-hidden cursor-pointer hover:border-border2"
       >
         {children}
       </button>
@@ -89,15 +89,17 @@ export function StageScreensStrip({ lumen }: { lumen: UseLumen }) {
             <ScreenTile
               key={screen.id}
               name={screen.name}
-              status={isOverlay(screen)
+              status={isObsSource(screen)
                 ? overlayStatus(screen.id, remoteStatus.stageScreens, screen.blanked)
                 : stageStatus(screen.id, stageWindows, remoteStatus.stageScreens, outputStatus.displays, screen.blanked)}
               blanked={!!screen.blanked}
-              overlay={isOverlay(screen)}
+              overlay={isObsSource(screen)}
               onOpen={() => openScreen(screen.id)}
               onToggleBlank={() => toggleBlank(screen)}
             >
-              <StagePreview screen={screen} stageState={stageState} />
+              {isSlideSource(screen)
+                ? <SlideSourcePreview lumen={lumen} screen={screen} />
+                : <StagePreview screen={screen} stageState={stageState} />}
             </ScreenTile>
           ))}
         </div>

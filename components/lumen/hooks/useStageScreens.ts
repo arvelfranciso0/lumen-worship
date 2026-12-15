@@ -53,7 +53,7 @@ export function useStageScreens({ state, current, next, song, bible, reference, 
     nextSong,
     message: state.stageMessage,
     timer: state.stageTimer,
-    hidden, contentKind,
+    hidden, contentKind, presenting,
   }), [
     current, next, bible, presenting, state.transposeSemitones, bibleReference, song.title, song.key, nextSong, state.stageMessage, state.stageTimer,
     hidden, contentKind,

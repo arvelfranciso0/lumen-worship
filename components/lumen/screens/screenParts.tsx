@@ -56,3 +56,42 @@ export function CopyButton({ text, label = "Copy link" }: { text: string; label?
     </button>
   );
 }
+
+// One labelled setting in a settings card, with its control on the right.
+export function SettingRow({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center gap-3 p-[9px_12px]">
+      <span className="flex-1 min-w-0">
+        <span className="block text-[12.5px] font-medium">{label}</span>
+        {hint && <span className="block text-[11px] text-muted">{hint}</span>}
+      </span>
+      {children}
+    </div>
+  );
+}
+
+// A row of buttons where exactly one is picked.
+export function ChoiceGroup<Value extends string>({
+  options, value, onChange, label,
+}: {
+  options: { id: Value; label: string; style?: React.CSSProperties }[]; value: Value; onChange: (value: Value) => void; label: string;
+}) {
+  return (
+    <div role="group" aria-label={label} className="flex gap-1 p-0.75 rounded-2.25 border border-border bg-panel">
+      {options.map((option) => (
+        <button
+          key={option.id}
+          onClick={() => onChange(option.id)}
+          aria-pressed={value === option.id}
+          style={option.style}
+          className={cx(
+            "h-7 px-2.5 rounded-1.75 border-none text-[12px] cursor-pointer",
+            value === option.id ? "bg-accent-soft text-accent font-semibold" : "bg-transparent text-muted hover:text-text"
+          )}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}

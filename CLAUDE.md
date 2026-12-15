@@ -155,7 +155,15 @@ that phones on the same Wi-Fi reach by scanning a QR code made in the sidebar's 
   from `coloredLinesFromTextBoxes` (`sermons/slideDesign.ts`) when they match the slide's lines, and only such a piece is sent them. OBS loads it as a Browser Source from `/stage?overlay#id.key`,
   which draws on a transparent page with fades and never shows status text. `stageScreens.js` sends it only `current`, `songTitle`,
   `contentKind` and `hidden` (the stage state's `hidden`: Blank, Black or not presenting, plus its own Hide). The loopback
-  server tries ports 4870–4879 first so the address stays the same, and starts as soon as an overlay exists. Present never opens one.
+  server tries ports 4870–4879 first so the address stays the same, and starts as soon as an OBS source exists. Present never opens one.
+  A full-slide source (`kind: "slide"`, `createSlideSourceScreen`, `screens/SlideSourcePanel.tsx`) puts the real audience slide in OBS,
+  beside the camera. Its address, `/slide?id&key` on the loopback server only, redirects to Lumen's own app (`resolveAppUrl`) at
+  `?slide=1`, where `presentation/SlideSourceApp.tsx` draws it with `AudienceSlide` (from `OutputWindowApp.tsx`) on a transparent page,
+  inside the frame dragged in the Screens tab (`SlideSourceSettings.frame`, `screens/SlideFrameEditor.tsx`, `slideFrameStyle`), so OBS keeps the source full size.
+  `useLumen` sends the `OutputState` while one exists even with no projector; `stageScreens.js` passes it on as `slide` events
+  (null unless presenting, not hidden and, with "Sermons only", a sermon), rewriting `lumen-media://` links to the loopback
+  server's `/media/<file>?id&key`, and forwards the operator's video commands. With scene switching on and OBS's Page permissions
+  set to Advanced, the page calls `obsstudio.setCurrentScene` when the content changes between a sermon and anything else (`stage/obsScenes.ts`).
   The stage Countdown piece reads `state.stageTimer` (`stage/stageTimer.ts`, mirrored in `stage.js`); state events carry
   `serverNow` so pages on other devices count down correctly even when their clock is off.
 - Chords live in `Section.lineChords` (parallel to `lines`), never in the line text, and are never

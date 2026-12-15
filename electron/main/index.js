@@ -29,6 +29,7 @@ const screenStream = createScreenStream({ getSourceWindow: () => outputWindowMan
 const remoteServer = createRemoteServer({
   getOperatorWindow, captureOutput: () => outputWindowManager.capture(), sendInk: (ink) => outputWindowManager.sendInk(ink),
   requestStream: (viewerId, offer) => screenStream.answer(viewerId, offer), stopStream: (viewerId) => screenStream.stop(viewerId),
+  resolveAppUrl, mediaDir: path.join(app.getPath("userData"), "backgrounds"),
 });
 const stageWindowManager = createStageWindowManager({ getOperatorWindow });
 

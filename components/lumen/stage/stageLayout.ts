@@ -1,4 +1,5 @@
 // Stage screen layouts: which pieces show and where, as percentages of a 16:9 canvas.
+import type { CSSProperties } from "react";
 
 export type StageElementKind =
   | "currentLyrics" | "nextLyrics" | "section" | "nextSection" | "songInfo" | "nextSong" | "clock" | "timer" | "message" | "notes"
@@ -36,10 +37,23 @@ export type OverlaySettings = {
   fadeMs: number;
 };
 
+// A full-slide source for OBS: which slides it shows, how, and the OBS scenes it switches to.
+// Where the slide sits on the stream, in percent of its width and height; the slide keeps its shape, so its height is w too.
+export type SlideFrame = { x: number; y: number; w: number };
+
+export type SlideSourceSettings = {
+  content: "sermons" | "all";
+  frame: SlideFrame;
+  background: boolean;
+  sound: boolean;
+  scenes: { enabled: boolean; sermon: string; other: string };
+};
+
 export type StageScreen = {
-  // A livestream overlay for OBS, or (unset) a stage screen for the team.
-  kind?: "stage" | "overlay";
+  // A livestream overlay or full slide for OBS, or (unset) a stage screen for the team.
+  kind?: "stage" | "overlay" | "slide";
   overlay?: OverlaySettings;
+  slide?: SlideSourceSettings;
   id: string;
   key: string;
   name: string;
@@ -56,6 +70,9 @@ export type StageScreen = {
 export const MAX_STAGE_SCREENS = 8;
 
 export const isOverlay = (screen: StageScreen) => screen.kind === "overlay";
+export const isSlideSource = (screen: StageScreen) => screen.kind === "slide";
+// Screens OBS loads, which Present never opens.
+export const isObsSource = (screen: StageScreen) => isOverlay(screen) || isSlideSource(screen);
 
 // Font stacks for overlays; keep in step with OVERLAY_FONTS in electron/stage/stage.js.
 export const OVERLAY_FONTS: { id: OverlayFont; label: string; stack: string }[] = [
@@ -69,6 +86,10 @@ export const OVERLAY_FONTS: { id: OverlayFont; label: string; stack: string }[] 
 export const TRANSPARENT_BACKGROUND = "repeating-conic-gradient(#3a3a41 0% 25%, #2b2b31 0% 50%) 0 0 / 16px 16px";
 
 export const DEFAULT_OVERLAY_SETTINGS: OverlaySettings = { font: "sans", shadow: true, outline: false, fadeMs: 300 };
+
+export const DEFAULT_SLIDE_SETTINGS: SlideSourceSettings = {
+  content: "sermons", frame: { x: 50, y: 25, w: 50 }, background: true, sound: false, scenes: { enabled: false, sermon: "Sermon", other: "Worship" },
+};
 
 // Pieces a livestream overlay can show, nothing meant only for the team: each kind of content has its own, Section shows for all.
 export type OverlayContent = "song" | "bible" | "sermon";
@@ -212,6 +233,48 @@ export function createOverlayScreen(name: string, presetId = "lowerThird"): Stag
   return {
     kind: "overlay", overlay: { ...DEFAULT_OVERLAY_SETTINGS }, id: randomHex(6), key: randomHex(16), name, background: "#000000",
     elements: preset.elements(), withPresent: false,
+  };
+}
+
+export const MIN_SLIDE_FRAME = 15;
+// How close, in percent, a dragged slide's edge or middle must come to a guide to snap to it.
+const SLIDE_SNAP = 2;
+
+// A full-slide source's frame, or the right half when it has none.
+export function slideFrameOf(settings: SlideSourceSettings | undefined): SlideFrame {
+  return settings?.frame ?? DEFAULT_SLIDE_SETTINGS.frame;
+}
+
+// The value among the guides closest to position, when one is close enough.
+function snapTo(position: number, guides: number[]): number {
+  const nearest = guides.reduce((best, guide) => (Math.abs(guide - position) < Math.abs(best - position) ? guide : best), guides[0]);
+  return Math.abs(nearest - position) <= SLIDE_SNAP ? nearest : position;
+}
+
+// Moves the slide, snapping its edges and middle to the stream's edges and middle.
+export function moveSlideFrame(frame: SlideFrame, deltaX: number, deltaY: number): SlideFrame {
+  const moved = moveElement({ ...frame, h: frame.w }, deltaX, deltaY);
+  const guides = (size: number) => [0, 50, 50 - size, (100 - size) / 2, 100 - size];
+  return { x: snapTo(moved.x, guides(frame.w)), y: snapTo(moved.y, guides(frame.w)), w: frame.w };
+}
+
+// Resizes the slide from its bottom-right corner, keeping its shape and snapping to half and full size.
+export function resizeSlideFrame(frame: SlideFrame, deltaW: number): SlideFrame {
+  const largest = Math.min(100 - frame.x, 100 - frame.y);
+  const width = Math.round(Math.min(Math.max(frame.w + deltaW, MIN_SLIDE_FRAME), largest) * 10) / 10;
+  return { ...frame, w: Math.min(snapTo(width, [50, 100]), largest) };
+}
+
+// Draws a full-size slide inside its frame; a slide filling the stream needs no style.
+export function slideFrameStyle(frame: SlideFrame): CSSProperties | undefined {
+  if (frame.w >= 100) return undefined;
+  return { transform: "translate(" + frame.x + "%, " + frame.y + "%) scale(" + frame.w / 100 + ")", transformOrigin: "0 0" };
+}
+
+export function createSlideSourceScreen(name: string): StageScreen {
+  return {
+    kind: "slide", slide: { ...DEFAULT_SLIDE_SETTINGS, scenes: { ...DEFAULT_SLIDE_SETTINGS.scenes } },
+    id: randomHex(6), key: randomHex(16), name, background: "#000000", elements: [], withPresent: false,
   };
 }
 

@@ -6,7 +6,8 @@ import { LookBackground } from "../presentation/LookBackground";
 import { SlideStage } from "../presentation/SlideStage";
 import { StageElementView } from "../stage/StageElementView";
 import { useStageTicker } from "../stage/useStageTicker";
-import { isOverlay, TRANSPARENT_BACKGROUND, type StageScreen } from "../stage/stageLayout";
+import { DEFAULT_SLIDE_SETTINGS, isOverlay, slideFrameOf, TRANSPARENT_BACKGROUND, type StageScreen } from "../stage/stageLayout";
+import { BLANK_LOOK } from "../sampleLooks";
 import type { StageState } from "../stage/stageSnapshot";
 import type { UseLumen } from "../useLumen";
 
@@ -18,14 +19,17 @@ export function liveLookOf(lumen: UseLumen) {
 }
 
 // What the congregation sees right now, scaled to fit its box; before Present only the framing editor shows the slide anyway.
-export function AudiencePreview({ lumen, children, showIdle = false }: { lumen: UseLumen; children?: React.ReactNode; showIdle?: boolean }) {
+// seeThrough leaves out the background, as a full-slide source with no background shows in OBS.
+export function AudiencePreview({ lumen, children, showIdle = false, seeThrough = false }: {
+  lumen: UseLumen; children?: React.ReactNode; showIdle?: boolean; seeThrough?: boolean;
+}) {
   const { cur, state, hidden, lyricFamily, outputAspectRatio } = lumen;
   const curLook = liveLookOf(lumen);
   const layers = state.audienceLayers;
   if (!lumen.isPresenting && !showIdle) {
     return (
       <div
-        className="relative w-full rounded-2 overflow-hidden bg-black flex items-center justify-center text-[11px] font-semibold text-white/55"
+        className="relative w-full overflow-hidden bg-black flex items-center justify-center text-[11px] font-semibold text-white/55"
         style={{ aspectRatio: outputAspectRatio }}
       >
         Not presenting
@@ -35,10 +39,11 @@ export function AudiencePreview({ lumen, children, showIdle = false }: { lumen: 
   }
   return (
     <div
-      className="relative w-full rounded-2 overflow-hidden bg-black"
+      className="relative w-full overflow-hidden bg-black"
       style={{ aspectRatio: outputAspectRatio, containerType: "size" }}
     >
-      {layers.background ? <LookBackground look={curLook} black={state.black} preview /> : <div className="absolute inset-0 bg-black" />}
+      {seeThrough ? <div className="absolute inset-0" style={{ background: TRANSPARENT_BACKGROUND }} />
+        : layers.background ? <LookBackground look={curLook} black={state.black} preview /> : <div className="absolute inset-0 bg-black" />}
       <SlideStage
         lines={layers.text ? cur.lines : []}
         textBoxes={layers.text ? cur.textBoxes : undefined}
@@ -47,13 +52,48 @@ export function AudiencePreview({ lumen, children, showIdle = false }: { lumen: 
         lineHighlights={cur.lineHighlights}
         compareVerseNumber={cur.compare?.verseNumber}
         caption={layers.caption ? cur.caption : ""}
-        lyricStyle={lyricStyleOn(lumen.lyricStyle, curLook)}
+        lyricStyle={lyricStyleOn(lumen.lyricStyle, seeThrough ? BLANK_LOOK : curLook)}
         fontClassName={lyricFamily}
         scale={lumen.lyricScale}
         hidden={hidden}
         captionMinFontSize="5px"
       />
       {children}
+    </div>
+  );
+}
+
+// Why a full-slide source shows nothing right now, or null when it shows the slide; matches slidePayload in electron/main/stageScreens.js.
+export function slideSourceIdleText(screen: StageScreen, stageState: StageState): string | null {
+  if (screen.blanked) return "Hidden from the stream";
+  if (stageState.hidden) return "Nothing on the stream";
+  if ((screen.slide ?? DEFAULT_SLIDE_SETTINGS).content === "sermons" && stageState.contentKind !== "sermon") return "Waiting for a sermon";
+  return null;
+}
+
+// The slide a full-slide source shows now, or a dashed box saying why it shows nothing, filling its frame.
+export function SlideSourceSlide({ lumen, screen }: { lumen: UseLumen; screen: StageScreen }) {
+  const idleText = slideSourceIdleText(screen, lumen.stageState);
+  if (idleText) {
+    return (
+      <div className="w-full h-full flex items-center justify-center p-1 text-center border border-dashed border-white/40 bg-black/40 text-[11px] font-semibold tracking-[.08em] uppercase text-white/55">
+        {idleText}
+      </div>
+    );
+  }
+  return <AudiencePreview lumen={lumen} seeThrough={(screen.slide ?? DEFAULT_SLIDE_SETTINGS).background === false} />;
+}
+
+// What a full-slide source puts on the stream right now, where it sits on the stream.
+export function SlideSourcePreview({ lumen, screen, children }: { lumen: UseLumen; screen: StageScreen; children?: React.ReactNode }) {
+  const frame = slideFrameOf(screen.slide);
+  return (
+    <div className="relative w-full aspect-video overflow-hidden" style={{ background: TRANSPARENT_BACKGROUND }}>
+      {children ?? (
+        <div className="absolute" style={{ left: frame.x + "%", top: frame.y + "%", width: frame.w + "%", height: frame.w + "%" }}>
+          <SlideSourceSlide lumen={lumen} screen={screen} />
+        </div>
+      )}
     </div>
   );
 }
@@ -71,7 +111,7 @@ export const StagePreview = memo(function StagePreview({ screen, stageState }: {
   return (
     <div
       data-stage-canvas
-      className="relative w-full aspect-video rounded-2 overflow-hidden pointer-events-none"
+      className="relative w-full aspect-video overflow-hidden pointer-events-none"
       style={{ background: overlay ? TRANSPARENT_BACKGROUND : screen.background, containerType: "size" }}
     >
       {screen.blanked && !overlay && (

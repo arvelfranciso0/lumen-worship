@@ -1,6 +1,9 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
 const net = require("node:net");
+const os = require("node:os");
+const path = require("node:path");
 const { createRemoteServer } = require("./remoteServer.js");
 
 const SCREEN = { id: "abc123", key: "0123456789abcdef0123456789abcdef", name: "Band", background: "#000000", elements: [] };
@@ -45,6 +48,70 @@ test("an overlay starts the local server on a fixed port, with an address marked
     assert.match(await rawRequest(Number(url.port), "GET /stage?overlay HTTP/1.1"), /200/);
   } finally {
     await server.shutdown();
+  }
+});
+
+// A server whose full-slide source serves media from a temporary folder, with a file just outside it.
+function makeSlideServer() {
+  const parentDir = fs.mkdtempSync(path.join(os.tmpdir(), "lumen-slide-"));
+  const mediaDir = path.join(parentDir, "backgrounds");
+  fs.mkdirSync(mediaDir);
+  fs.writeFileSync(path.join(mediaDir, "clip one.mp4"), "0123456789");
+  fs.writeFileSync(path.join(parentDir, "secret.txt"), "private");
+  const operatorWindow = { isDestroyed: () => false, webContents: { send: () => {} } };
+  const server = createRemoteServer({
+    getOperatorWindow: () => operatorWindow, mediaDir,
+    resolveAppUrl: async (query) => "http://localhost:3000/?" + query,
+  });
+  server.setStageScreens([{ ...SCREEN, kind: "slide" }]);
+  const cleanUp = async () => {
+    await server.shutdown();
+    fs.rmSync(parentDir, { recursive: true, force: true });
+  };
+  return { server, cleanUp };
+}
+
+test("a full-slide source's address sends OBS on to Lumen's own page, with its key and the local port", async () => {
+  const { server, cleanUp } = makeSlideServer();
+  try {
+    const url = new URL(await server.stageLocalUrl(SCREEN.id));
+    assert.equal(url.pathname, "/slide");
+    assert.equal(url.searchParams.get("key"), SCREEN.key);
+    const redirect = await fetch(url, { redirect: "manual" });
+    assert.equal(redirect.status, 302);
+    const target = new URL(redirect.headers.get("location"));
+    assert.equal(target.origin, "http://localhost:3000");
+    assert.deepEqual(
+      [target.searchParams.get("slide"), target.searchParams.get("id"), target.searchParams.get("key"), target.searchParams.get("port")],
+      ["1", SCREEN.id, SCREEN.key, url.port],
+    );
+    url.searchParams.set("key", "f".repeat(32));
+    assert.equal((await fetch(url, { redirect: "manual" })).status, 401);
+  } finally {
+    await cleanUp();
+  }
+});
+
+test("a full-slide source's media needs its key, plays in byte ranges and stays inside the media folder", async () => {
+  const { server, cleanUp } = makeSlideServer();
+  try {
+    const { origin } = new URL(await server.stageLocalUrl(SCREEN.id));
+    const query = "?id=" + SCREEN.id + "&key=" + SCREEN.key;
+    const whole = await fetch(origin + "/media/clip%20one.mp4" + query);
+    assert.equal(whole.status, 200);
+    assert.equal(whole.headers.get("content-type"), "video/mp4");
+    assert.equal(whole.headers.get("access-control-allow-origin"), "*");
+    assert.equal(await whole.text(), "0123456789");
+    const part = await fetch(origin + "/media/clip%20one.mp4" + query, { headers: { Range: "bytes=2-4" } });
+    assert.equal(part.status, 206);
+    assert.equal(part.headers.get("content-range"), "bytes 2-4/10");
+    assert.equal(await part.text(), "234");
+
+    assert.equal((await fetch(origin + "/media/clip%20one.mp4?id=" + SCREEN.id + "&key=" + "f".repeat(32))).status, 403);
+    assert.equal((await fetch(origin + "/media/%2E%2E%2Fsecret.txt" + query)).status, 403);
+    assert.equal((await fetch(origin + "/media/missing.mp4" + query)).status, 404);
+  } finally {
+    await cleanUp();
   }
 });
 

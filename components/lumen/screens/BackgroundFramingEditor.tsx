@@ -128,7 +128,7 @@ export function FramingPreview({ lumen }: { lumen: UseLumen }) {
         role="application"
         aria-label={"Background " + liveLook.name + ". Drag to move, drag a corner to resize. Arrow keys move, plus and minus resize, double-click resets."}
         title="Drag to move · drag a corner to resize · double-click to reset"
-        className={cx("absolute inset-0 z-20 rounded-2 touch-none outline-none select-none", dragging ? "cursor-grabbing" : "cursor-grab")}
+        className={cx("absolute inset-0 z-20 touch-none outline-none select-none", dragging ? "cursor-grabbing" : "cursor-grab")}
         onPointerDown={(pointerEvent) => startDrag(pointerEvent, {
           kind: "move", clientX: pointerEvent.clientX, clientY: pointerEvent.clientY, framing,
         })}

@@ -54,6 +54,7 @@ import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useAppUpdater } from "./hooks/useAppUpdater";
 import { useGpuCompat } from "./hooks/useGpuCompat";
 import { useStageScreens } from "./hooks/useStageScreens";
+import { isSlideSource } from "./stage/stageLayout";
 import { useRemoteControl } from "./hooks/useRemoteControl";
 
 export type { ConfirmDialogState, LineupScope } from "./lumenState";
@@ -662,10 +663,11 @@ export function useLumen(props: LumenProps = {}) {
     state, go: navigate, patch, startPresenting: presentSelection, stopPresenting, undo: activeHistory.undo, redo: activeHistory.redo, goLivePreview,
   });
 
-  // Pushes the current live slide to the output window on every change.
+  // Pushes the current live slide to the output window, and to full-slide sources in OBS, on every change.
+  const hasSlideSource = state.stageScreens.some(isSlideSource);
   useEffect(() => {
     const electronDisplay = getElectronDisplay();
-    if (!electronDisplay || !outputStatus.active) return;
+    if (!electronDisplay || (!outputStatus.active && !hasSlideSource)) return;
     const effectiveLook = (cur.lookId && allLooks.find((l) => l.id === cur.lookId)) || look;
     const payload: OutputState = {
       lines: hidden ? [] : cur.lines,
@@ -686,7 +688,7 @@ export function useLumen(props: LumenProps = {}) {
     electronDisplay.sendState(payload);
   }, [
     state.audienceLayers,
-    outputStatus.active, cur, look, allLooks, state.black, hidden, lyricStyle, lyricFamily, lyricScale, fit,
+    outputStatus.active, hasSlideSource, cur, look, allLooks, state.black, hidden, lyricStyle, lyricFamily, lyricScale, fit,
     state.mode, bible, state.book, state.chapter, song.id, idx, liveTransition, state.performanceMode,
     liveCompare, revealStep,
   ]);

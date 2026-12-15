@@ -1,6 +1,6 @@
 "use client";
 
-import { SlideImagesContext, SlideVideoContext, type SlideMedia } from "./slideImages";
+import { SlideImagesContext, SlideSoundContext, SlideVideoContext, type SlideMedia } from "./slideImages";
 import { useEffect, useState } from "react";
 import { cx } from "../cx";
 import { DEFAULT_LYRIC_STYLE, LOOKS } from "../data";
@@ -20,7 +20,7 @@ import {
 import { BLANK_LOOK } from "../sampleLooks";
 import { DEFAULT_TRANSITION_MS, useSlideTransition } from "../hooks/useSlideTransition";
 
-const DEFAULT_OUTPUT_STATE: OutputState = {
+export const DEFAULT_OUTPUT_STATE: OutputState = {
   lines: [], look: LOOKS[0], black: false, hidden: false,
   lyricStyle: DEFAULT_LYRIC_STYLE, fontClassName: "font-sans", scale: 1, fit: 1, caption: "",
   slideKey: "", transitionType: "cut", transitionDurationMs: DEFAULT_TRANSITION_MS, performanceMode: false,
@@ -79,6 +79,23 @@ export function OutputWindowApp() {
     return () => window.clearInterval(report);
   }, [currentSlideKey]);
 
+  return <AudienceSlide outputState={outputState} ink={ink} screenHeight={screenHeight} onVideoCommand={runOwnVideoCommand} />;
+}
+
+type AudienceSlideProps = {
+  outputState: OutputState;
+  ink?: Ink | null;
+  screenHeight?: number;
+  // Leaves out the slide's background, so only its words, shapes and pictures show (an OBS source over the camera).
+  seeThrough?: boolean;
+  // False keeps every video silent.
+  sound?: boolean;
+  // The play bar shown over a video when the mouse moves; left out where nobody points at the screen.
+  onVideoCommand?: (command: VideoCommand) => void;
+};
+
+// One audience slide as the projector shows it.
+export function AudienceSlide({ outputState, ink = null, screenHeight = 1080, seeThrough = false, sound = true, onVideoCommand }: AudienceSlideProps) {
   const {
     lines, lineHighlights, look, black, hidden, lyricStyle, fontClassName, scale, fit, caption,
     slideKey, transitionType, transitionDurationMs, performanceMode, compare, layers, videoPlayback, textBoxes, animations, revealStep, imageUrls,
@@ -92,12 +109,15 @@ export function OutputWindowApp() {
   const stageCaption = hidden || !showText || layers?.caption === false || !captionLines.some((line) => line.trim().length > 0)
     ? ""
     : compare ? compare.caption : caption;
-  const shownLyricStyle = lyricStyleOn(lyricStyle, layers?.background === false ? BLANK_LOOK : look);
+  const shownLyricStyle = lyricStyleOn(lyricStyle, layers?.background === false || seeThrough ? BLANK_LOOK : look);
   const lineStyle = stageLineStyle(shownLyricStyle, scale, fit, "vw");
 
   return (
-    <div className="fixed inset-0 bg-black overflow-hidden">
-      {layers?.background === false ? <div className="absolute inset-0 bg-black" /> : <LookBackground look={look} black={black} playback={videoPlayback} audible restartKey={slideKey} />}
+    <SlideSoundContext.Provider value={sound}>
+    <div className={cx("fixed inset-0 overflow-hidden", !seeThrough && "bg-black")}>
+      {seeThrough ? null : layers?.background === false
+        ? <div className="absolute inset-0 bg-black" />
+        : <LookBackground look={look} black={black} playback={videoPlayback} audible restartKey={slideKey} />}
       {showTextBoxes && (
         <SlideImagesContext.Provider value={imageUrls ?? NO_IMAGES}>
           <SlideVideoContext.Provider value>
@@ -133,7 +153,8 @@ export function OutputWindowApp() {
       />
       {/* A phone's pen drawing stays only on the slide it was drawn on. */}
       {ink && ink.slideKey === slideKey && !black && <InkLayer ink={ink} screenHeight={screenHeight} />}
-      <AudienceVideoBar slideKey={slideKey} onCommand={runOwnVideoCommand} />
+      {onVideoCommand && <AudienceVideoBar slideKey={slideKey} onCommand={onVideoCommand} />}
     </div>
+    </SlideSoundContext.Provider>
   );
 }

@@ -1,7 +1,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { EventEmitter } = require("node:events");
-const { createStageHub, sanitizeScreens } = require("./stageScreens.js");
+const { createStageHub, isLoopbackOrigin, sanitizeScreens } = require("./stageScreens.js");
 
 const KEY = "0123456789abcdef0123456789abcdef";
 const screen = (overrides = {}) => ({
@@ -24,12 +24,13 @@ function fakeResponse() {
   return response;
 }
 
-function makeHub() {
+function makeHub(mediaOrigin = () => null) {
   return createStageHub({
     pageHeaders: {},
     sendJson: (response, status, body) => { response.writeHead(status); response.end(JSON.stringify(body)); },
     writeEvent: (client, eventName, data) => client.events.push({ eventName, data }),
     onClientsChanged: () => {},
+    mediaOrigin,
   });
 }
 
@@ -255,9 +256,9 @@ test("OBS on this computer counts as connected to an overlay", () => {
   const hub = makeHub();
   openOverlay(hub, LIVE);
   assert.equal(hub.connectedCounts()["0e0e0e"], 1);
-  assert.equal(hub.hasOverlays(), true);
+  assert.equal(hub.hasObsSources(), true);
   hub.setScreens([screen()]);
-  assert.equal(hub.hasOverlays(), false);
+  assert.equal(hub.hasObsSources(), false);
 });
 
 test("sermon words go to the sermon pieces, keeping the slide's colors only where the piece asks for them", () => {
@@ -287,4 +288,84 @@ test("sermon words go to the sermon pieces, keeping the slide's colors only wher
   const stagePage = fakeResponse();
   hub.handleRequest({ method: "GET" }, eventsUrl("abc123", KEY), "/stage/events", stagePage);
   assert.equal(stagePage.events.at(-1).data.current.lines[0].spans, undefined);
+});
+
+const slideScreen = (overrides = {}) => ({ kind: "slide", id: "5e5e5e", key: KEY, name: "Slide", background: "#000000", elements: [], ...overrides });
+const OUTPUT = {
+  slideKey: "sermon-1", look: { id: "bg", url: "lumen-media://local/hill.mp4" },
+  imageUrls: { pic: { url: "lumen-media://local/photo%201.png", video: false } },
+};
+const ORIGIN = "http://127.0.0.1:4870";
+
+function openSlide(hub, state, overrides, headers = { origin: "http://localhost:3000" }) {
+  hub.setScreens([slideScreen(overrides)]);
+  hub.pushState(state);
+  hub.pushOutput(OUTPUT);
+  const client = fakeResponse();
+  client.writeHead = (status, responseHeaders) => { client.status = status; client.headers = responseHeaders; };
+  hub.handleRequest({ method: "GET", headers }, eventsUrl("5e5e5e", KEY), "/stage/events", client, { local: true });
+  return client;
+}
+
+const slideEvents = (client) => client.events.filter((event) => event.eventName === "slide").map((event) => event.data);
+
+test("a full-slide source keeps its settings, with defaults, trimmed scene names and no pieces", () => {
+  const [clean] = sanitizeScreens([slideScreen({
+    elements: [{ kind: "clock", x: 1, y: 1, w: 10, h: 10 }],
+    slide: { content: "everything", background: false, sound: "yes", scenes: { enabled: true, sermon: "  Preaching  ", other: "x".repeat(80) } },
+  })]);
+  assert.equal(clean.kind, "slide");
+  assert.deepEqual(clean.elements, []);
+  assert.deepEqual(clean.slide, {
+    content: "sermons", frame: { x: 50, y: 25, w: 50 }, background: false, sound: false, scenes: { enabled: true, sermon: "Preaching", other: "x".repeat(60) },
+  });
+  assert.deepEqual(sanitizeScreens([slideScreen()])[0].slide.scenes, { enabled: false, sermon: "Sermon", other: "Worship" });
+  assert.deepEqual(sanitizeScreens([slideScreen({ slide: { frame: { x: 0, y: 30, w: 40 } } })])[0].slide.frame, { x: 0, y: 30, w: 40 });
+  assert.deepEqual(sanitizeScreens([slideScreen({ slide: { frame: { x: 90, y: -5, w: 5 } } })])[0].slide.frame, { x: 85, y: 0, w: 15 });
+});
+
+test("a full-slide source gets the slide with its media served by Lumen, only while a sermon is presented", () => {
+  const sermon = { ...LIVE, contentKind: "sermon", presenting: true };
+  const [shown] = slideEvents(openSlide(makeHub(() => ORIGIN), sermon));
+  const query = "?id=5e5e5e&key=" + KEY;
+  assert.equal(shown.output.look.url, ORIGIN + "/media/hill.mp4" + query);
+  assert.equal(shown.output.imageUrls.pic.url, ORIGIN + "/media/photo%201.png" + query);
+  assert.deepEqual([shown.contentKind, shown.presenting], ["sermon", true]);
+
+  assert.equal(slideEvents(openSlide(makeHub(() => ORIGIN), { ...sermon, contentKind: "song" }))[0].output, null, "sermons only");
+  const everySlide = openSlide(makeHub(() => ORIGIN), { ...sermon, contentKind: "song" }, { slide: { content: "all" } });
+  assert.notEqual(slideEvents(everySlide)[0].output, null);
+  assert.equal(slideEvents(openSlide(makeHub(() => ORIGIN), { ...sermon, presenting: false }))[0].output, null);
+  assert.equal(slideEvents(openSlide(makeHub(() => ORIGIN), { ...sermon, hidden: true }))[0].output, null, "Blank or Black");
+  assert.equal(slideEvents(openSlide(makeHub(() => ORIGIN), sermon, { blanked: true }))[0].output, null, "hidden from the stream");
+  assert.equal(slideEvents(openSlide(makeHub(), sermon))[0].output, null, "no local server yet");
+});
+
+test("a full-slide source is told of new slides once, and of the operator's video commands", () => {
+  const hub = makeHub(() => ORIGIN);
+  const client = openSlide(hub, { ...LIVE, contentKind: "sermon", presenting: true });
+  hub.pushOutput(OUTPUT);
+  assert.equal(slideEvents(client).length, 1, "the same slide is not sent again");
+  hub.pushOutput({ ...OUTPUT, slideKey: "sermon-2" });
+  assert.equal(slideEvents(client).at(-1).output.slideKey, "sermon-2");
+  hub.pushVideo({ action: "pause" });
+  assert.deepEqual(client.events.at(-1), { eventName: "video", data: { action: "pause" } });
+});
+
+test("a full-slide source is for this computer only, and its stream allows only Lumen's own pages", () => {
+  const hub = makeHub(() => ORIGIN);
+  hub.setScreens([slideScreen()]);
+  const fromNetwork = fakeResponse();
+  hub.handleRequest({ method: "GET", headers: {} }, eventsUrl("5e5e5e", KEY), "/stage/events", fromNetwork);
+  assert.equal(fromNetwork.status, 401);
+
+  assert.equal(openSlide(makeHub(), LIVE).headers["Access-Control-Allow-Origin"], "http://localhost:3000");
+  assert.equal(openSlide(makeHub(), LIVE, {}, { origin: "http://evil.example" }).headers["Access-Control-Allow-Origin"], undefined);
+  assert.equal(isLoopbackOrigin("http://127.0.0.1:51234"), true);
+  assert.equal(isLoopbackOrigin("http://127.0.0.1.evil.example"), false);
+
+  assert.equal(hub.slideKeyMatches("5e5e5e", KEY), true);
+  assert.equal(hub.slideKeyMatches("5e5e5e", "f".repeat(32)), false);
+  hub.setScreens([screen()]);
+  assert.equal(hub.slideKeyMatches("abc123", KEY), false, "stage screen keys open no media");
 });

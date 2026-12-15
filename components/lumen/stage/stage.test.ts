@@ -1,10 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  createStageScreen, defaultElement, moveElement, OVERLAY_ELEMENT_KINDS, OVERLAY_PRESETS, overlayContentOf, resizeElement, STAGE_PRESETS,
+  createSlideSourceScreen, createStageScreen, defaultElement, moveSlideFrame, resizeSlideFrame, slideFrameStyle, moveElement, OVERLAY_ELEMENT_KINDS, OVERLAY_PRESETS, overlayContentOf, resizeElement, STAGE_PRESETS,
 } from "./stageLayout.ts";
 import { buildStageState, nextEntryTitle, toStageSlide } from "./stageSnapshot.ts";
 import { chordPieces } from "./chordPieces.ts";
+import { obsSceneFor } from "./obsScenes.ts";
 
 test("moving keeps the box on the canvas", () => {
   const element = { ...defaultElement("clock"), x: 70, y: 5, w: 22, h: 8 };
@@ -117,4 +118,26 @@ test("a designed slide's lines carry each word's color from its box and runs, wi
   ]);
   const mismatched = toStageSlide({ ...slide, lines: ["Something else"] }, 0);
   assert.equal(mismatched?.lines[0].spans, undefined);
+});
+
+test("a full-slide source asks OBS for the sermon scene during a sermon, the other otherwise, and nothing before Present", () => {
+  const settings = { ...createSlideSourceScreen("Slide").slide!, scenes: { enabled: true, sermon: "Sermon", other: " " } };
+  assert.equal(obsSceneFor(settings, "sermon", true), "Sermon");
+  assert.equal(obsSceneFor(settings, "song", true), null, "a blank scene name switches nothing");
+  assert.equal(obsSceneFor({ ...settings, scenes: { ...settings.scenes, other: "Worship" } }, "bible", true), "Worship");
+  assert.equal(obsSceneFor(settings, "sermon", false), null);
+  assert.equal(obsSceneFor(createSlideSourceScreen("Slide").slide!, "sermon", true), null, "off by default");
+});
+
+test("a full-slide source's frame moves and resizes on the stream, snapping to its edges and middle", () => {
+  const rightHalf = createSlideSourceScreen("Slide").slide!.frame;
+  assert.deepEqual(rightHalf, { x: 50, y: 25, w: 50 });
+  assert.deepEqual(moveSlideFrame(rightHalf, -30, 0), { x: 20, y: 25, w: 50 });
+  assert.deepEqual(moveSlideFrame(rightHalf, -48.5, 1.5), { x: 0, y: 25, w: 50 }, "snaps to the left edge and the middle");
+  assert.deepEqual(moveSlideFrame(rightHalf, 20, 80), { x: 50, y: 50, w: 50 }, "stays on the stream");
+  assert.deepEqual(resizeSlideFrame({ x: 0, y: 0, w: 40 }, 9), { x: 0, y: 0, w: 50 }, "snaps to half size");
+  assert.deepEqual(resizeSlideFrame(rightHalf, 40), rightHalf, "never grows past the stream's edge");
+  assert.equal(resizeSlideFrame({ x: 0, y: 0, w: 40 }, -60).w, 15);
+  assert.equal(slideFrameStyle({ x: 0, y: 0, w: 100 }), undefined);
+  assert.equal(slideFrameStyle(rightHalf)?.transform, "translate(50%, 25%) scale(0.5)");
 });

@@ -25,6 +25,8 @@ export type StageState = {
   // The audience sees no words (Blank, Black or not presenting); livestream overlays follow it, stage screens don't.
   hidden: boolean;
   contentKind: StageContentKind;
+  // The show has started (Present); OBS scene switching waits for it.
+  presenting: boolean;
 };
 
 // A designed slide's colored lines, when they match its lines word for word.
@@ -71,6 +73,7 @@ export function buildStageState(input: {
   timer?: StageTimer;
   hidden?: boolean;
   contentKind?: StageContentKind;
+  presenting?: boolean;
 }): StageState {
   const { current, next, semitones } = input;
   return {
@@ -84,5 +87,6 @@ export function buildStageState(input: {
     timer: { endsAt: input.timer?.endsAt ?? null, remainingMs: input.timer?.remainingMs ?? 0 },
     hidden: input.hidden ?? false,
     contentKind: input.contentKind ?? "song",
+    presenting: input.presenting ?? true,
   };
 }

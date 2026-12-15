@@ -35,7 +35,7 @@ export function planPresentStageScreens(
   const taken = new Set<number>(openWindows.flatMap((entry) => (entry.displayId === null ? [] : [entry.displayId])));
   for (const displayId of audienceDisplayIds) taken.add(displayId);
   for (const screen of screens) {
-    if (screen.kind === "overlay" || screen.withPresent === false || openWindows.some((entry) => entry.screenId === screen.id)) continue;
+    if ((screen.kind && screen.kind !== "stage") || screen.withPresent === false || openWindows.some((entry) => entry.screenId === screen.id)) continue;
     if (screen.displayId === undefined || screen.displayId === null) {
       skipped.push({ screenId: screen.id, reason: "unassigned" });
       continue;

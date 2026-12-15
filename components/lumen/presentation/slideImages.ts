@@ -10,6 +10,9 @@ export const SlideImagesContext = createContext<Record<string, SlideMedia>>({});
 // True on the audience screens, where placed videos play; elsewhere they show their still frame.
 export const SlideVideoContext = createContext(false);
 
+// False where videos must stay silent whatever their own setting, such as a full-slide source in OBS with sound off.
+export const SlideSoundContext = createContext(true);
+
 export function slideImageUrls(looks: LookOption[]): Record<string, SlideMedia> {
   return Object.fromEntries(looks.flatMap((look) => {
     if (!isCustomBackground(look)) return [];

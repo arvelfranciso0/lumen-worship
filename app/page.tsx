@@ -10,17 +10,23 @@ const OutputWindowApp = dynamic(
   { ssr: false }
 );
 
-type Route = "pending" | "operator" | "output";
+const SlideSourceApp = dynamic(
+  () => import("@/components/lumen/presentation/SlideSourceApp").then((mod) => mod.SlideSourceApp),
+  { ssr: false }
+);
+
+type Route = "pending" | "operator" | "output" | "slide";
 
 export default function Home() {
   // Waits for the output-window check before mounting either app.
   const [route, setRoute] = useState<Route>("pending");
   useEffect(() => {
-    const isOutput = new URLSearchParams(window.location.search).get("output") === "1";
-    setRoute(isOutput ? "output" : "operator");
+    const params = new URLSearchParams(window.location.search);
+    setRoute(params.get("output") === "1" ? "output" : params.get("slide") === "1" ? "slide" : "operator");
   }, []);
 
   if (route === "pending") return <div className="fixed inset-0 bg-black" />;
   if (route === "output") return <OutputWindowApp />;
+  if (route === "slide") return <SlideSourceApp />;
   return <LumenApp accent="#8b5cf6" theme="dark" />;
 }

@@ -219,7 +219,7 @@ export function StageDesigner({
           aria-label={"Layout of " + screen.name + ". Drag pieces to move them; arrow keys nudge the selected piece."}
           onKeyDown={onCanvasKeyDown}
           onPointerDown={() => setSelectedKind(null)}
-          className="relative w-full aspect-video rounded-2.5 overflow-hidden outline-none ring-1 ring-border2 focus-visible:ring-2 focus-visible:ring-accent select-none"
+          className="relative w-full aspect-video overflow-hidden outline-none ring-1 ring-border2 focus-visible:ring-2 focus-visible:ring-accent select-none"
           style={{ background: overlay ? TRANSPARENT_BACKGROUND : screen.background, containerType: "size" }}
         >
           {/* Faint 10% grid to help line pieces up. */}

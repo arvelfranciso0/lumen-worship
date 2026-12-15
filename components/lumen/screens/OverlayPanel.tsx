@@ -6,28 +6,9 @@ import { getElectronRemote } from "../electron-bridges/electronRemote";
 import { getElectronStage } from "../electron-bridges/electronStage";
 import { DEFAULT_OVERLAY_SETTINGS, OVERLAY_FONTS, type OverlaySettings, type StageScreen } from "../stage/stageLayout";
 import type { UseLumen } from "../useLumen";
-import { BUTTON_CLASS, CopyButton, PRIMARY_BUTTON_CLASS, StatusChip, Toggle } from "./screenParts";
+import { BUTTON_CLASS, ChoiceGroup, CopyButton, PRIMARY_BUTTON_CLASS, SettingRow, StatusChip, Toggle } from "./screenParts";
+import { updateScreen } from "./screenActions";
 import { overlayStatus } from "./screenStatus";
-
-const SETTING_ROW_CLASS = "flex items-center gap-3 p-[9px_12px]";
-
-function updateScreen(lumen: UseLumen, screenId: string, update: (screen: StageScreen) => StageScreen) {
-  lumen.patch((previousState) => ({
-    stageScreens: previousState.stageScreens.map((entry) => (entry.id === screenId ? update(entry) : entry)),
-  }));
-}
-
-function SettingRow({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
-  return (
-    <div className={SETTING_ROW_CLASS}>
-      <span className="flex-1 min-w-0">
-        <span className="block text-[12.5px] font-medium">{label}</span>
-        {hint && <span className="block text-[11px] text-muted">{hint}</span>}
-      </span>
-      {children}
-    </div>
-  );
-}
 
 // How an overlay's words look on the stream: font, shadow, outline and fade.
 export function OverlayStyleSettings({ lumen, screen }: { lumen: UseLumen; screen: StageScreen }) {
@@ -41,22 +22,12 @@ export function OverlayStyleSettings({ lumen, screen }: { lumen: UseLumen; scree
       <div className="p-[10px_12px] border-b border-border text-[13px] font-semibold">How the words look</div>
       <div className="divide-y divide-border">
         <SettingRow label="Font">
-          <div className="flex gap-1 p-0.75 rounded-2.25 border border-border bg-panel">
-            {OVERLAY_FONTS.map((font) => (
-              <button
-                key={font.id}
-                onClick={() => change({ font: font.id })}
-                aria-pressed={settings.font === font.id}
-                style={{ fontFamily: font.stack }}
-                className={cx(
-                  "h-7 px-2.5 rounded-1.75 border-none text-[12px] cursor-pointer",
-                  settings.font === font.id ? "bg-accent-soft text-accent font-semibold" : "bg-transparent text-muted hover:text-text"
-                )}
-              >
-                {font.label}
-              </button>
-            ))}
-          </div>
+          <ChoiceGroup
+            label="Font"
+            options={OVERLAY_FONTS.map((font) => ({ id: font.id, label: font.label, style: { fontFamily: font.stack } }))}
+            value={settings.font}
+            onChange={(font) => change({ font })}
+          />
         </SettingRow>
         <SettingRow label="Shadow" hint="Keeps the words readable over a bright camera picture">
           <Toggle on={settings.shadow} onToggle={() => change({ shadow: !settings.shadow })} label="Shadow" />
@@ -101,14 +72,17 @@ function useLocalOverlayUrl(lumen: UseLumen, screenId: string) {
   return url;
 }
 
-const OBS_STEPS = [
+const OVERLAY_STEPS = [
   "In OBS, under Sources, click + and choose Browser.",
   "Paste the address into URL and set Width 1920 and Height 1080.",
   "Put the source above your camera. The words show while you present and go when you Blank or stop.",
 ];
 
-// Where the overlay goes: the address to paste into OBS, its status, and hiding it from the stream.
-export function OverlayOutputBar({ lumen, screen }: { lumen: UseLumen; screen: StageScreen }) {
+// Where an OBS source goes: the address to paste into OBS, its status, and hiding it from the stream.
+// otherComputer offers the Wi-Fi address too, for sources a page on another computer can show.
+export function OverlayOutputBar({
+  lumen, screen, steps = OVERLAY_STEPS, otherComputer = true,
+}: { lumen: UseLumen; screen: StageScreen; steps?: string[]; otherComputer?: boolean }) {
   const { remoteStatus } = lumen;
   const localUrl = useLocalOverlayUrl(lumen, screen.id);
   const [showOther, setShowOther] = useState(false);
@@ -124,7 +98,7 @@ export function OverlayOutputBar({ lumen, screen }: { lumen: UseLumen; screen: S
         <button
           onClick={() => updateScreen(lumen, screen.id, (current) => ({ ...current, blanked: !current.blanked }))}
           aria-pressed={hidden}
-          title={hidden ? "Show the words on the stream again" : "Take the words off the stream without changing the room's screens"}
+          title={hidden ? "Show it on the stream again" : "Take it off the stream without changing the room's screens"}
           className={cx(BUTTON_CLASS, hidden && "border-warn text-warn hover:text-warn")}
         >
           {hidden ? "Hidden" : "Hide from stream"}
@@ -139,14 +113,14 @@ export function OverlayOutputBar({ lumen, screen }: { lumen: UseLumen; screen: S
           {localUrl && <CopyButton text={localUrl} label="Copy address" />}
         </div>
         <ol className="m-0 pl-5 flex flex-col gap-1 text-[12.5px] text-muted">
-          {OBS_STEPS.map((step) => <li key={step}>{step}</li>)}
+          {steps.map((step) => <li key={step}>{step}</li>)}
         </ol>
         <div className="text-[11.5px] text-faint">
           The address stays the same each time Lumen starts, so OBS reconnects by itself. Leave Lumen open while you stream.
         </div>
       </div>
 
-      <div className="flex flex-col gap-3 p-3 border-t border-border">
+      {otherComputer && <div className="flex flex-col gap-3 p-3 border-t border-border">
         <button
           onClick={() => setShowOther((shown) => !shown)}
           aria-expanded={showOther}
@@ -173,7 +147,7 @@ export function OverlayOutputBar({ lumen, screen }: { lumen: UseLumen; screen: S
             <div className="text-[12.5px] text-muted">This computer isn&apos;t on a network. Connect to Wi-Fi or a network cable.</div>
           )
         )}
-      </div>
+      </div>}
     </section>
   );
 }

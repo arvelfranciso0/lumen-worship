@@ -1,13 +1,19 @@
 import { getElectronStage } from "../electron-bridges/electronStage";
-import { isOverlay, type StageScreen } from "../stage/stageLayout";
+import { isObsSource, type StageScreen } from "../stage/stageLayout";
 import type { UseLumen } from "../useLumen";
 
-// Asks before deleting a stage screen or overlay, then closes it everywhere and goes back to All screens.
+export function updateScreen(lumen: UseLumen, screenId: string, update: (screen: StageScreen) => StageScreen) {
+  lumen.patch((previousState) => ({
+    stageScreens: previousState.stageScreens.map((entry) => (entry.id === screenId ? update(entry) : entry)),
+  }));
+}
+
+// Asks before deleting a stage screen or OBS source, then closes it everywhere and goes back to All screens.
 export function confirmDeleteScreen(lumen: UseLumen, screen: StageScreen) {
-  const overlay = isOverlay(screen);
+  const obsSource = isObsSource(screen);
   lumen.askConfirm({
-    title: overlay ? "Delete livestream overlay?" : "Delete stage screen?",
-    body: overlay
+    title: obsSource ? "Delete livestream source?" : "Delete stage screen?",
+    body: obsSource
       ? screen.name + " will stop showing in OBS, and its address will no longer work."
       : screen.name + " will stop showing everywhere it is open.",
     danger: true,

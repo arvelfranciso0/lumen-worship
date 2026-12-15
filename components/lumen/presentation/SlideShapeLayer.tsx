@@ -2,7 +2,7 @@
 
 import { useContext, useState, type CSSProperties, type ReactNode } from "react";
 import { cx } from "../cx";
-import { SlideImagesContext, SlideVideoContext } from "./slideImages";
+import { SlideImagesContext, SlideSoundContext, SlideVideoContext } from "./slideImages";
 import { BackgroundVideo } from "./LookBackground";
 import { LYRIC_FONTS, startsAutomatically, type SlideTextBox } from "../data";
 import { isLineShape, POINT_IN_SLIDE_PERCENT, SHAPE_BLUE, shapeInfo } from "../sermons/slideShapes";
@@ -182,6 +182,7 @@ function CellText({ text, runs, base }: { text: string; runs: SlideTextBox["runs
 export function SlideImageView({ box, schedule }: { box: SlideTextBox; schedule?: MediaSchedule }) {
   const urls = useContext(SlideImagesContext);
   const playsVideo = useContext(SlideVideoContext);
+  const soundAllowed = useContext(SlideSoundContext);
   const media = box.image ? urls[box.image] : undefined;
   const isVideo = !!box.videoPlayback || !!media?.video;
   const src = media && (!media.video || playsVideo) ? media.url : media?.poster;
@@ -195,7 +196,7 @@ export function SlideImageView({ box, schedule }: { box: SlideTextBox; schedule?
         <BackgroundVideo
           src={media.url}
           loop={box.videoPlayback?.loop ?? false}
-          muted={!(box.videoPlayback?.sound ?? true)}
+          muted={!soundAllowed || !(box.videoPlayback?.sound ?? true)}
           audienceId={box.id}
           schedule={schedule}
           waitForPlay={!startsAutomatically(box.videoPlayback, true)}

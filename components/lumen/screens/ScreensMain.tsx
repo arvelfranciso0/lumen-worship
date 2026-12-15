@@ -5,16 +5,17 @@ import { cx } from "../cx";
 import { getElectronRemote } from "../electron-bridges/electronRemote";
 import { getElectronStage } from "../electron-bridges/electronStage";
 import { StageDesigner } from "../stage/StageDesigner";
-import { isOverlay, OVERLAY_PRESETS, STAGE_PRESETS, type StageScreen } from "../stage/stageLayout";
+import { isObsSource, isOverlay, isSlideSource, OVERLAY_PRESETS, STAGE_PRESETS, type StageScreen } from "../stage/stageLayout";
 import { TrashIcon } from "../ui/icons";
 import type { UseLumen } from "../useLumen";
 import type { DisplayInfo } from "../electron-bridges/electronDisplay";
 import { displayName, displaySize, displayTileLabel, LAPTOP_COVER_WARNING, LAPTOP_TILE_TAG } from "./displayNames";
-import { AudiencePreview, StagePreview } from "./ScreenPreviews";
+import { AudiencePreview, SlideSourcePreview, StagePreview } from "./ScreenPreviews";
 import { AutoPositionCheckbox, FramingPreview } from "./BackgroundFramingEditor";
 import { audienceChoicesOf, audienceDisplayIdsOf } from "./presentPlan";
 import { audienceDisplayName, audienceStatus, DEFAULT_AUDIENCE_NAME, monitorListText, overlayStatus, stageStatus, type ScreenStatus } from "./screenStatus";
 import { OverlayOutputBar, OverlayStyleSettings } from "./OverlayPanel";
+import { SlideSourcePanel } from "./SlideSourcePanel";
 import { confirmDeleteScreen } from "./screenActions";
 import { BUTTON_CLASS, CopyButton, PRIMARY_BUTTON_CLASS, SECTION_TITLE_CLASS, StatusChip, STOP_BUTTON_CLASS, Toggle } from "./screenParts";
 
@@ -206,9 +207,9 @@ function setBlanked(lumen: UseLumen, screenId: string, blanked: boolean) {
 }
 
 function BlankToggle({ lumen, screen }: { lumen: UseLumen; screen: StageScreen }) {
-  const overlay = isOverlay(screen);
+  const overlay = isObsSource(screen);
   const title = overlay
-    ? (screen.blanked ? "Show the words on the stream again" : "Take the words off the stream")
+    ? (screen.blanked ? "Show it on the stream again" : "Take it off the stream")
     : (screen.blanked ? "Show this screen's content again" : "Show plain black on this screen without closing it");
   return (
     <button
@@ -347,6 +348,7 @@ function StageScreenPanel({ lumen, screen, actions }: { lumen: UseLumen; screen:
   };
 
   const overlay = isOverlay(screen);
+  const slideSource = isSlideSource(screen);
   const presets = overlay ? OVERLAY_PRESETS : STAGE_PRESETS;
   const applyPreset = (presetId: string) => {
     const preset = presets.find((entry) => entry.id === presetId);
@@ -370,7 +372,7 @@ function StageScreenPanel({ lumen, screen, actions }: { lumen: UseLumen; screen:
           aria-label="Screen name"
           className="flex-1 min-w-40 h-8 px-3 rounded-2 border border-border bg-panel2 text-[13px] font-semibold outline-none focus:border-accent"
         />
-        <select
+        {!slideSource && <select
           value=""
           onChange={(changeEvent) => applyPreset(changeEvent.target.value)}
           aria-label="Start from a layout"
@@ -378,8 +380,8 @@ function StageScreenPanel({ lumen, screen, actions }: { lumen: UseLumen; screen:
         >
           <option value="" disabled>Start from a layout…</option>
           {presets.map((preset) => <option key={preset.id} value={preset.id}>{preset.label}</option>)}
-        </select>
-        {!overlay && (
+        </select>}
+        {!overlay && !slideSource && (
           <label className="flex items-center gap-1.5 text-[12px] text-muted">
             Background
             <input
@@ -400,9 +402,11 @@ function StageScreenPanel({ lumen, screen, actions }: { lumen: UseLumen; screen:
         </button>
       </div>
 
-      <StageDesigner key={"designer-" + screen.id} screen={screen} stageState={stageState} onChange={updateScreen} />
+      {slideSource ? (
+        <SlideSourcePanel lumen={lumen} screen={screen} />
+      ) : <StageDesigner key={"designer-" + screen.id} screen={screen} stageState={stageState} onChange={updateScreen} />}
 
-      {overlay ? (
+      {slideSource ? null : overlay ? (
         <>
           <OverlayStyleSettings lumen={lumen} screen={screen} />
           <OverlayOutputBar key={screen.id} lumen={lumen} screen={screen} />
@@ -598,15 +602,17 @@ function Overview({ lumen, actions }: { lumen: UseLumen; actions: ReturnType<typ
         )}
       />
       {state.stageScreens.map((screen) => {
-        if (isOverlay(screen)) {
+        if (isObsSource(screen)) {
           return (
             <ScreenCard
               key={screen.id}
               title={screen.name}
-              kind="Livestream"
+              kind={isSlideSource(screen) ? "Livestream slide" : "Livestream"}
               status={overlayStatus(screen.id, remoteStatus.stageScreens, screen.blanked)}
               onOpen={() => patch({ screensView: screen.id })}
-              preview={<StagePreview screen={screen} stageState={stageState} />}
+              preview={isSlideSource(screen)
+                ? <SlideSourcePreview lumen={lumen} screen={screen} />
+                : <StagePreview screen={screen} stageState={stageState} />}
               actions={<BlankToggle lumen={lumen} screen={screen} />}
             />
           );
@@ -672,6 +678,7 @@ export function ScreensMain({ lumen }: { lumen: UseLumen }) {
         <span className="text-[12.5px] text-muted">
           {view === "audience" ? "What the congregation sees."
             : stageScreen && isOverlay(stageScreen) ? "Words for your livestream, on a see-through background. Drag the pieces, then add it to OBS below."
+            : stageScreen && isSlideSource(stageScreen) ? "The whole slide for your livestream, to place beside the camera in OBS."
             : view === "stage" ? "Drag the pieces, then choose where it shows below." : "Live view of every screen."}
         </span>
       </div>
