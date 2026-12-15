@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   createStageScreen, defaultElement, moveElement, OVERLAY_ELEMENT_KINDS, OVERLAY_PRESETS, overlayContentOf, resizeElement, STAGE_PRESETS,
 } from "./stageLayout.ts";
-import { buildStageState, nextEntryTitle } from "./stageSnapshot.ts";
+import { buildStageState, nextEntryTitle, toStageSlide } from "./stageSnapshot.ts";
 import { chordPieces } from "./chordPieces.ts";
 
 test("moving keeps the box on the canvas", () => {
@@ -87,7 +87,7 @@ test("no piece covers another in the ready-made layouts", () => {
 test("overlay layouts keep song pieces apart and Bible pieces apart, and never use team pieces", () => {
   for (const preset of OVERLAY_PRESETS) {
     const elements = preset.elements();
-    for (const content of ["song", "bible"] as const) {
+    for (const content of ["song", "bible", "sermon"] as const) {
       const shown = elements.filter((element) => [null, content].includes(overlayContentOf(element.kind)));
       shown.forEach((first, firstIndex) => {
         for (const second of shown.slice(firstIndex + 1)) {
@@ -99,4 +99,22 @@ test("overlay layouts keep song pieces apart and Bible pieces apart, and never u
     }
     assert.ok(elements.every((element) => OVERLAY_ELEMENT_KINDS.includes(element.kind) && !element.chords), preset.id);
   }
+});
+
+test("a designed slide's lines carry each word's color from its box and runs, without blank marks", () => {
+  const boxes = [
+    { id: "b", text: "Point two", x: 5, y: 60, w: 90, h: 10, fontSize: 5, align: "center" as const, color: "#ffffff" },
+    {
+      id: "a", text: "Grace [[wins]]\nAlways", x: 5, y: 10, w: 90, h: 20, fontSize: 8, align: "center" as const, color: "#ffffff",
+      runs: [{ start: 0, end: 5, color: "#facc15" }],
+    },
+  ];
+  const slide = { label: "1", lines: ["Grace wins", "Always", "Point two"], slideNumber: 1, caption: "", textBoxes: boxes };
+  assert.deepEqual(toStageSlide(slide, 0)?.lines.map((line) => line.spans), [
+    [{ text: "Grace", color: "#facc15" }, { text: " wins", color: "#ffffff" }],
+    [{ text: "Always", color: "#ffffff" }],
+    [{ text: "Point two", color: "#ffffff" }],
+  ]);
+  const mismatched = toStageSlide({ ...slide, lines: ["Something else"] }, 0);
+  assert.equal(mismatched?.lines[0].spans, undefined);
 });

@@ -3,9 +3,11 @@ import type { Slide } from "../lumenState";
 import { transposeChord, type ChordMark } from "../song/chords.ts";
 import { transposeKey } from "../song/transpose.ts";
 import { lineupItemTitle } from "../song/lineupItems.ts";
+import { coloredLinesFromTextBoxes, type ColoredSpan } from "../sermons/slideDesign.ts";
 import type { StageTimer } from "./stageTimer.ts";
 
-export type StageLine = { text: string; chords: ChordMark[] };
+// spans: a designed slide's line in its own colors; only livestream overlays that keep the slide's colors use them.
+export type StageLine = { text: string; chords: ChordMark[]; spans?: ColoredSpan[] };
 export type StageSlide = { label: string; lines: StageLine[] };
 export type StageContentKind = "song" | "bible" | "sermon";
 
@@ -25,13 +27,24 @@ export type StageState = {
   contentKind: StageContentKind;
 };
 
+// A designed slide's colored lines, when they match its lines word for word.
+function coloredLinesOf(slide: Slide): ColoredSpan[][] | null {
+  if (!slide.textBoxes?.length) return null;
+  const colored = coloredLinesFromTextBoxes(slide.textBoxes);
+  const matches = colored.length === slide.lines.length
+    && colored.every((spans, lineIndex) => spans.map((span) => span.text).join("") === slide.lines[lineIndex]);
+  return matches ? colored : null;
+}
+
 export function toStageSlide(slide: Slide | undefined, semitones: number): StageSlide | null {
   if (!slide) return null;
+  const colored = coloredLinesOf(slide);
   return {
     label: slide.label,
     lines: slide.lines.map((text, lineIndex) => ({
       text,
       chords: (slide.lineChords?.[lineIndex] ?? []).map((mark) => ({ at: mark.at, chord: transposeChord(mark.chord, semitones) })),
+      ...(colored ? { spans: colored[lineIndex] } : {}),
     })),
   };
 }

@@ -15,12 +15,19 @@ const MAX_SCREENS = 8;
 const MAX_CLIENTS_PER_SCREEN = 24;
 const ELEMENT_KINDS = new Set([
   "currentLyrics", "nextLyrics", "section", "nextSection", "songInfo", "nextSong", "clock", "timer", "message", "notes",
-  "verse", "reference",
+  "verse", "reference", "sermonText", "sermonTitle",
 ]);
 // Livestream overlays show only stream-safe pieces: never chords, notes or messages to the team.
-// Songs show in the lyrics and title pieces, Bible verses in the verse and reference pieces, which only overlays have.
-const OVERLAY_KINDS = new Set(["currentLyrics", "section", "songInfo", "verse", "reference"]);
-const OVERLAY_ONLY_KINDS = new Set(["verse", "reference"]);
+// Songs, Bible verses and sermons each show in their own words and title pieces; only overlays have the Bible and sermon ones.
+const OVERLAY_KINDS = new Set(["currentLyrics", "section", "songInfo", "verse", "reference", "sermonText", "sermonTitle"]);
+const OVERLAY_ONLY_KINDS = new Set(["verse", "reference", "sermonText", "sermonTitle"]);
+const PIECES_FOR = {
+  song: { words: "currentLyrics", title: "songInfo" },
+  bible: { words: "verse", title: "reference" },
+  sermon: { words: "sermonText", title: "sermonTitle" },
+};
+// A color a slide's words may carry to an overlay.
+const SPAN_COLOR_PATTERN = /^#[0-9a-f]{3,8}$/i;
 const OVERLAY_FONTS = new Set(["sans", "serif", "rounded", "condensed"]);
 const ALIGNS = new Set(["left", "center", "right"]);
 const COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
@@ -41,7 +48,6 @@ function sanitizeOverlay(input) {
     shadow: overlay.shadow !== false,
     outline: overlay.outline === true,
     fadeMs: Math.round(clampNumber(overlay.fadeMs, 0, 2000, 300)),
-    showSermons: overlay.showSermons === true,
   };
 }
 
@@ -60,6 +66,7 @@ function sanitizeElement(input, isOverlay) {
     color: typeof input.color === "string" && COLOR_PATTERN.test(input.color) ? input.color : "#ffffff",
     chords: !isOverlay && input.chords === true,
     ...(box ? { box } : {}),
+    ...(isOverlay && input.kind === "sermonText" && input.slideColors === true ? { slideColors: true } : {}),
   };
 }
 
@@ -94,23 +101,36 @@ function sanitizeScreens(input) {
   return screens;
 }
 
-// A slide for one screen: nothing when no piece shows it, and no chords unless its lyrics piece shows them.
+// The colored spans of a line, when the piece keeps the slide's colors and they're well formed.
+function spansFor(line, lyricsPiece) {
+  if (!lyricsPiece?.slideColors || !Array.isArray(line.spans)) return null;
+  const spans = line.spans.filter((span) => typeof span?.text === "string" && SPAN_COLOR_PATTERN.test(span?.color));
+  return spans.length === line.spans.length ? spans.map((span) => ({ text: span.text, color: span.color })) : null;
+}
+
+// A slide for one screen: nothing when no piece shows it, no chords unless its lyrics piece shows them, colors only where kept.
 function slideForScreen(slide, lyricsPiece, sectionShown) {
   if (!slide || (!lyricsPiece && !sectionShown)) return null;
-  if (lyricsPiece?.chords || !Array.isArray(slide.lines)) return slide;
-  return { ...slide, lines: slide.lines.map((line) => ({ ...line, chords: [] })) };
+  if (!Array.isArray(slide.lines)) return slide;
+  return {
+    ...slide,
+    lines: slide.lines.map((line) => {
+      const spans = spansFor(line, lyricsPiece);
+      return { text: line.text, chords: lyricsPiece?.chords ? line.chords : [], ...(spans ? { spans } : {}) };
+    }),
+  };
 }
 
 // An overlay's state: the words on screen and their title, for the song or Bible pieces; empty while the screen is cleared.
 function overlayPayload(state, screen) {
   const pieces = new Map(screen.elements.map((element) => [element.kind, element]));
-  const hidden = state.hidden === true || screen.blanked
-    || (state.contentKind === "sermon" && !screen.overlay.showSermons);
-  const bible = state.contentKind === "bible";
+  const hidden = state.hidden === true || !!screen.blanked;
+  const contentKind = PIECES_FOR[state.contentKind] ? state.contentKind : "song";
+  const { words, title } = PIECES_FOR[contentKind];
   return {
-    current: hidden ? null : slideForScreen(state.current, pieces.get(bible ? "verse" : "currentLyrics"), pieces.has("section")),
-    songTitle: !hidden && pieces.has(bible ? "reference" : "songInfo") ? state.songTitle : "",
-    contentKind: bible ? "bible" : "song",
+    current: hidden ? null : slideForScreen(state.current, pieces.get(words), pieces.has("section")),
+    songTitle: !hidden && pieces.has(title) ? state.songTitle : "",
+    contentKind,
     hidden,
   };
 }

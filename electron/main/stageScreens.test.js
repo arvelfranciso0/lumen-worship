@@ -193,7 +193,7 @@ test("a screen is sent only what its pieces show", () => {
 
 const overlayScreen = (overrides = {}) => screen({
   id: "0e0e0e", kind: "overlay", name: "Livestream",
-  overlay: { font: "serif", shadow: true, outline: true, fadeMs: 300, showSermons: false },
+  overlay: { font: "serif", shadow: true, outline: true, fadeMs: 300 },
   elements: [
     { kind: "currentLyrics", x: 8, y: 76, w: 84, h: 18, fontSize: 5.5, align: "center", color: "#ffffff", chords: true, box: { color: "#000000", opacity: 0.6 } },
     { kind: "songInfo", x: 8, y: 70, w: 40, h: 5, fontSize: 3, align: "left", color: "#ffffff", box: { color: "red", opacity: 1 } },
@@ -221,7 +221,7 @@ function openOverlay(hub, state, overrides) {
 test("an overlay keeps only stream-safe pieces, without chords, and its settings", () => {
   const [clean] = sanitizeScreens([overlayScreen({ overlay: { font: "comic", fadeMs: 99999 } })]);
   assert.equal(clean.kind, "overlay");
-  assert.deepEqual(clean.overlay, { font: "sans", shadow: true, outline: false, fadeMs: 2000, showSermons: false });
+  assert.deepEqual(clean.overlay, { font: "sans", shadow: true, outline: false, fadeMs: 2000 });
   assert.deepEqual(clean.elements.map((element) => element.kind), ["currentLyrics", "songInfo", "verse"]);
   assert.equal(clean.elements[0].chords, false);
   assert.deepEqual(clean.elements[0].box, { color: "#000000", opacity: 0.6 });
@@ -231,7 +231,7 @@ test("an overlay keeps only stream-safe pieces, without chords, and its settings
   assert.deepEqual(stage.elements, []);
 });
 
-test("an overlay is sent the words and title only, and nothing while hidden, blanked or on a sermon", () => {
+test("an overlay is sent the words and title only, and nothing while hidden or blanked", () => {
   const sent = openOverlay(makeHub(), LIVE).events;
   assert.equal(sent[0].data.kind, "overlay");
   assert.deepEqual(sent.at(-1).data, {
@@ -247,11 +247,8 @@ test("an overlay is sent the words and title only, and nothing while hidden, bla
   const empty = { current: null, songTitle: "", contentKind: "song", hidden: true };
   assert.deepEqual(openOverlay(makeHub(), { ...LIVE, hidden: true }).events.at(-1).data, empty);
   assert.deepEqual(openOverlay(makeHub(), LIVE, { blanked: true }).events.at(-1).data, empty);
-  assert.deepEqual(openOverlay(makeHub(), { ...LIVE, contentKind: "sermon" }).events.at(-1).data, empty);
-  const sermonShown = openOverlay(makeHub(), { ...LIVE, contentKind: "sermon" }, {
-    overlay: { font: "sans", shadow: true, outline: false, fadeMs: 0, showSermons: true },
-  });
-  assert.equal(sermonShown.events.at(-1).data.hidden, false);
+  const sermonWithoutPieces = openOverlay(makeHub(), { ...LIVE, contentKind: "sermon" }).events.at(-1).data;
+  assert.deepEqual([sermonWithoutPieces.current, sermonWithoutPieces.songTitle], [null, ""]);
 });
 
 test("OBS on this computer counts as connected to an overlay", () => {
@@ -261,4 +258,33 @@ test("OBS on this computer counts as connected to an overlay", () => {
   assert.equal(hub.hasOverlays(), true);
   hub.setScreens([screen()]);
   assert.equal(hub.hasOverlays(), false);
+});
+
+test("sermon words go to the sermon pieces, keeping the slide's colors only where the piece asks for them", () => {
+  const coloredLine = { text: "Grace wins", chords: [], spans: [{ text: "Grace ", color: "#facc15" }, { text: "wins", color: "#fff" }] };
+  const sermon = { ...LIVE, contentKind: "sermon", songTitle: "Sunday", current: { label: "1", lines: [coloredLine] } };
+  const sermonPieces = (slideColors) => [
+    { kind: "sermonText", x: 8, y: 76, w: 84, h: 18, fontSize: 5, align: "center", color: "#ffffff", slideColors },
+    { kind: "sermonTitle", x: 8, y: 70, w: 40, h: 5, fontSize: 3, align: "left", color: "#ffffff" },
+  ];
+
+  const kept = openOverlay(makeHub(), sermon, { elements: sermonPieces(true) }).events.at(-1).data;
+  assert.equal(kept.contentKind, "sermon");
+  assert.equal(kept.songTitle, "Sunday");
+  assert.deepEqual(kept.current.lines, [coloredLine]);
+
+  const plain = openOverlay(makeHub(), sermon, { elements: sermonPieces(false) }).events.at(-1).data;
+  assert.deepEqual(plain.current.lines, [{ text: "Grace wins", chords: [] }]);
+
+  const badColor = { ...sermon, current: { label: "1", lines: [{ ...coloredLine, spans: [{ text: "Grace wins", color: "red;x" }] }] } };
+  assert.equal(openOverlay(makeHub(), badColor, { elements: sermonPieces(true) }).events.at(-1).data.current.lines[0].spans, undefined);
+
+  const [stage] = sanitizeScreens([screen({ elements: [{ kind: "currentLyrics", x: 1, y: 1, w: 10, h: 10, slideColors: true }] })]);
+  assert.equal("slideColors" in stage.elements[0], false);
+  const hub = makeHub();
+  hub.setScreens([screen()]);
+  hub.pushState(sermon);
+  const stagePage = fakeResponse();
+  hub.handleRequest({ method: "GET" }, eventsUrl("abc123", KEY), "/stage/events", stagePage);
+  assert.equal(stagePage.events.at(-1).data.current.lines[0].spans, undefined);
 });

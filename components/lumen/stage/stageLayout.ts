@@ -2,7 +2,7 @@
 
 export type StageElementKind =
   | "currentLyrics" | "nextLyrics" | "section" | "nextSection" | "songInfo" | "nextSong" | "clock" | "timer" | "message" | "notes"
-  | "verse" | "reference";
+  | "verse" | "reference" | "sermonText" | "sermonTitle";
 
 export type StageAlign = "left" | "center" | "right";
 
@@ -20,6 +20,8 @@ export type StageElement = {
   chords?: boolean;
   // Overlays only: a coloured bar behind the words.
   box?: OverlayBox | null;
+  // Sermon text only: each word keeps its color from the slide instead of `color`.
+  slideColors?: boolean;
 };
 
 export type OverlayBox = { color: string; opacity: number };
@@ -32,8 +34,6 @@ export type OverlaySettings = {
   shadow: boolean;
   outline: boolean;
   fadeMs: number;
-  // Sermon slides' words show too; off by default, as sermons usually go to the stream as a picture.
-  showSermons: boolean;
 };
 
 export type StageScreen = {
@@ -68,20 +68,21 @@ export const OVERLAY_FONTS: { id: OverlayFont; label: string; stack: string }[] 
 // Grey squares that stand for a transparent picture, behind a livestream overlay.
 export const TRANSPARENT_BACKGROUND = "repeating-conic-gradient(#3a3a41 0% 25%, #2b2b31 0% 50%) 0 0 / 16px 16px";
 
-export const DEFAULT_OVERLAY_SETTINGS: OverlaySettings = { font: "sans", shadow: true, outline: false, fadeMs: 300, showSermons: false };
+export const DEFAULT_OVERLAY_SETTINGS: OverlaySettings = { font: "sans", shadow: true, outline: false, fadeMs: 300 };
 
-// Pieces a livestream overlay can show, nothing meant only for the team: songs' pieces, Bible pieces, and ones for both.
-export type OverlayContent = "song" | "bible";
+// Pieces a livestream overlay can show, nothing meant only for the team: each kind of content has its own, Section shows for all.
+export type OverlayContent = "song" | "bible" | "sermon";
 export const OVERLAY_PIECE_GROUPS: { content: OverlayContent | null; label: string; kinds: StageElementKind[] }[] = [
   { content: "song", label: "Songs", kinds: ["currentLyrics", "songInfo"] },
   { content: "bible", label: "Bible", kinds: ["verse", "reference"] },
-  { content: null, label: "Both", kinds: ["section"] },
+  { content: "sermon", label: "Sermons", kinds: ["sermonText", "sermonTitle"] },
+  { content: null, label: "All", kinds: ["section"] },
 ];
 export const OVERLAY_ELEMENT_KINDS: StageElementKind[] = OVERLAY_PIECE_GROUPS.flatMap((group) => group.kinds);
 // Pieces only overlays have.
-export const OVERLAY_ONLY_KINDS: StageElementKind[] = ["verse", "reference"];
+export const OVERLAY_ONLY_KINDS: StageElementKind[] = ["verse", "reference", "sermonText", "sermonTitle"];
 
-// Whether a piece shows for songs, the Bible, or (null) both.
+// Whether a piece shows for songs, the Bible, sermons, or (null) all of them.
 export function overlayContentOf(kind: StageElementKind): OverlayContent | null {
   return OVERLAY_PIECE_GROUPS.find((group) => group.kinds.includes(kind))?.content ?? null;
 }
@@ -116,6 +117,11 @@ export const STAGE_ELEMENT_CATALOG: { kind: StageElementKind; label: string; sam
     defaults: { x: 8, y: 76, w: 84, h: 18, fontSize: 5, align: "center", color: "#ffffff" },
   },
   { kind: "reference", label: "Bible reference", sample: "John 3:16", defaults: { x: 8, y: 70, w: 40, h: 5.5, fontSize: 3.2, align: "left", color: "#ffffff" } },
+  {
+    kind: "sermonText", label: "Sermon text", sample: "Grace changes everything",
+    defaults: { x: 8, y: 76, w: 84, h: 18, fontSize: 5, align: "center", color: "#ffffff", slideColors: true },
+  },
+  { kind: "sermonTitle", label: "Sermon title", sample: "Sunday sermon", defaults: { x: 8, y: 70, w: 40, h: 5.5, fontSize: 3.2, align: "left", color: "#ffffff" } },
 ];
 
 export function elementLabel(kind: StageElementKind, overlay = false): string {
@@ -157,6 +163,11 @@ export function overlayElement(kind: StageElementKind, place: Partial<StageEleme
   return { ...defaultElement(kind), color: "#ffffff", chords: false, ...place };
 }
 
+// The sermon pieces placed like the song pieces of a layout.
+function sermonPieces(textPlace: Partial<StageElement>, titlePlace: Partial<StageElement>): StageElement[] {
+  return [overlayElement("sermonText", textPlace), overlayElement("sermonTitle", titlePlace)];
+}
+
 const TITLE_BAR: OverlayBox = { color: "#000000", opacity: 0.75 };
 
 // Song and Bible pieces may share a place: only one of them shows at a time.
@@ -168,6 +179,10 @@ export const OVERLAY_PRESETS: { id: string; label: string; description: string; 
       overlayElement("songInfo", { x: 8, y: 70, w: 40, h: 5.5, fontSize: 3.2, align: "left", box: TITLE_BAR }),
       overlayElement("verse", { x: 8, y: 76, w: 84, h: 18, fontSize: 5, align: "center", box: OVERLAY_BAR }),
       overlayElement("reference", { x: 8, y: 70, w: 40, h: 5.5, fontSize: 3.2, align: "left", box: TITLE_BAR }),
+      ...sermonPieces(
+        { x: 8, y: 76, w: 84, h: 18, fontSize: 5, align: "center", box: OVERLAY_BAR },
+        { x: 8, y: 70, w: 40, h: 5.5, fontSize: 3.2, align: "left", box: TITLE_BAR },
+      ),
     ],
   },
   {
@@ -176,6 +191,7 @@ export const OVERLAY_PRESETS: { id: string; label: string; description: string; 
       overlayElement("currentLyrics", { x: 6, y: 10, w: 88, h: 80, fontSize: 9, align: "center" }),
       overlayElement("verse", { x: 6, y: 10, w: 88, h: 70, fontSize: 7, align: "center" }),
       overlayElement("reference", { x: 6, y: 82, w: 88, h: 8, fontSize: 4, align: "center" }),
+      ...sermonPieces({ x: 6, y: 10, w: 88, h: 70, fontSize: 7, align: "center" }, { x: 6, y: 82, w: 88, h: 8, fontSize: 4, align: "center" }),
     ],
   },
 ];

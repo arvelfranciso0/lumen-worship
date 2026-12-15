@@ -29,7 +29,7 @@ function SettingRow({ label, hint, children }: { label: string; hint?: string; c
   );
 }
 
-// How an overlay's words look on the stream: font, shadow, outline, fade, and whether sermon text shows.
+// How an overlay's words look on the stream: font, shadow, outline and fade.
 export function OverlayStyleSettings({ lumen, screen }: { lumen: UseLumen; screen: StageScreen }) {
   const settings = screen.overlay ?? DEFAULT_OVERLAY_SETTINGS;
   const change = (changes: Partial<OverlaySettings>) => updateScreen(lumen, screen.id, (current) => ({
@@ -75,9 +75,6 @@ export function OverlayStyleSettings({ lumen, screen }: { lumen: UseLumen; scree
             aria-label="Fade length"
             className="w-36 accent-accent"
           />
-        </SettingRow>
-        <SettingRow label="Sermon text" hint="Shows the words of sermon slides too, without their design">
-          <Toggle on={settings.showSermons} onToggle={() => change({ showSermons: !settings.showSermons })} label="Show sermon text" />
         </SettingRow>
       </div>
     </section>

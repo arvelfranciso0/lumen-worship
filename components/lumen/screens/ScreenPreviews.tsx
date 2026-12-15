@@ -60,7 +60,7 @@ export function AudiencePreview({ lumen, children, showIdle = false }: { lumen: 
 
 // Whether a livestream overlay shows nothing right now; matches overlayPayload in electron/main/stageScreens.js.
 function overlayIsEmpty(screen: StageScreen, stageState: StageState): boolean {
-  return stageState.hidden || !!screen.blanked || (stageState.contentKind === "sermon" && !screen.overlay?.showSermons);
+  return stageState.hidden || !!screen.blanked;
 }
 
 // A stage screen's layout filled with what is live now; an overlay shows only what reaches the stream.

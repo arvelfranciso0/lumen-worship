@@ -9,7 +9,14 @@ import {
 import type { StageLine, StageSlide, StageState } from "./stageSnapshot";
 import { TIMER_TONE_COLORS, type TimerTone } from "./stageTimer";
 
-function LyricLine({ line, withChords }: { line: StageLine; withChords: boolean }) {
+function LyricLine({ line, withChords, slideColors }: { line: StageLine; withChords: boolean; slideColors: boolean }) {
+  if (slideColors && line.spans?.length) {
+    return (
+      <div className="min-h-[1.18em]">
+        {line.spans.map((span, spanIndex) => <span key={spanIndex} style={{ color: span.color }}>{span.text}</span>)}
+      </div>
+    );
+  }
   if (!withChords || line.chords.length === 0) return <div className="min-h-[1.18em]">{line.text || " "}</div>;
   // Groups words between spaces so a line only wraps at spaces, as on the stage page.
   const groups: { chord: string; text: string }[][] = [[]];
@@ -38,9 +45,9 @@ function LyricLine({ line, withChords }: { line: StageLine; withChords: boolean 
   );
 }
 
-function Lyrics({ slide, withChords }: { slide: StageSlide | null; withChords: boolean }) {
+function Lyrics({ slide, withChords, slideColors = false }: { slide: StageSlide | null; withChords: boolean; slideColors?: boolean }) {
   if (!slide) return null;
-  return <>{slide.lines.map((line, lineIndex) => <LyricLine key={lineIndex} line={line} withChords={withChords} />)}</>;
+  return <>{slide.lines.map((line, lineIndex) => <LyricLine key={lineIndex} line={line} withChords={withChords} slideColors={slideColors} />)}</>;
 }
 
 const SAMPLE_SLIDE: StageSlide = {
@@ -55,6 +62,15 @@ const SAMPLE_VERSE: StageSlide = {
   label: "v16", lines: [{ text: "For God so loved the world, that he gave his only begotten Son", chords: [] }],
 };
 
+const SAMPLE_SERMON: StageSlide = {
+  label: "1", lines: [{
+    text: "Grace changes everything", chords: [],
+    spans: [{ text: "Grace ", color: "#facc15" }, { text: "changes everything", color: "#ffffff" }],
+  }],
+};
+
+const SAMPLE_LYRICS: Partial<Record<StageElement["kind"], StageSlide>> = { verse: SAMPLE_VERSE, sermonText: SAMPLE_SERMON };
+
 // Text for a simple piece, or null for the lyric pieces.
 function textFor(element: StageElement, state: StageState, clock: string, timerText: string): string | null {
   switch (element.kind) {
@@ -66,7 +82,8 @@ function textFor(element: StageElement, state: StageState, clock: string, timerT
     case "timer": return timerText;
     case "message": return state.message;
     case "notes": return state.notes;
-    case "reference": return state.songTitle;
+    case "reference":
+    case "sermonTitle": return state.songTitle;
     default: return null;
   }
 }
@@ -92,10 +109,10 @@ export const StageElementView = memo(function StageElementView({
   const boxRef = useRef<HTMLDivElement>(null);
   // On an overlay, song pieces stay empty during a verse and Bible pieces during a song.
   const pieceContent = overlay ? overlayContentOf(element.kind) : null;
-  const otherContent = !!pieceContent && pieceContent !== (state.contentKind === "bible" ? "bible" : "song");
+  const otherContent = !!pieceContent && pieceContent !== state.contentKind;
   const liveText = otherContent ? "" : textFor(element, state, clock, timerText);
   const color = element.kind === "timer" && timerTone !== "normal" ? TIMER_TONE_COLORS[timerTone] : element.color;
-  const isLyrics = element.kind === "currentLyrics" || element.kind === "nextLyrics" || element.kind === "verse";
+  const isLyrics = element.kind === "currentLyrics" || element.kind === "nextLyrics" || element.kind === "verse" || element.kind === "sermonText";
   const lyricSlide = otherContent ? null : element.kind === "nextLyrics" ? state.next : isLyrics ? state.current : null;
   const isEmpty = isLyrics ? !lyricSlide || lyricSlide.lines.every((line) => !line.text && line.chords.length === 0) : !liveText;
   const sample = STAGE_ELEMENT_CATALOG.find((entry) => entry.kind === element.kind)?.sample ?? "";
@@ -129,7 +146,13 @@ export const StageElementView = memo(function StageElementView({
       }}
     >
       {isLyrics
-        ? <Lyrics slide={isEmpty ? (element.kind === "verse" ? SAMPLE_VERSE : SAMPLE_SLIDE) : lyricSlide} withChords={!!element.chords} />
+        ? (
+          <Lyrics
+            slide={isEmpty ? SAMPLE_LYRICS[element.kind] ?? SAMPLE_SLIDE : lyricSlide}
+            withChords={!!element.chords}
+            slideColors={!!element.slideColors}
+          />
+        )
         : isEmpty ? sample : liveText}
     </div>
   );

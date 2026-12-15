@@ -68,8 +68,17 @@
     return node;
   }
 
-  // One lyric line; with chords, words are grouped so a line only wraps at spaces.
+  // One lyric line; with chords, words are grouped so a line only wraps at spaces; spans keep a designed slide's colors.
   function renderLine(line, withChords) {
+    if (Array.isArray(line.spans) && line.spans.length > 0) {
+      const lineNode = makeElement("div", "line");
+      for (const span of line.spans) {
+        const spanNode = makeElement("span", "", span.text);
+        spanNode.style.color = span.color;
+        lineNode.appendChild(spanNode);
+      }
+      return lineNode;
+    }
     const chords = withChords ? line.chords : [];
     if (chords.length === 0) return makeElement("div", "line", line.text || " ");
     const lineNode = makeElement("div", "line with-chords");
@@ -144,8 +153,10 @@
       case "timer": fillTimer(node, element); break;
       case "message": node.textContent = state ? state.message : ""; break;
       case "notes": node.textContent = state ? state.notes : ""; break;
-      case "verse": renderLyrics(node, current, false); break;
-      case "reference": node.textContent = state ? state.songTitle : ""; break;
+      case "verse":
+      case "sermonText": renderLyrics(node, current, false); break;
+      case "reference":
+      case "sermonTitle": node.textContent = state ? state.songTitle : ""; break;
     }
   }
 
@@ -177,13 +188,19 @@
     return "rgba(" + (value >> 16) + ", " + ((value >> 8) & 255) + ", " + (value & 255) + ", " + opacity + ")";
   }
 
-  // An overlay piece with nothing to say, or for the other kind of content, is left out so its bar doesn't show on the stream.
+  // Which content each overlay piece is for; keep in step with OVERLAY_PIECE_GROUPS in components/lumen/stage/stageLayout.ts.
+  const PIECE_CONTENT = {
+    currentLyrics: "song", songInfo: "song", verse: "bible", reference: "bible", sermonText: "sermon", sermonTitle: "sermon",
+  };
+  const WORD_PIECES = new Set(["currentLyrics", "verse", "sermonText"]);
+
+  // An overlay piece with nothing to say, or for another kind of content, is left out so its bar doesn't show on the stream.
   function overlayPieceEmpty(element) {
     const current = state && state.current;
-    const bible = !!state && state.contentKind === "bible";
-    const forBible = element.kind === "verse" || element.kind === "reference";
-    if (element.kind !== "section" && forBible !== bible) return true;
-    if (element.kind === "currentLyrics" || element.kind === "verse") return !current || current.lines.every((line) => !line.text.trim());
+    const content = PIECE_CONTENT[element.kind];
+    // A Lumen that doesn't say what is live is showing a song.
+    if (content && content !== ((state && state.contentKind) || "song")) return true;
+    if (WORD_PIECES.has(element.kind)) return !current || current.lines.every((line) => !line.text.trim());
     if (element.kind === "section") return !current || !current.label;
     return !(state && state.songTitle);
   }

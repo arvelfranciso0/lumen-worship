@@ -22,6 +22,8 @@ const PANEL_LABEL_CLASS = "text-[11px] font-semibold tracking-[.08em] uppercase 
 
 const DEFAULT_BAR = { color: "#000000", opacity: 0.6 };
 
+const PREVIEW_LABELS: Record<OverlayContent, string> = { song: "Song", bible: "Bible verse", sermon: "Sermon" };
+
 // Whether an overlay piece shows on the canvas while previewing the given content.
 function onCanvasFor(kind: StageElementKind, content: OverlayContent) {
   const pieceContent = overlayContentOf(kind);
@@ -88,7 +90,7 @@ export function StageDesigner({
   const overlay = isOverlay(screen) ? screen.overlay ?? DEFAULT_OVERLAY_SETTINGS : undefined;
   const labelOf = (kind: StageElementKind) => elementLabel(kind, !!overlay);
   // An overlay's canvas shows the song pieces or the Bible pieces, which may share a place.
-  const [previewContent, setPreviewContent] = useState<OverlayContent>(stageState.contentKind === "bible" ? "bible" : "song");
+  const [previewContent, setPreviewContent] = useState<OverlayContent>(stageState.contentKind);
   const pieceGroups = overlay
     ? OVERLAY_PIECE_GROUPS.map((group) => ({ label: group.label, kinds: group.kinds }))
     : [{ label: "", kinds: STAGE_ELEMENT_CATALOG.map((entry) => entry.kind).filter((kind) => !OVERLAY_ONLY_KINDS.includes(kind)) }];
@@ -190,7 +192,7 @@ export function StageDesigner({
           </div>
           {overlay && (
             <div role="group" aria-label="Pieces to show" className="flex gap-1 p-0.75 rounded-2.25 border border-border bg-panel2 flex-none">
-              {(["song", "bible"] as const).map((content) => (
+              {(["song", "bible", "sermon"] as const).map((content) => (
                 <button
                   key={content}
                   onClick={() => {
@@ -203,7 +205,7 @@ export function StageDesigner({
                     previewContent === content ? "bg-accent-soft text-accent font-semibold" : "bg-transparent text-muted hover:text-text"
                   )}
                 >
-                  {content === "song" ? "Song" : "Bible verse"}
+                  {PREVIEW_LABELS[content]}
                 </button>
               ))}
             </div>
@@ -354,6 +356,17 @@ export function StageDesigner({
                 className="w-10 h-7 rounded-1.5 border border-border bg-panel2 p-0.5 cursor-pointer"
               />
             </label>
+            {overlay && selected.kind === "sermonText" && (
+              <label className="flex items-center gap-2 text-[12.5px] cursor-pointer" title="Each word keeps the color it has on the slide">
+                <input
+                  type="checkbox"
+                  checked={!!selected.slideColors}
+                  onChange={() => updateElement(selected.kind, (element) => ({ ...element, slideColors: !element.slideColors }))}
+                  className="accent-accent w-4 h-4"
+                />
+                Use the slide&apos;s text colors
+              </label>
+            )}
             {overlay && <BarSettings element={selected} onChange={(update) => updateElement(selected.kind, update)} />}
             {!overlay && (selected.kind === "currentLyrics" || selected.kind === "nextLyrics") && (
               <label className="flex items-center gap-2 text-[12.5px] cursor-pointer">
