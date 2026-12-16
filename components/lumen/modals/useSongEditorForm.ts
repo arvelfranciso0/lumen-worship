@@ -81,9 +81,13 @@ export function useSongEditorForm(lumen: UseLumen, { keepOpen = false } = {}) {
         tagsText: song.tags.join(", "), ccli: song.ccli || "",
       }, songBaseSections, song.style ?? null);
     } else if (openKey === "create") {
-      reset();
+      load(BLANK_FIELDS, EMPTY_SLIDES, state.newSongStyle);
     }
   }
+  // A template's design is for the one new song it started.
+  useEffect(() => {
+    if (loadedKey === "create" && state.newSongStyle) patch({ newSongStyle: null });
+  }, [loadedKey, state.newSongStyle, patch]);
 
   // Whether anything differs from what was loaded or last saved, including slide edits just flushed.
   const hasChanges = () => draftRef.current !== loaded.draft || fieldsKey !== fieldsKeyOf(loaded.fields);

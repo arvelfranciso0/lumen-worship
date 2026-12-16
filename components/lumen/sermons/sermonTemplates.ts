@@ -221,8 +221,14 @@ function blankSermonSlides(details: SermonDetails, textColor: string): Section[]
   return [titleSlide];
 }
 
+// A built-in template, or one of the user's own (`userTemplates`), by id.
+export function findSermonTemplate(templateId: string | null | undefined, userTemplates: SermonTemplate[] = []): SermonTemplate | undefined {
+  if (!templateId) return undefined;
+  return userTemplates.find((candidate) => candidate.id === templateId) ?? SERMON_TEMPLATES.find((candidate) => candidate.id === templateId);
+}
+
 // The slides a new sermon starts with; null or an unknown template is a blank sermon.
-export function sermonTemplateSlides(templateId: string | null, details: SermonDetails, textColor: string): Section[] {
-  const template = SERMON_TEMPLATES.find((candidate) => candidate.id === templateId);
+export function sermonTemplateSlides(templateId: string | null, details: SermonDetails, textColor: string, userTemplates: SermonTemplate[] = []): Section[] {
+  const template = findSermonTemplate(templateId, userTemplates);
   return template ? template.build(details) : blankSermonSlides(details, textColor);
 }

@@ -17,6 +17,7 @@ import { useSermonEditor, type SermonEditor } from "./useSermonEditor";
 import { setSermonEditorChangesCheck, useSermonEdits } from "./useSermonEdits";
 import { useSlideImport } from "./useSlideImport";
 import { useSermonShortcuts } from "./useSermonShortcuts";
+import { useSaveSermonTemplate } from "./useSaveSermonTemplate";
 import { useTextFieldMenu } from "./useTextFieldMenu";
 import type { UseLumen } from "../useLumen";
 import { SlideRailHeader } from "../workspace/SlideRail";
@@ -49,6 +50,7 @@ function SermonDocument({ lumen, sermon }: { lumen: UseLumen; sermon: Sermon }) 
   const edits = useSermonEdits(lumen, sermon);
   const editor = useSermonEditor(lumen, sermon, display, edits);
   const slideImport = useSlideImport(lumen, editor);
+  const saveTemplate = useSaveSermonTemplate(lumen, editor);
   // Undo and redo go through the unsaved edits first, then the app's history (a Save or a template switch).
   const ownUndo = edits.canUndo || editor.hasPendingEdits;
   const ownRedo = edits.canRedo && !editor.hasPendingEdits;
@@ -100,6 +102,7 @@ function SermonDocument({ lumen, sermon }: { lumen: UseLumen; sermon: Sermon }) 
         lumen={lumen}
         editor={editor}
         slideImport={slideImport}
+        saveTemplate={saveTemplate.control}
         hasVideo={hasVideo}
         paneOpen={paneOpen}
         onTogglePane={() => setPaneOpen(!paneOpen)}
@@ -141,9 +144,10 @@ function SermonDocument({ lumen, sermon }: { lumen: UseLumen; sermon: Sermon }) 
       {lumen.state.sermonRibbonTab === "file" && (
         <SermonBackstage
           lumen={lumen}
-          sermonDocument={{ sermon, editor, onBack: () => lumen.patch({ sermonRibbonTab: "home" }) }}
+          sermonDocument={{ sermon, editor, saveTemplate: saveTemplate.control, onBack: () => lumen.patch({ sermonRibbonTab: "home" }) }}
         />
       )}
+      {saveTemplate.element}
       {fieldMenu.element}
     </div>
   );

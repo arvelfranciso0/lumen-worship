@@ -50,6 +50,7 @@ import { useSongActions } from "./hooks/useSongActions";
 import { useSermonActions } from "./hooks/useSermonActions";
 import { useSermonTransfer } from "./hooks/useSermonTransfer";
 import { useSongTemplates } from "./hooks/useSongTemplates";
+import { useSermonTemplates } from "./hooks/useSermonTemplates";
 import { useSlideEditing } from "./hooks/useSlideEditing";
 import { useLiveHighlighting } from "./hooks/useLiveHighlighting";
 import { useOutputWindow } from "./hooks/useOutputWindow";
@@ -264,13 +265,14 @@ export function useLumen(props: LumenProps = {}) {
     const heldIds = new Set([...clipboardPageIds(), ...undoable.flatMap((sermons) => sermons.flatMap((sermon) => lookIdsOf(sermon.sections)))]);
     const pageIds = slideDesignsToDelete(candidateIds.filter((candidateId) => !heldIds.has(candidateId)), {
       customBackgrounds: state.customBackgrounds, sermons: sermonsAfter, customSongs: state.customSongs,
-      songOverrides: state.songOverrides, lineupSongLooks: state.lineupSongLooks, look: state.look,
+      songOverrides: state.songOverrides, lineupSongLooks: state.lineupSongLooks, look: state.look, sermonTemplates: state.userSermonTemplates,
     });
     pageIds.forEach(deleteBackground);
-  }, [state.customBackgrounds, state.sermons, undoSnapshots, state.customSongs, state.songOverrides, state.lineupSongLooks, state.look, deleteBackground]);
+  }, [state.customBackgrounds, state.sermons, undoSnapshots, state.customSongs, state.songOverrides, state.lineupSongLooks, state.look, state.userSermonTemplates, deleteBackground]);
   const { saveSermon, saveSermonSections, renameSermon, deleteSermon } = useSermonActions(patch, state.sermons, deleteUnusedSlidePages);
   const { exportSermon, readSermonFile, importSermon } = useSermonTransfer(state, patch, saveSermon);
   const songTemplates = useSongTemplates(state, patch);
+  const sermonTemplates = useSermonTemplates(state, patch);
 
   // Highlighting marks the live slide, so it saves into the live song.
   const { saveLyrics: saveLiveLyrics } = useSlideEditing(song, songBaseSections, patch, lineupScope, saveSermonSections);
@@ -737,6 +739,7 @@ export function useLumen(props: LumenProps = {}) {
     setSongMetaOverride, duplicateSongAsReprise,
     sermonSongs, sermonDefaultLook, sermonTextColor, saveSermon, renameSermon, deleteSermon, exportSermon, readSermonFile, importSermon,
     ...songTemplates,
+    ...sermonTemplates,
     askConfirm, closeConfirm,
     duplicateSlide, mergeSlideWithNext, splitSlide, reorderSlides, setSlideLooks, setSlideNote,
     liveCompare, boundaryNextLabel, boundaryPrevLabel, canGoNext, canGoPrev,

@@ -2,7 +2,7 @@
 
 import { useCallback } from "react";
 import type { SongStyle } from "../data";
-import { decodeLineupFile, encodeLineupFile, SONG_TEMPLATE_FILE_EXTENSION, type LineupFileBackground } from "../lineups/lineupFile";
+import { decodeLineupFile, encodeLineupFile, TEMPLATE_FILE_EXTENSION, type LineupFileBackground } from "../lineups/lineupFile";
 import type { LumenState } from "../lumenState";
 import { createTemplateId, planTemplateImport, templateImportMessage, uniqueTemplateName, type UserSongTemplate } from "../song/userTemplates";
 import { holdClose } from "./closeHold";
@@ -45,7 +45,7 @@ export function useSongTemplates(state: LumenState, patch: PatchFn<LumenState>) 
     const safeName = baseName.replace(/[<>:"/\\|?*]/g, " ").replace(/\s+/g, " ").trim() || "Song template";
     downloadBlob(
       encodeLineupFile({ lineups: [], songs: [], sermons: [], looks: {}, backgrounds, songTemplates: templates }),
-      safeName + SONG_TEMPLATE_FILE_EXTENSION,
+      safeName + TEMPLATE_FILE_EXTENSION,
     );
   }, [userSongTemplates, customBackgrounds, backgroundFraming, backgroundDim]);
 

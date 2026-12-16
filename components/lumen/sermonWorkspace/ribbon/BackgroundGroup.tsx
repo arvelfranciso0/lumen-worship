@@ -8,7 +8,7 @@ import { BackgroundMenu } from "../../workspace/BackgroundMenu";
 import { BackgroundIcon } from "../../workspace/ribbonIcons";
 import { BackgroundTile } from "../../workspace/BackgroundTile";
 
-// The slide's background: a gallery, and More for the whole Media library.
+// The selected slides' background: a gallery, and More for the whole Media library.
 export function BackgroundGroup({ lumen, editor }: { lumen: UseLumen; editor: SermonEditor }) {
   const { pickableLooks, allLooks } = lumen;
   const section = editor.section;
@@ -18,7 +18,7 @@ export function BackgroundGroup({ lumen, editor }: { lumen: UseLumen; editor: Se
     ...(ownPage && isCustomBackground(ownPage) && ownPage.forSlide ? [ownPage] : []),
     ...pickableLooks,
   ];
-  const pick = (nextLookId: string | undefined) => editor.updateSection((previous) => {
+  const pick = (nextLookId: string | undefined) => editor.updateSelectedSections((previous) => {
     const next = { ...previous };
     if (nextLookId) next.lookId = nextLookId;
     else delete next.lookId;

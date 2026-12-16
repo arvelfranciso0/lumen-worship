@@ -39,13 +39,13 @@ export type ThemeChoice = {
   isPage: (lookId: string) => boolean;
   // A song's own design, which holds its font and background; unset in sermons.
   song?: { style: SongStyle; setStyle: (style: SongStyle) => void };
-  // Saves the song's design as one of the user's templates; unset (or disabled with Lumen's design) hides or greys the button.
-  saveTemplate?: { onClick: () => void; disabled: boolean };
+  // Saves the song's design or the sermon's slides as one of the user's templates; unset hides the button.
+  saveTemplate?: { onClick: () => void; disabled: boolean; title: string };
 };
 
 
 // The Sermons editor's themes: a theme gives every slide its background and colors, and its text the theme's font and color.
-export function sermonThemeChoice(lumen: UseLumen, editor: SermonEditor): ThemeChoice {
+export function sermonThemeChoice(lumen: UseLumen, editor: SermonEditor, onSaveTemplate: () => void): ThemeChoice {
   const { allLooks, defaultSongStyle, sermonDefaultLook, sermonTextColor } = lumen;
   const isPage = isPageOf(allLooks);
   const sections = editor.slides.map((slide) => slide.section);
@@ -58,6 +58,7 @@ export function sermonThemeChoice(lumen: UseLumen, editor: SermonEditor): ThemeC
       hint: "Plain: black slides (white in the light theme) and text in Lumen's font",
     },
     isPage,
+    saveTemplate: { onClick: onSaveTemplate, disabled: false, title: "Save this sermon's slides as one of your templates, to start new sermons from" },
     pick: (style, colors) => {
       const themed = themedSections(sections, style, { isPage, defaultTextColor: sermonTextColor, colors });
       editor.updateSlides((previous) => previous.map((slide, slideIndex) => ({ ...slide, section: themed[slideIndex] ?? slide.section })));
@@ -317,9 +318,7 @@ export function DesignTab({ lumen, editor, themes, slideSize = true }: {
             icon={<SaveTemplateIcon />}
             label="Save as Template"
             disabled={themes.saveTemplate.disabled}
-            title={themes.saveTemplate.disabled
-              ? "This song uses Lumen's design. Pick a theme or template, or give every slide a background, first."
-              : "Save this song's background and lyric font, size and style as one of your templates"}
+            title={themes.saveTemplate.title}
             onClick={themes.saveTemplate.onClick}
           />
         </RibbonGroup>

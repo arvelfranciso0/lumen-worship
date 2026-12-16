@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { cx } from "../cx";
 import type { SermonTemplate } from "../sermons/sermonTemplates";
 import { TemplatePreviewFrame } from "../workspace/TemplatePreviewFrame";
@@ -39,9 +39,14 @@ function TemplateSlides({ lumen, display, slides }: { lumen: UseLumen; display: 
   );
 }
 
-// A sermon template's preview: its slides, arrows to the other templates and a button that uses it.
-export function TemplatePreview({ lumen, display, templates, templateId, onShow, onUse, onClose, useLabel }: {
+// Where a template sits among cards that may hold several of them (colors of one design): its name, place and neighbours.
+export type TemplatePlace = { name: string; position: number; total: number; previousId?: string; nextId?: string };
+
+// A sermon template's preview: its slides, arrows to the other templates and a button that uses it; children go under the slides.
+export function TemplatePreview({ lumen, display, templates, templateId, onShow, onUse, onClose, useLabel, place, children }: {
   lumen: UseLumen;
+  place?: TemplatePlace;
+  children?: ReactNode;
   display: SlideDisplay;
   templates: SermonTemplate[];
   templateId: string;
@@ -53,21 +58,22 @@ export function TemplatePreview({ lumen, display, templates, templateId, onShow,
   const index = Math.max(0, templates.findIndex((candidate) => candidate.id === templateId));
   const template = templates[index];
   const slides = useMemo(() => template.build({ ...PREVIEW_DETAILS, title: template.name, series: template.name }), [template]);
-  const previous = templates[index - 1];
-  const next = templates[index + 1];
+  const previousId = place ? place.previousId : templates[index - 1]?.id;
+  const nextId = place ? place.nextId : templates[index + 1]?.id;
   return (
     <TemplatePreviewFrame
-      name={template.name}
+      name={place?.name ?? template.name}
       label={template.label}
       description={template.description}
-      details={slides.length + " slides · " + (index + 1) + " of " + templates.length + " templates"}
+      details={slides.length + " slides · " + (place?.position ?? index + 1) + " of " + (place?.total ?? templates.length) + " templates"}
       useLabel={useLabel}
       onUse={() => onUse(template.id)}
-      onPrevious={previous ? () => onShow(previous.id) : undefined}
-      onNext={next ? () => onShow(next.id) : undefined}
+      onPrevious={previousId ? () => onShow(previousId) : undefined}
+      onNext={nextId ? () => onShow(nextId) : undefined}
       onClose={onClose}
     >
       <TemplateSlides key={template.id} lumen={lumen} display={display} slides={slides} />
+      {children}
     </TemplatePreviewFrame>
   );
 }

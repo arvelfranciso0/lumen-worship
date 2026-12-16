@@ -3,6 +3,7 @@
 import { migrateStageScreens } from "../stage/stageLayout";
 import { cleanBibleDesign } from "../bible/bibleDesign";
 import { cleanUserTemplates } from "../song/userTemplates";
+import { cleanUserSermonTemplates } from "../sermons/userSermonTemplates";
 import { useEffect, useRef, useState } from "react";
 import { getRepository } from "@/lib/repository";
 import { normalizeBibleLanguage } from "../../../electron/bibleXml.js";
@@ -36,10 +37,12 @@ export function usePersistedData(state: LumenState, patch: PatchFn<LumenState>, 
         ...entry,
         language: normalizeBibleLanguage(entry.language, entry.name),
       }));
+      const userSermonTemplates = cleanUserSermonTemplates(data.prefs.userSermonTemplates);
       // Deletes slide designs left behind by removed slides; undo history doesn't survive a restart, so nothing can bring them back.
       const unusedDesignIds = new Set(unusedSlideDesignIds({
         customBackgrounds: data.customBackgrounds, sermons: data.sermons ?? [], customSongs: data.customSongs,
         songOverrides: data.songOverrides, lineupSongLooks: data.prefs.lineupSongLooks ?? {}, look: data.prefs.look,
+        sermonTemplates: userSermonTemplates,
       }));
       for (const backgroundId of unusedDesignIds) {
         Promise.resolve(getRepository().deleteBackground(backgroundId)).catch((error) => console.error("Failed to delete unused slide design:", error));
@@ -59,6 +62,7 @@ export function usePersistedData(state: LumenState, patch: PatchFn<LumenState>, 
         ...(data.prefs.stageScreens ? { stageScreens: migrateStageScreens(data.prefs.stageScreens) } : {}),
         ...(data.prefs.bibleDesign ? { bibleDesign: cleanBibleDesign(data.prefs.bibleDesign) } : {}),
         ...(data.prefs.userSongTemplates ? { userSongTemplates: cleanUserTemplates(data.prefs.userSongTemplates) } : {}),
+        userSermonTemplates,
         // Fills in layout sizes added after these prefs were saved.
         ...(data.prefs.layoutSizes ? { layoutSizes: { ...DEFAULT_LAYOUT_SIZES, ...data.prefs.layoutSizes } } : {}),
         ...(data.prefs.remotePermissions && !data.prefs.remotePermissionsVersion
@@ -102,7 +106,7 @@ export function usePersistedData(state: LumenState, patch: PatchFn<LumenState>, 
       pendingPrefsSaveRef.current = null;
       getRepository().setPrefs({
         favs: state.favs, look: state.look, bibleLookId: state.bibleLookId, logoLookId: state.logoLookId, bibleDesign: state.bibleDesign, scale: state.scale, theme: state.theme,
-        userSongTemplates: state.userSongTemplates, font: state.font, setEntries: state.setEntries, setName: state.setName,
+        userSongTemplates: state.userSongTemplates, userSermonTemplates: state.userSermonTemplates, font: state.font, setEntries: state.setEntries, setName: state.setName,
         layoutSizes: state.layoutSizes, layoutVisibility: state.layoutVisibility, lyricStyle: state.lyricStyle,
         // outputEnabled is not persisted; only the chosen monitors are saved.
         bibleHighlights: state.bibleHighlights, outputDisplayIds: state.outputDisplayIds, audienceLayers: state.audienceLayers, audienceName: state.audienceName,
@@ -119,7 +123,7 @@ export function usePersistedData(state: LumenState, patch: PatchFn<LumenState>, 
     return () => clearTimeout(persistTimeout);
   }, [
     prefsLoaded, patch,
-    state.favs, state.look, state.bibleLookId, state.logoLookId, state.bibleDesign, state.scale, state.theme, state.font, state.setEntries, state.setName, state.userSongTemplates,
+    state.favs, state.look, state.bibleLookId, state.logoLookId, state.bibleDesign, state.scale, state.theme, state.font, state.setEntries, state.setName, state.userSongTemplates, state.userSermonTemplates,
     state.layoutSizes, state.layoutVisibility, state.lyricStyle, state.bibleHighlights,
     state.outputDisplayIds, state.audienceLayers, state.audienceName, state.autoUpdateEnabled, state.betaUpdatesEnabled, state.hasSeenOnboarding, state.remotePermissions,
     state.performanceMode, state.showChords, state.stageScreens, state.uiScale,

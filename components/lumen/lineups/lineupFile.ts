@@ -10,13 +10,15 @@ import { cleanAnimations } from "../sermons/slideAnimation.ts";
 import { SHAPES } from "../sermons/slideShapes.ts";
 import { cleanParagraphs, cleanRuns } from "../sermons/richText.ts";
 import { cleanSongStyle } from "../song/songStyle.ts";
-import { cleanUserTemplate, type UserSongTemplate } from "../song/userTemplates.ts";
+import { cleanUserTemplate, TEMPLATE_NAME_MAX_LENGTH, type UserSongTemplate } from "../song/userTemplates.ts";
+import type { UserSermonTemplate } from "../sermons/userSermonTemplates.ts";
 import { TRANSITION_TYPES } from "../hooks/useSlideTransition.ts";
 
 // A .lumen file: 8-byte marker, 4-byte manifest length, JSON manifest, then each background's bytes in manifest order.
 export const LINEUP_FILE_EXTENSION = ".lumen";
 export const SERMON_FILE_EXTENSION = ".lumensermon";
-export const SONG_TEMPLATE_FILE_EXTENSION = ".lumentemplate";
+// Song and sermon templates share one file type.
+export const TEMPLATE_FILE_EXTENSION = ".lumentemplate";
 const FILE_MARKER = "LUMENLUP";
 const FILE_VERSION = 1;
 const HEADER_BYTES = FILE_MARKER.length + 4;
@@ -47,6 +49,8 @@ export type LineupFileContents = {
   backgrounds: LineupFileBackground[];
   // Saved song designs; only template files carry them.
   songTemplates?: UserSongTemplate[];
+  // Saved sermon slides; only template files carry them.
+  sermonTemplates?: UserSermonTemplate[];
 };
 
 export function encodeLineupFile(contents: LineupFileContents): Blob {
@@ -57,6 +61,7 @@ export function encodeLineupFile(contents: LineupFileContents): Blob {
     sermons: contents.sermons,
     looks: contents.looks,
     ...(contents.songTemplates?.length ? { songTemplates: contents.songTemplates } : {}),
+    ...(contents.sermonTemplates?.length ? { sermonTemplates: contents.sermonTemplates } : {}),
     backgrounds: contents.backgrounds.map(({ data, ...background }) => ({ ...background, size: data.size })),
   }));
   const manifestLength = new ArrayBuffer(4);
@@ -67,10 +72,27 @@ export function encodeLineupFile(contents: LineupFileContents): Blob {
   );
 }
 
-const KIND_NAMES = { lineup: "lineup", sermon: "sermon", template: "song template" };
+type FileKind = "lineup" | "sermon" | "template" | "sermonTemplate";
 
-// Reads and cleans a lineup, sermon (one sermon, no lineups) or song template file; throws an Error with a message fit to show the user.
-export async function decodeLineupFile(file: Blob, kind: "lineup" | "sermon" | "template" = "lineup"): Promise<LineupFileContents> {
+const KIND_NAMES: Record<FileKind, string> = { lineup: "lineup", sermon: "sermon", template: "song template", sermonTemplate: "sermon template" };
+
+// Where a file of each kind is imported, for a file brought to the wrong place.
+const IMPORT_PLACES: Record<FileKind, string> = {
+  lineup: "This is a lineup file. Import it from the Lineups tab.",
+  sermon: "This is a sermon file. Import it from the Sermons tab.",
+  template: "This is a song template file. Import it from a song's Templates tab.",
+  sermonTemplate: "This is a sermon template file. Import it from Sermons → File → New.",
+};
+
+const EMPTY_MESSAGES: Record<FileKind, string> = {
+  lineup: "This file has no lineups in it.",
+  sermon: "This file has no sermon in it.",
+  template: "This file has no song templates in it.",
+  sermonTemplate: "This file has no sermon templates in it.",
+};
+
+// Reads and cleans a lineup, sermon (one sermon, no lineups) or template file; throws an Error with a message fit to show the user.
+export async function decodeLineupFile(file: Blob, kind: FileKind = "lineup"): Promise<LineupFileContents> {
   const header = await file.slice(0, HEADER_BYTES).arrayBuffer();
   const marker = new TextDecoder().decode(header.slice(0, FILE_MARKER.length));
   if (header.byteLength < HEADER_BYTES || marker !== FILE_MARKER) throw new Error("This isn't a Lumen " + KIND_NAMES[kind] + " file.");
@@ -105,16 +127,17 @@ export async function decodeLineupFile(file: Blob, kind: "lineup" | "sermon" | "
   // Files from before sermons existed have none.
   const sermons = asArray(manifest.sermons).flatMap(cleanSermon);
   const songTemplates = asArray(manifest.songTemplates).flatMap((value) => cleanUserTemplate(value) ?? []);
-  const templateHint = songTemplates.length > 0 ? "This is a song template file. Import it from a song's Templates tab." : null;
-  if (kind === "lineup" && lineups.length === 0) {
-    throw new Error(sermons.length > 0 ? "This is a sermon file. Import it from the Sermons tab." : templateHint ?? "This file has no lineups in it.");
-  }
-  if (kind === "sermon" && sermons.length === 0) throw new Error(templateHint ?? "This file has no sermon in it.");
-  if (kind === "template" && songTemplates.length === 0) {
-    throw new Error(lineups.length > 0 ? "This is a lineup file. Import it from the Lineups tab." : sermons.length > 0 ? "This is a sermon file. Import it from the Sermons tab." : "This file has no song templates in it.");
+  const sermonTemplates = asArray(manifest.sermonTemplates).flatMap((value) => cleanSermonTemplate(value) ?? []);
+  const found: Record<FileKind, boolean> = {
+    lineup: lineups.length > 0, sermon: sermons.length > 0, template: songTemplates.length > 0, sermonTemplate: sermonTemplates.length > 0,
+  };
+  if (!found[kind]) {
+    const otherKind = (Object.keys(found) as FileKind[]).find((candidate) => found[candidate]);
+    throw new Error(otherKind ? IMPORT_PLACES[otherKind] : EMPTY_MESSAGES[kind]);
   }
   return {
     ...(songTemplates.length > 0 ? { songTemplates } : {}),
+    ...(sermonTemplates.length > 0 ? { sermonTemplates } : {}),
     lineups,
     songs: asArray(manifest.songs).flatMap(cleanSong),
     sermons,
@@ -380,6 +403,18 @@ function cleanSermon(value: unknown): Sermon[] {
     ...(SLIDE_FITS.includes(record.slideFit as SlideFit) ? { slideFit: record.slideFit as SlideFit } : {}),
     ...(asText(record.templateId) ? { templateId: asText(record.templateId) } : {}),
   }];
+}
+
+// One saved sermon template's name, slides and slide size; null when it isn't one.
+export function cleanSermonTemplate(value: unknown): UserSermonTemplate | null {
+  const record = asRecord(value);
+  const id = asId(record.id);
+  const sections = asArray(record.sections).map(cleanSection);
+  if (!id || sections.length === 0) return null;
+  return {
+    id, name: asText(record.name).trim().slice(0, TEMPLATE_NAME_MAX_LENGTH) || "My template", sections,
+    ...(SLIDE_FITS.includes(record.slideFit as SlideFit) ? { slideFit: record.slideFit as SlideFit } : {}),
+  };
 }
 
 function cleanItem(value: unknown): LineupItem {

@@ -228,7 +228,7 @@ My templates (`MyTemplates.tsx`) are the user's own: `state.userSongTemplates`, 
 cleaned on load), saved by the Save as template button beside Close or the Design tab's Save as Template (`templateStyleOf`: the song's `SongStyle`,
 with the background every slide shares in its place), with Rename, Export and Delete on right-click or ⋯, after an Import template card; Export and Import
 (`hooks/useSongTemplates.ts`) use a `.lumentemplate` file, the lineup file format carrying `songTemplates` and the uploaded
-backgrounds they use; importing skips a template already here with the same name and design and numbers a clashing name), then Lyrics (details and lyrics; .txt import, section names), Home (the same Font and
+backgrounds they use; importing skips a template already here with the same name and design and numbers a clashing name), then Lyrics (details and lyrics; .txt import, section names; Next goes on to Home once there's a title and words), Home (the same Font and
 Paragraph groups as sermons; a plain slide's clicked lyrics become a box when formatted), Insert (backgrounds live here in both
 editors, `ribbon/BackgroundGroup.tsx`: a gallery and a More menu, `workspace/BackgroundMenu.tsx`, with no apply
 buttons), Design, Transitions, Animations,
@@ -243,7 +243,8 @@ tone, shades and tints included, and stores the scheme in `Section.colorScheme`,
 for boxes ≥ 6.5, body for the rest), Effects and Background Styles (12 generated `style-<scheme>-<n>` looks per scheme in `allLooks`,
 not `pickableLooks`). `Look.light` marks a light background so text on it turns dark. The Font Color, shape and table galleries show the
 slide's scheme (`editor.themeColors`, `editor.shapeColors`, `quickStylesFor`, `tableStylesFor`).
-Typing lyrics merges into the slides with `mergeLyricsIntoSlides`, keeping designs of matching slides. Nothing saves until
+Typing lyrics merges into the slides with `mergeLyricsIntoSlides`, keeping designs of matching slides. The slide list's right-click menu has Split Slide in songs only (`SlideDisplay.canSplitSlides`); it and the grid's scissors use
+`splitSection` (`song/slideSplit.ts`), which keeps the slide's design and splits a designed slide's lyrics box at its middle line. Nothing saves until
 Save (or Ctrl+S), which calls `saveEditedSlides` (edit) or `addSong` (new) and keeps the workspace open (a new song carries on as
 that song being edited); Save shows Saved with nothing changed, Discard (`form.revert`) goes back to the last save, and Close leaves. Both editors' Save sits at the right of the tab row (`workspace/EditorActions.tsx`);
 neither has Undo/Redo buttons of its own: while one is open, the header's Undo/Redo and Ctrl+Z act on its draft (`workspace/undoTarget.ts`;
@@ -264,7 +265,10 @@ preview shows a still frame drawn once on one shared WebGL canvas and cached; th
 The old `look`/`font`/`lyricStyle`/`scale` prefs are no longer read. The Media tab only shows, uploads and deletes
 backgrounds (on desktop it fills the sidebar and slides area, `showMediaPanel` in `LumenApp`); they're applied from the editors' Insert tab or the toolbar's Background ▾ (`layout/BackgroundDropdown.tsx`).
 In a song it sets the current slide (`setSlideLooks`, lineup-scoped like other slide edits) and has Apply to All, Apply to
-All <group> Slides (the current slide's name, or its section type when the grid groups by type; `sameGroupSlides`) and Apply to Remaining; in the Bible it sets `state.bibleLookId` (persisted pref; null is the default) for every verse. On the canvas a plain slide's lyrics select like a box; dragging or resizing them turns them into a
+All <group> Slides (the current slide's name, or its section type when the grid groups by type; `sameGroupSlides`) and Apply to Remaining; in the Bible it sets `state.bibleLookId` (persisted pref; null is the default) for every verse.
+The Media tab's Templates view (`state.mediaView`, `modals/MediaTemplates.tsx`) groups the user's own Song templates and Sermon
+templates with the editors' sections; using one starts a new song with that design (`state.newSongStyle`, read by `useSongEditorForm`) or a new sermon.
+On the canvas a plain slide's lyrics select like a box; dragging or resizing them turns them into a
 box the same size (`designFromPlain` with a font size, `PLAIN_TEXT_AREA`). `useLumen` resolves the live song's `songStyle` and exposes `lyricStyle`, `lyricScale`, `lyricFamily` and
 `look` for it; use those when drawing the live song. The main toolbar has no style controls (only Song details, Group and
 Song ▾); the app's tab bar stays above the song workspace and asks before discarding unsaved changes
@@ -325,6 +329,8 @@ Boxes sharing `SlideTextBox.groupId` are a group (`sermons/slideGroups.ts`): Gro
 the right-click menu and Ctrl+G / Ctrl+Shift+G (`useSermonShortcuts`). A click selects the whole group, which moves and resizes as one
 (the frame in `SlideCanvas`); a second click picks one box inside it. Copies get new group ids.
 The slide list selects several slides the same way (`selectedSlideIndexes`, always including the current slide).
+Slide-level commands (background, transition and its duration, slide video playback, Darken) change every selected slide in one edit
+(`editor.updateSelectedSections`); use it, not `updateSection`, for any new slide-level command.
 Imported Canva/PowerPoint pages (`sermons/slideImport.ts`, zips via
 `fflate`) are stored as custom backgrounds with `forSlide: true` and set as the slide's `lookId`; they're
 hidden from the Media library (`pickableLooks`), kept last in `allLooks` so they're never a default, and
@@ -415,6 +421,16 @@ transforms add to them, and opacity) and `textColor`, and Previous shows them to
 (its CSS animations restart instead), so an emphasis never restarts its video.
 `buildTimeline`/`boxStatesAt` in `sermons/slideAnimation.ts` turn it into Next steps; Next/Previous step
 through them first (`state.reveal` in `go()`), and the audience output gets `revealStep` and `animations`.
+The user's own sermon templates (`state.userSermonTemplates`, a persisted pref; `sermons/userSermonTemplates.ts`, `hooks/useSermonTemplates.ts`)
+are whole slide decks saved by Save as Template on File and Design (`sermonWorkspace/useSaveSermonTemplate.tsx`). They show as My templates
+(`MySermonTemplates.tsx`, built on `workspace/MyTemplatesSection.tsx`, which the song editor's `MyTemplates` uses too) above the built-in ones on
+File → New and the Templates tab, first in Home's row, and in New Slide (`asSermonTemplate`, `findSermonTemplate`; their slides are copied with
+new box ids). They share the `.lumentemplate` file with song templates (`sermonTemplates` in the file; `decodeLineupFile(file, "sermonTemplate")`),
+and the cleanup counts the pages they show (`SavedSlides.sermonTemplates`).
+In both kinds' My templates, templates named `<Name> · <Color>` with a Lumen tint name (gold, sapphire, ...) share one card with
+color dots (`groupColorVariants` in `song/templateVariants.ts`, dots in `workspace/TintDots.tsx`, shared with the built-in song templates);
+Rename renames every color and the menu offers Export All Colors and Delete All Colors. Previews show the design's name and a
+strip of its colors (`workspace/ColorStrip.tsx`, also the built-in song preview's) and step by card, not by color.
 One sermon exports to a `.lumensermon` file (the lineup file format with no lineups, `decodeLineupFile(file, "sermon")`)
 with the pictures and videos it shows; importing asks to replace or keep both when a different copy is here
 (`sermons/sermonTransfer.ts`, `hooks/useSermonTransfer.ts`).
