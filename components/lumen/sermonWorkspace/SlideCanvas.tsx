@@ -15,7 +15,7 @@ import { hasShape, isLineShape } from "../sermons/slideShapes";
 import { DEFAULT_TRANSITION, useSlideTransition } from "../hooks/useSlideTransition";
 import { moveElement } from "../stage/stageLayout";
 import { boxOnDefaultBackground, PLAIN_TEXT_AREA, resizeBoxFrom, type BoxEdges } from "../sermons/slideDesign";
-import { lyricStyleOn } from "../presentation/stage";
+import { lyricStyleOn, SLIDE_ASPECT } from "../presentation/stage";
 import { snapBox, type GapArrow, type GuideLine, type GuideRect } from "../sermons/slideGuides";
 import { boundsOf, groupIdOf, groupMemberIds, scaleIntoBounds, selectedGroupId } from "../sermons/slideGroups";
 import { stepLabels } from "./animationParts";
@@ -246,7 +246,6 @@ export function SlideCanvas({ lumen, editor, showStepBadges }: { lumen: UseLumen
     section, designed, boxes, selectedBoxId, selectedBoxIds, selectedBoxes, editingBoxId, preview, timeline, animations,
     painterSourceId, transitionRun, info,
   } = editor;
-  const { outputAspectRatio } = lumen;
   const { display } = editor;
   const lyricFamily = display.fontClassName;
   const slideRef = useRef<HTMLDivElement>(null);
@@ -372,14 +371,14 @@ export function SlideCanvas({ lumen, editor, showStepBadges }: { lumen: UseLumen
   // How far a table can be squeezed: no column narrower than its longest word, no row shorter than a line, never forced to grow.
   const columnNeeds = (box: SlideTextBox, boxElement: Element | null) => {
     const slide = slideRef.current;
-    const minimum = tableTrackMinimum(box, outputAspectRatio).column;
+    const minimum = tableTrackMinimum(box).column;
     const words = slide && boxElement instanceof HTMLElement ? columnContentWidths(boxElement, box, slide.clientWidth) : [];
     return trackShares(box.columnWidths, box.table?.[0]?.length ?? 0).map((_share, index) => Math.max(minimum, words[index] ?? 0));
   };
   const tableLeastSize = (box: SlideTextBox, boxElement: Element | null) => {
     const shares = trackShares(box.columnWidths, box.table?.[0]?.length ?? 0);
     const width = Math.max(...columnNeeds(box, boxElement).map((need, index) => need / shares[index]));
-    return { w: Math.min(box.w, Math.ceil(width * 10) / 10), h: Math.min(box.h, tableMinSize(box, outputAspectRatio).h) };
+    return { w: Math.min(box.w, Math.ceil(width * 10) / 10), h: Math.min(box.h, tableMinSize(box).h) };
   };
 
   const continueDrag = (pointerEvent: React.PointerEvent) => {
@@ -482,7 +481,7 @@ export function SlideCanvas({ lumen, editor, showStepBadges }: { lumen: UseLumen
     const boxElement = pointerEvent.currentTarget.parentElement;
     const needs = axis === "column"
       ? columnNeeds(box, boxElement)
-      : (boxElement ? rowContentHeights(boxElement, box, slideRef.current?.clientHeight ?? rect.height) : []).map((need) => Math.max(need, tableTrackMinimum(box, outputAspectRatio).row));
+      : (boxElement ? rowContentHeights(boxElement, box, slideRef.current?.clientHeight ?? rect.height) : []).map((need) => Math.max(need, tableTrackMinimum(box).row));
     const leastOf = (trackIndex: number) => (needs[trackIndex] ?? 0) / (axis === "column" ? box.w : box.h);
     const least: [number, number] = [leastOf(index), leastOf(index + 1)];
     const startX = pointerEvent.clientX;
@@ -713,7 +712,7 @@ export function SlideCanvas({ lumen, editor, showStepBadges }: { lumen: UseLumen
         className={cx(
           "relative overflow-hidden bg-black outline-none select-none shadow-[0_6px_28px_rgba(0,0,0,.35)] ring-1 ring-border2", lyricFamily
         )}
-        style={{ width: "min(100cqw, calc(100cqh * " + outputAspectRatio + "))", aspectRatio: outputAspectRatio, containerType: "size" }}
+        style={{ width: "min(100cqw, calc(100cqh * 16 / 9))", aspectRatio: SLIDE_ASPECT, containerType: "size" }}
       >
         <div key={transitionRun} className="absolute inset-0" style={transitionRun > 0 ? transitionStyle : undefined}>
           <LookBackground look={look} preview slideFit={info.slideFit} />

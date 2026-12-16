@@ -10,7 +10,7 @@ import { animationsOf, buildTimeline, createAnimationId, shiftAnimationRanges, s
 import { moveElement } from "../stage/stageLayout";
 import { canGroup, canUngroup, groupBoxes, groupMemberIds, ungroupBoxes, withNewGroupIds, withoutLoneGroups } from "../sermons/slideGroups";
 import { adjustForEdit, boxCharStyle, commonCharStyle, paragraphSpan, styleOver, wordAround, type CaseChange, type RichValue } from "../sermons/richText";
-import { fitForLines, STAGE_FONT_SIZE_RATIO } from "../presentation/stage";
+import { fitForLines, SLIDE_ASPECT, STAGE_FONT_SIZE_RATIO } from "../presentation/stage";
 import {
   alignWholeBox, caseTextRange, caseWholeBox, formatBoxParagraphs, formatTextRange, formatWholeBox, paragraphSummary, rangeFormat,
   richValueOf, textBaseOf, wholeBoxFormat, withRichValue, type CellPoint, type CharChange, type ParagraphSummary,
@@ -35,8 +35,6 @@ export type SlideDisplay = {
   lyricStyle: LyricStyle;
   fontClassName: string;
   scale: number;
-  // Width over height of the audience screen, which sets how big plain lyrics are drawn.
-  aspectRatio: number;
   // Color for new text boxes.
   textColor: string;
   // Swaps white and near-black text so it shows on the theme's default background (sermons).
@@ -80,7 +78,7 @@ export function slideDraftOf(section: Section, sourceIndex: number | null = null
 
 // Plain lyrics' size in slide-height units, so a box made from them looks the same.
 export function plainFontSizeOf(section: Section, display: SlideDisplay): number {
-  return Math.round(STAGE_FONT_SIZE_RATIO * display.scale * fitForLines(section.lines) * display.aspectRatio * 100) / 100;
+  return Math.round(STAGE_FONT_SIZE_RATIO * display.scale * fitForLines(section.lines) * SLIDE_ASPECT * 100) / 100;
 }
 
 // Whether a box has text the Font and Paragraph groups can format.

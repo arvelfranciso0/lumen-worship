@@ -12,6 +12,7 @@ import { boxCharStyle, boxTextCss, fontClassOfStyle, MARKER_CLASS, paragraphCss,
 import { hasShape } from "../sermons/slideShapes";
 import { shapeTextPadding, SlideImageView, SlideShapeLayer, SlideTableView, VERTICAL_ALIGNMENT } from "./SlideShapeLayer";
 import { useShrinkToFit } from "./useShrinkToFit";
+import { SLIDE_FRAME_STYLE } from "./stage";
 
 // A designed slide's text boxes, sized in container-query units so they scale with whatever box holds them.
 // revealStep shows the slide after that many Next presses; leave it out to show every word.
@@ -28,13 +29,15 @@ export function SlideTextBoxes({ boxes, animations, revealStep, animate = false,
   const states = revealStep === undefined ? null : boxStatesAt(boxes, timeline, revealStep, play);
   return (
     <div className={cx("absolute inset-0 pointer-events-none", className)} style={{ containerType: "size", ...style }}>
-      {boxes.map((box) => {
-        const state = states?.get(box.id);
-        const playKey = state && hasPlaying(state) ? "@" + revealStep : "";
-        // A picture or video box keeps its element, so an emphasis doesn't restart its video; its animations restart instead.
-        if (box.image) return <SlideTextBoxView key={box.id} box={box} state={state} playKey={playKey} />;
-        return <SlideTextBoxView key={box.id + playKey} box={box} state={state} />;
-      })}
+      <div className="absolute inset-0 m-auto overflow-hidden" style={SLIDE_FRAME_STYLE}>
+        {boxes.map((box) => {
+          const state = states?.get(box.id);
+          const playKey = state && hasPlaying(state) ? "@" + revealStep : "";
+          // A picture or video box keeps its element, so an emphasis doesn't restart its video; its animations restart instead.
+          if (box.image) return <SlideTextBoxView key={box.id} box={box} state={state} playKey={playKey} />;
+          return <SlideTextBoxView key={box.id + playKey} box={box} state={state} />;
+        })}
+      </div>
     </div>
   );
 }

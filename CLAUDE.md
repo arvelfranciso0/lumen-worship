@@ -391,6 +391,9 @@ inside that video's bottom edge for 2.5 s, each video's on its own, and a click 
 `audienceVideoFrames`; PowerPoint's slide-show controls); an output window's own commands reach the
 other output windows through the main process, and keys pressed on it still drive the show, not the bar.
 `SlideTextBox.rotation` turns any box, by the rotate handle above the selected box in both editors.
+Designed slides are always 16:9 (`SLIDE_ASPECT` in `presentation/stage.ts`): the editor canvas is 16:9, and on a screen of another shape
+`SlideTextBoxes` draws the boxes in a centered 16:9 frame (`SLIDE_FRAME_STYLE`) while the background fills the screen. Plain lyrics and
+verses follow the screen's width but never get taller than on a 16:9 screen of the same height (`stageFontSize`).
 `Section.textBoxes` (drawn by `presentation/SlideTextBoxes.tsx`) replaces `lines` on screen; a box's text that doesn't fit shrinks
 until it does, never past its own size (`presentation/useShrinkToFit.ts`, also on the box being typed in); `lines` still mirror the box
 text (`linesFromTextBoxes`) for stage screens, search and phones. New slides come from `SLIDE_LAYOUTS` (empty boxes show

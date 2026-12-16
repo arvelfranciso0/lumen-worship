@@ -4,7 +4,14 @@ import { WHITE_LOOK } from "../sampleLooks";
 
 // Shared slide layout (sizes as fractions of the surface, never fixed px), used by every surface that renders slide text.
 
-// Lyric size, as a percentage of the surface's width.
+// Width over height of every designed slide; other screen shapes show it centered.
+export const SLIDE_ASPECT = 16 / 9;
+// Where a designed slide's boxes sit inside a surface of any shape (its parent must be a size container).
+export const SLIDE_FRAME_STYLE: CSSProperties = {
+  width: "min(100cqw, calc(100cqh * 16 / 9))", height: "min(100cqh, calc(100cqw * 9 / 16))", containerType: "size",
+};
+
+// Lyric size, as a percentage of a 16:9 surface's width.
 export const STAGE_FONT_SIZE_RATIO = 4.4;
 export const STAGE_LINE_HEIGHT = 1.24;
 export const STAGE_LETTER_SPACING = "-0.02em";
@@ -85,8 +92,11 @@ export function fitForLines(lines: string[], scale = 1, layout?: SlideTextLayout
   return longestLineLength > 200 ? 0.72 : longestLineLength > 150 ? 0.88 : 1;
 }
 
+// Follows the width, but never taller than on a 16:9 surface of the same height, so wide screens don't cut lines off.
 export function stageFontSize(scale: number, fit: number, unit: StageWidthUnit = "cqw"): string {
-  return STAGE_FONT_SIZE_RATIO * scale * fit + unit;
+  const size = STAGE_FONT_SIZE_RATIO * scale * fit;
+  const heightUnit = unit === "vw" ? "vh" : "cqh";
+  return "min(" + size + unit + ", " + Math.round(size * SLIDE_ASPECT * 10000) / 10000 + heightUnit + ")";
 }
 
 // Merges the operator's lyric style, and the slide's alignment and line spacing, on top of the stage defaults.

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { SLIDE_ASPECT } from "../presentation/stage";
 import { pageLabelOf, readImportedPages } from "../sermons/slideImport";
 import type { Section } from "../data";
 import type { SermonEditor } from "./useSermonEditor";
@@ -10,7 +11,7 @@ export type SlideImport = ReturnType<typeof useSlideImport>;
 
 // Brings pictures, videos and designed pages into the sermon being edited.
 export function useSlideImport(lumen: UseLumen, editor: SermonEditor) {
-  const { addSlideDesign, bibleBooks, outputAspectRatio, state } = lumen;
+  const { addSlideDesign, bibleBooks, state } = lumen;
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [message, setMessage] = useState("");
 
@@ -76,7 +77,7 @@ export function useSlideImport(lumen: UseLumen, editor: SermonEditor) {
     const stored = await storePages([file]);
     const page = stored?.sections[0];
     if (!stored || !page?.lookId) { if (stored) reportFailures(stored.failed, stored.total); return; }
-    editor.addPicture(page.lookId, ratio / outputAspectRatio);
+    editor.addPicture(page.lookId, ratio / SLIDE_ASPECT);
   };
 
   // Places a video on the selected slide as an object to move and resize; it plays once, with sound, until Playback changes it.
@@ -89,7 +90,7 @@ export function useSlideImport(lumen: UseLumen, editor: SermonEditor) {
       const stored = await storePages([file]);
       const page = stored?.sections[0];
       if (!stored || !page?.lookId) { if (stored) reportFailures(stored.failed, stored.total); return; }
-      editor.addPicture(page.lookId, ratio / outputAspectRatio, { loop: false, sound: true });
+      editor.addPicture(page.lookId, ratio / SLIDE_ASPECT, { loop: false, sound: true });
     }
   };
 

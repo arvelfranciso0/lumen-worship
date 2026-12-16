@@ -57,7 +57,7 @@ const SECTION_HEADING_CLASS = "mb-2.5 text-[11px] font-semibold tracking-[.06em]
 
 // Adding or editing a song with the Sermons slide editor: Lyrics fills in the slides, the other tabs design them. Nothing saves until Save.
 export function SongWorkspace({ lumen }: { lumen: UseLumen }) {
-  const { state, patch, allLooks, sermonDefaultLook, sermonTextColor, outputAspectRatio } = lumen;
+  const { state, patch, allLooks, sermonDefaultLook, sermonTextColor } = lumen;
   const form = useSongEditorForm(lumen, { keepOpen: true });
   const [slideIndex, setSlideIndex] = useState(0);
   const [paneOpen, setPaneOpen] = useState(false);
@@ -74,15 +74,15 @@ export function SongWorkspace({ lumen }: { lumen: UseLumen }) {
       return {
         defaultLook: sermonDefaultLook,
         lyricStyle: SYSTEM_SONG_STYLE.lyricStyle, fontClassName: fontClassOf(SYSTEM_SONG_STYLE.font),
-        scale: SYSTEM_SONG_STYLE.scale, aspectRatio: outputAspectRatio, textColor: "#ffffff", adaptTextToTheme: true, boxTextColor: sermonTextColor, canPresent: false, isPage: isPageOf(allLooks),
+        scale: SYSTEM_SONG_STYLE.scale, textColor: "#ffffff", adaptTextToTheme: true, boxTextColor: sermonTextColor, canPresent: false, isPage: isPageOf(allLooks),
       };
     }
     return {
       defaultLook: allLooks.find((lookOption) => lookOption.id === ownStyle.lookId) ?? sermonDefaultLook,
-      lyricStyle: ownStyle.lyricStyle, fontClassName: fontClassOf(ownStyle.font), scale: ownStyle.scale, aspectRatio: outputAspectRatio,
+      lyricStyle: ownStyle.lyricStyle, fontClassName: fontClassOf(ownStyle.font), scale: ownStyle.scale,
       textColor: ownStyle.lyricStyle.color || "#ffffff", adaptTextToTheme: false, canPresent: false, isPage: isPageOf(allLooks),
     };
-  }, [allLooks, ownStyle, sermonDefaultLook, sermonTextColor, outputAspectRatio]);
+  }, [allLooks, ownStyle, sermonDefaultLook, sermonTextColor]);
 
   // Ctrl+S runs the latest Save.
   const saveRef = useRef<() => void>(() => {});
