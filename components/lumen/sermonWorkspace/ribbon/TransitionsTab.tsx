@@ -49,14 +49,14 @@ function TransitionTile({ label, title, animation, active, durationMs, onPick, i
   );
 }
 
-// Transitions: how this slide comes onto the screen, its speed, and giving every slide the same one.
+// Transitions: how the selected slides come onto the screen, their speed, and giving every slide the same one.
 export function TransitionsTab({ editor }: { editor: SermonEditor }) {
   const own = editor.section?.transition;
   const effective: SlideTransition = own ?? DEFAULT_TRANSITION;
   const defaultLabel = TRANSITIONS.find((transition) => transition.id === DEFAULT_TRANSITION.type)?.label ?? "Cut";
 
   const setTransition = (transition: SlideTransition | undefined) => {
-    editor.updateSection((previous) => {
+    editor.updateSelectedSections((previous) => {
       const next = { ...previous };
       if (transition) next.transition = transition;
       else delete next.transition;
@@ -66,6 +66,12 @@ export function TransitionsTab({ editor }: { editor: SermonEditor }) {
   };
 
   const pick = (type: TransitionType) => setTransition({ type, durationMs: own?.durationMs ?? DEFAULT_TRANSITION.durationMs });
+
+  // Changes how long each selected slide's own transition takes, keeping its type.
+  const setDuration = (seconds: number) => {
+    const durationMs = clampTransitionDurationMs(seconds * 1000);
+    editor.updateSelectedSections((previous) => (previous.transition ? { ...previous, transition: { ...previous.transition, durationMs } } : previous));
+  };
 
   const applyToAll = () => editor.updateSlides((previous) => previous.map((slide) => {
     const next = { ...slide.section };
@@ -146,7 +152,7 @@ export function TransitionsTab({ editor }: { editor: SermonEditor }) {
             suffix="s"
             disabled={!own || own.type === "cut"}
             title={own ? "How long this slide's transition takes" : "Pick a transition for this slide to set its own duration"}
-            onChange={(seconds) => own && setTransition({ ...own, durationMs: clampTransitionDurationMs(seconds * 1000) })}
+            onChange={(seconds) => own && setDuration(seconds)}
           />
           <RibbonButton icon={<ApplyAllIcon />} label="Apply To All" onClick={applyToAll} title="Give every slide in this sermon this slide's transition" />
         </RibbonStack>

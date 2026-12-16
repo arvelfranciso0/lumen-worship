@@ -8,6 +8,7 @@ import { carrySectionExtras, matchSectionsByLabel } from "../song/sectionMatchin
 import { isLineupItemSongId } from "../song/lineupItems";
 import { isSermonSongId } from "../sermons/sermons";
 import type { PatchFn } from "./useUndoRedoHistory";
+import { splitSection } from "../song/slideSplit";
 
 // Slide filmstrip editing for the active song: duplicate/merge/split/reorder slides and their backgrounds.
 // Edits are built from songBaseSections, never the lineup-aware song view, so lineup backgrounds stay in the lineup.
@@ -87,19 +88,10 @@ export function useSlideEditing(
 
   const splitSlide = useCallback((sectionIndex: number, atLineIndex: number) => {
     const target = songBaseSections[sectionIndex];
-    if (!target || atLineIndex <= 0 || atLineIndex >= target.lines.length) return;
-    const firstHalf: Section = {
-      label: target.label, lines: target.lines.slice(0, atLineIndex), lineHighlights: target.lineHighlights?.slice(0, atLineIndex),
-      ...(target.lineChords ? { lineChords: target.lineChords.slice(0, atLineIndex) } : {}),
-      lookId: target.lookId, note: target.note,
-    };
-    const secondHalf: Section = {
-      label: target.label, lines: target.lines.slice(atLineIndex), lineHighlights: target.lineHighlights?.slice(atLineIndex),
-      ...(target.lineChords ? { lineChords: target.lineChords.slice(atLineIndex) } : {}),
-      lookId: target.lookId, note: target.note,
-    };
+    const halves = target ? splitSection(target, atLineIndex) : null;
+    if (!halves) return;
     const updated = songBaseSections.slice();
-    updated.splice(sectionIndex, 1, firstHalf, secondHalf);
+    updated.splice(sectionIndex, 1, ...halves);
     saveLyrics(updated);
     reindexLineupSongLooks(song.id, (lookIds) => {
       const nextLookIds = lookIds.slice();

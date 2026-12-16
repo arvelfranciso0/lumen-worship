@@ -7,14 +7,16 @@ import type { Sermon } from "../data";
 import { SERMON_FILE_EXTENSION } from "../lineups/lineupFile";
 import { modifiedLabel, recentSermons, sermonSubtitle } from "../sermons/sermons";
 import {
-  BackArrowIcon, BackstageHomeIcon, CloseFileIcon, ExportFileIcon, ImportFileIcon, InfoIcon, NewFileIcon, OpenFolderIcon,
+  BackArrowIcon, BackstageHomeIcon, CloseFileIcon, ExportFileIcon, ImportFileIcon, InfoIcon, NewFileIcon, OpenFolderIcon, SaveTemplateIcon,
 } from "../workspace/ribbonIcons";
 import { useSermonImportFlow } from "./SermonImportFlow";
 import { ContextMenu, type MenuPosition } from "./ContextMenu";
-import { SermonGrid, SermonMoreButton, TemplateGallery, sermonMenuOnRightClick, useNewSermon } from "./SermonLibrary";
+import { SermonGrid, TemplateGallery, sermonMenuOnRightClick, useNewSermon } from "./SermonLibrary";
 import { SlidePicture, useSermonDisplay } from "./SlidePicture";
 import type { SermonEditor } from "./useSermonEditor";
+import type { SaveSermonTemplate } from "./useSaveSermonTemplate";
 import { LiveBadge } from "../ui/LiveBadge";
+import { MoreButton } from "../workspace/MoreButton";
 import { NameDialog } from "../workspace/NameDialog";
 import type { UseLumen } from "../useLumen";
 
@@ -23,7 +25,7 @@ type BackstagePage = "home" | "new" | "open" | "info" | "export";
 const RECENT_COUNT = 8;
 
 // The open sermon, when the File tab is shown over its editor.
-export type BackstageDocument = { sermon: Sermon; editor: SermonEditor; onBack: () => void };
+export type BackstageDocument = { sermon: Sermon; editor: SermonEditor; saveTemplate: SaveSermonTemplate; onBack: () => void };
 
 // The open sermon's name: Enter or leaving the field saves it; Esc first puts back an unsaved change, then leaves File.
 function SermonNameField({ editor }: { editor: SermonEditor }) {
@@ -180,6 +182,7 @@ export function SermonBackstage({ lumen, sermonDocument }: { lumen: UseLumen; se
             <div className="h-px bg-border my-2 mx-2" />
             <RailButton icon={<InfoIcon />} label="Info" active={page === "info"} onClick={() => setPage("info")} />
             <RailButton icon={<ExportFileIcon />} label="Export" active={page === "export"} onClick={() => setPage("export")} />
+            <RailButton icon={<SaveTemplateIcon />} label="Save as Template" onClick={sermonDocument.saveTemplate.open} />
             <RailButton icon={<CloseFileIcon />} label="Close" onClick={closeSermon} />
           </>
         )}
@@ -191,6 +194,13 @@ export function SermonBackstage({ lumen, sermonDocument }: { lumen: UseLumen; se
             <div role="alert" className="flex items-center gap-2 px-3 py-2 border border-danger/40 bg-danger/10 text-[12.5px] text-danger">
               <span className="flex-1">{exportError}</span>
               <button onClick={() => setExportError("")} aria-label="Dismiss" className="border-none bg-transparent text-muted cursor-pointer hover:text-text">✕</button>
+            </div>
+          )}
+          {sermonDocument?.saveTemplate.notice && (
+            <div role="status" className="flex items-center gap-2 px-3 py-2 border border-ok/40 bg-ok/10 text-[12.5px] text-ok">
+              <span className="flex-1">{sermonDocument.saveTemplate.notice}</span>
+              <button onClick={() => setPage("new")} className="border-none bg-transparent p-0 text-[12.5px] font-semibold text-accent cursor-pointer hover:underline">Show</button>
+              <button onClick={sermonDocument.saveTemplate.clearNotice} aria-label="Dismiss" className="border-none bg-transparent text-muted cursor-pointer hover:text-text">✕</button>
             </div>
           )}
           {page === "home" && (
@@ -242,7 +252,7 @@ export function SermonBackstage({ lumen, sermonDocument }: { lumen: UseLumen; se
                               </span>
                               <span role="cell" className="text-[12px] text-muted">{modifiedLabel(sermon.updatedAt, now)}</span>
                             </button>
-                            <SermonMoreButton title={title} onMenu={(position) => requestMenu(sermon.id, position)} className="mr-3" />
+                            <MoreButton title={title} onMenu={(position) => requestMenu(sermon.id, position)} className="mr-3" />
                           </div>
                         );
                       })}

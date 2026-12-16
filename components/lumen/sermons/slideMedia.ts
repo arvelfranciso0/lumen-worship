@@ -8,6 +8,8 @@ type SavedSlides = {
   songOverrides: Record<string, Section[]>;
   lineupSongLooks: Record<string, Record<string, (string | null)[]>>;
   look?: string;
+  // The user's sermon templates, whose slides may show imported pages.
+  sermonTemplates?: { sections: Section[] }[];
 };
 
 // Imported slide designs no slide, lineup, or setting points at any more; safe to delete at startup.
@@ -17,6 +19,7 @@ export function unusedSlideDesignIds(saved: SavedSlides): string[] {
     for (const lookId of lookIdsOf(sections)) usedIds.add(lookId);
   };
   saved.sermons.forEach((sermon) => addSections(sermon.sections));
+  saved.sermonTemplates?.forEach((template) => addSections(template.sections));
   saved.customSongs.forEach((song) => addSections(song.sections));
   Object.values(saved.songOverrides).forEach(addSections);
   for (const entryLooks of Object.values(saved.lineupSongLooks)) {
@@ -36,11 +39,12 @@ export function slideDesignsToDelete(candidateIds: Iterable<string>, saved: Save
 
 // True when a slide, a song's design or the Bible shows this background.
 export function isBackgroundInUse(
-  saved: Pick<LumenState, "sermons" | "customSongs" | "songOverrides" | "songMetaOverrides" | "lineupSongLooks" | "bibleLookId">, lookId: string,
+  saved: Pick<LumenState, "sermons" | "customSongs" | "songOverrides" | "songMetaOverrides" | "lineupSongLooks" | "bibleLookId" | "userSermonTemplates">, lookId: string,
 ): boolean {
   const inSections = (sections: Section[]) => lookIdsOf(sections).includes(lookId);
   return saved.bibleLookId === lookId
     || saved.sermons.some((sermon) => inSections(sermon.sections))
+    || saved.userSermonTemplates.some((template) => inSections(template.sections))
     || saved.customSongs.some((song) => inSections(song.sections))
     || Object.values(saved.songOverrides).some(inSections)
     || Object.values(saved.songMetaOverrides).some((meta) => meta.style?.lookId === lookId)

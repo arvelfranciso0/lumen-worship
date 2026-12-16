@@ -54,7 +54,7 @@ export function GlobalSearchModal({ lumen }: { lumen: UseLumen }) {
       const lineup = state.lineups.find((entry) => entry.id === result.id);
       if (lineup) patch({ sidebarTab: "lineups", viewingLineupId: lineup.id, mediaTabOpen: false, screensTabOpen: false, phonesTabOpen: false, globalSearchOpen: false, globalSearchQuery: "" });
     } else if (result.kind === "background") {
-      patch({ mediaTabOpen: true, screensTabOpen: false, phonesTabOpen: false, globalSearchOpen: false, globalSearchQuery: "" });
+      patch({ mediaTabOpen: true, mediaView: "backgrounds", screensTabOpen: false, phonesTabOpen: false, globalSearchOpen: false, globalSearchQuery: "" });
     }
   };
 

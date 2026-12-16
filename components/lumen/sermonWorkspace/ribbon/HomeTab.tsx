@@ -3,7 +3,7 @@
 import { cx } from "../../cx";
 import { SLIDE_LAYOUTS, type SlideLayoutId } from "../../sermons/slideDesign";
 import { slideFromMaster, type SlideMaster } from "../../sermons/slideMaster";
-import { SERMON_TEMPLATES, type SermonTemplate } from "../../sermons/sermonTemplates";
+import { findSermonTemplate, type SermonTemplate } from "../../sermons/sermonTemplates";
 import type { UseLumen } from "../../useLumen";
 import { addSlideWithLayout, masterOfEditor } from "../slideCommands";
 import { SlidePicture } from "../SlidePicture";
@@ -60,7 +60,7 @@ function TemplateSlideChoices({ lumen, editor, template, close }: { lumen: UseLu
 
 // "New Slide" split button: adds a Title and Content slide, or from its menu one of the template's slides or a layout in the document's design.
 export function NewSlideMenu({ lumen, editor, templateId }: { lumen: UseLumen; editor: SermonEditor; templateId?: string }) {
-  const template = templateId ? SERMON_TEMPLATES.find((candidate) => candidate.id === templateId) : undefined;
+  const template = findSermonTemplate(templateId, lumen.sermonTemplateList);
   return (
     <RibbonMenu
       large

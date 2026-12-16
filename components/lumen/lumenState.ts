@@ -3,7 +3,7 @@ import {
   DEFAULT_LAYOUT_SIZES, DEFAULT_LAYOUT_VISIBILITY, DEFAULT_LYRIC_FONT, DEFAULT_LYRIC_STYLE, DEFAULT_TRANSLATION,
   type BibleHighlights, type CustomBackground, type DownloadedBibleTranslation, type HighlightRange,
   type LayoutSizes, type LayoutVisibility, type Lineup, type LineupEntry, type LiveHighlightSelection, type LyricFontId,
-  type LyricStyle, type Section, type Sermon, type SlideAnimation, type SlideTextBox, type SlideTransition, type Song, type TourMode, type VideoPlayback, type TourSeenFlags,
+  type LyricStyle, type Section, type Sermon, type SlideAnimation, type SongStyle, type SlideTextBox, type SlideTransition, type Song, type TourMode, type VideoPlayback, type TourSeenFlags,
 } from "./data";
 import type { LineupFileContents } from "./lineups/lineupFile";
 import type { LineupDraft } from "./lineups/lineupEdits";
@@ -16,6 +16,7 @@ import type { BackgroundFraming } from "./presentation/backgroundFraming";
 import type { SlideTextLayout } from "./presentation/stage";
 import { DEFAULT_BIBLE_DESIGN, type BibleDesign } from "./bible/bibleDesign";
 import type { UserSongTemplate } from "./song/userTemplates";
+import type { UserSermonTemplate } from "./sermons/userSermonTemplates";
 import { DEFAULT_REMOTE_PERMISSIONS, type RemotePermission } from "./electron-bridges/electronRemote";
 
 export type Mode = "songs" | "bible" | "lineups";
@@ -74,6 +75,8 @@ export type LumenState = {
   logoLookId: string | null;
   // Song designs saved as templates (My templates). Persisted.
   userSongTemplates: UserSongTemplate[];
+  // Sermons' slides saved as templates (My templates on File → New). Persisted.
+  userSermonTemplates: UserSermonTemplate[];
   // When Present last started the show, for the live column's elapsed time; not persisted.
   presentStartedAt: number | null;
   // How far Next has revealed the live designed slide, keyed by song id and slide index. Not persisted.
@@ -162,6 +165,10 @@ export type LumenState = {
   songEditorMode: "create" | "edit";
   // Which tab the song workspace shows.
   songEditorTab: SongEditorTab;
+  // What the Media tab shows: backgrounds, or the user's own templates.
+  mediaView: "backgrounds" | "templates";
+  // The design a new song starts with, when started from a template in the Media tab; not saved.
+  newSongStyle: SongStyle | null;
   // Session-only key transpose for the operator view; not persisted or sent to the output.
   transposeSemitones: number;
   // Open scripture editor for a lineup item; entryId is null when adding a new one.
@@ -243,7 +250,7 @@ export const INITIAL_STATE: LumenState = {
   query: "", chip: "All", sort: "Recent", songId: "s3", idx: 2,
   favs: { s1: true, s3: true, s6: true },
   look: "aurora", bibleLookId: null, bibleDesign: DEFAULT_BIBLE_DESIGN, scale: 1, presenting: false, blank: false, black: false,
-  clearBackground: false, logo: false, logoLookId: null, userSongTemplates: [], presentStartedAt: null, reveal: { key: "", step: 0 },
+  clearBackground: false, logo: false, logoLookId: null, userSongTemplates: [], userSermonTemplates: [], presentStartedAt: null, reveal: { key: "", step: 0 },
   settingsOpen: false, font: DEFAULT_LYRIC_FONT, theme: null,
   mode: "songs", book: "Genesis", chapter: 1, trans: DEFAULT_TRANSLATION,
   setEntries: ["s1", "s3", "s4", "s6"].map((songId) => ({ id: "entry-" + songId, songId })), liveEntryId: null, liveLineupId: null,
@@ -271,7 +278,7 @@ export const INITIAL_STATE: LumenState = {
   bibleTranslationsPanelOpen: false,
   backgroundCategory: "All",
   operatorNotesOpen: false, stageStripOpen: true, liveSelection: null, highlightColor: "#fde047",
-  songEditorOpen: false, songEditorMode: "create", songEditorTab: "lyrics",
+  songEditorOpen: false, songEditorMode: "create", songEditorTab: "lyrics", newSongStyle: null, mediaView: "backgrounds",
   transposeSemitones: 0, lineupItemDialog: null, lineupExportId: null, lineupImport: null, sidebarTab: "songs", views: {}, sermonQuery: "", openSermonId: null, sermonEdits: {}, sermonSlideIndex: 0, sermonRibbonTab: "home", mediaTabOpen: false, slideGrouping: "section",
   sidebarDrawerOpen: false, mobileView: "slides", phonesTabOpen: false, phonesView: null, inboxOpen: false, screensTabOpen: false, screensView: "overview", stageScreens: [], stageMessage: "", stageTimer: idleTimer(DEFAULT_TIMER_MS),
   tourStep: 0, tourMode: null, compareMode: null, backgroundFramingDraft: null,

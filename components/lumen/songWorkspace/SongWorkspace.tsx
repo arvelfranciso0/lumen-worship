@@ -74,13 +74,13 @@ export function SongWorkspace({ lumen }: { lumen: UseLumen }) {
       return {
         defaultLook: sermonDefaultLook,
         lyricStyle: SYSTEM_SONG_STYLE.lyricStyle, fontClassName: fontClassOf(SYSTEM_SONG_STYLE.font),
-        scale: SYSTEM_SONG_STYLE.scale, textColor: "#ffffff", adaptTextToTheme: true, boxTextColor: sermonTextColor, canPresent: false, isPage: isPageOf(allLooks),
+        scale: SYSTEM_SONG_STYLE.scale, textColor: "#ffffff", adaptTextToTheme: true, boxTextColor: sermonTextColor, canPresent: false, canSplitSlides: true, isPage: isPageOf(allLooks),
       };
     }
     return {
       defaultLook: allLooks.find((lookOption) => lookOption.id === ownStyle.lookId) ?? sermonDefaultLook,
       lyricStyle: ownStyle.lyricStyle, fontClassName: fontClassOf(ownStyle.font), scale: ownStyle.scale,
-      textColor: ownStyle.lyricStyle.color || "#ffffff", adaptTextToTheme: false, canPresent: false, isPage: isPageOf(allLooks),
+      textColor: ownStyle.lyricStyle.color || "#ffffff", adaptTextToTheme: false, canPresent: false, canSplitSlides: true, isPage: isPageOf(allLooks),
     };
   }, [allLooks, ownStyle, sermonDefaultLook, sermonTextColor]);
 
@@ -153,7 +153,13 @@ export function SongWorkspace({ lumen }: { lumen: UseLumen }) {
       style: form.style ?? SYSTEM_SONG_STYLE,
       setStyle: (style) => form.setStyle(sameSongStyle(style, SYSTEM_SONG_STYLE) ? null : style),
     },
-    saveTemplate: { onClick: () => setNamingTemplate(true), disabled: !templateStyle },
+    saveTemplate: {
+      onClick: () => setNamingTemplate(true),
+      disabled: !templateStyle,
+      title: templateStyle
+        ? "Save this song's background and lyric font, size and style as one of your templates"
+        : "This song uses Lumen's design. Pick a theme or template, or give every slide a background, first.",
+    },
     pick: (themeStyle, colors) => {
       const style = themeStyle && !sameSongStyle(themeStyle, SYSTEM_SONG_STYLE) ? themeStyle : null;
       const textColor = (style ?? SYSTEM_SONG_STYLE).lyricStyle.color || "#ffffff";
@@ -267,36 +273,39 @@ export function SongWorkspace({ lumen }: { lumen: UseLumen }) {
         >
           {tab === "lyrics" && (
             <div className="flex-1 min-h-0 overflow-y-auto">
-              <div className="max-w-245 mx-auto p-[24px_28px] flex gap-4 items-start max-[900px]:flex-col">
-                <div className="w-80 flex-none max-[900px]:w-full p-4 border border-border bg-panel">
-                  <div className={SECTION_HEADING_CLASS}>Details</div>
-                  <SongEditorMetadataFields
-                    title={form.title}
-                    onTitleChange={(value) => { form.setTitle(value); form.setError(""); }}
-                    artist={form.artist}
-                    onArtistChange={form.setArtist}
-                    songKey={form.key}
-                    onKeyChange={form.setKey}
-                    bpm={form.bpm}
-                    onBpmChange={form.setBpm}
-                    cat={form.cat}
-                    onCatChange={form.setCat}
-                    tagsText={form.tagsText}
-                    onTagsTextChange={form.setTagsText}
-                    ccli={form.ccli}
-                    onCcliChange={form.setCcli}
-                  />
+              <div className="max-w-245 mx-auto p-[24px_28px]">
+                <div className="flex gap-4 items-start max-[900px]:flex-col">
+                  <div className="w-80 flex-none max-[900px]:w-full p-4 border border-border bg-panel">
+                    <div className={SECTION_HEADING_CLASS}>Details</div>
+                    <SongEditorMetadataFields
+                      title={form.title}
+                      onTitleChange={(value) => { form.setTitle(value); form.setError(""); }}
+                      artist={form.artist}
+                      onArtistChange={form.setArtist}
+                      songKey={form.key}
+                      onKeyChange={form.setKey}
+                      bpm={form.bpm}
+                      onBpmChange={form.setBpm}
+                      cat={form.cat}
+                      onCatChange={form.setCat}
+                      tagsText={form.tagsText}
+                      onTagsTextChange={form.setTagsText}
+                      ccli={form.ccli}
+                      onCcliChange={form.setCcli}
+                    />
+                  </div>
+                  <div className="flex-1 min-w-0 max-[900px]:w-full p-4 border border-border bg-panel">
+                    <div className={SECTION_HEADING_CLASS}>Lyrics</div>
+                    <SongEditorLyricsField
+                      lyricsText={form.lyricsText}
+                      onLyricsTextChange={form.setLyricsText}
+                      error=""
+                      rows={22}
+                      textareaRef={lyricsRef}
+                    />
+                  </div>
                 </div>
-                <div className="flex-1 min-w-0 max-[900px]:w-full p-4 border border-border bg-panel">
-                  <div className={SECTION_HEADING_CLASS}>Lyrics</div>
-                  <SongEditorLyricsField
-                    lyricsText={form.lyricsText}
-                    onLyricsTextChange={form.setLyricsText}
-                    error=""
-                    rows={22}
-                    textareaRef={lyricsRef}
-                  />
-                </div>
+                <LyricsNextBar ready={!!form.title.trim() && !!form.lyricsText.trim()} onNext={() => selectTab("home")} />
               </div>
             </div>
           )}
@@ -331,6 +340,25 @@ export function SongWorkspace({ lumen }: { lumen: UseLumen }) {
           }}
         />
       )}
+    </div>
+  );
+}
+
+// Below the lyrics: goes on to Home once the song has a title and words.
+function LyricsNextBar({ ready, onNext }: { ready: boolean; onNext: () => void }) {
+  return (
+    <div className="mt-4 flex items-center justify-end gap-3">
+      <span className="text-[12px] text-faint">
+        {ready ? "Next, design the slides in Home." : "Add a title and lyrics to go on to Home."}
+      </span>
+      <button
+        onClick={onNext}
+        disabled={!ready}
+        title={ready ? "Go to Home to design the slides" : "Add a title and lyrics first"}
+        className="h-9 px-5 border-none bg-accent text-white text-[13px] font-semibold cursor-pointer hover:brightness-110 disabled:bg-panel2 disabled:text-muted disabled:font-medium disabled:cursor-default disabled:hover:brightness-100"
+      >
+        Next →
+      </button>
     </div>
   );
 }

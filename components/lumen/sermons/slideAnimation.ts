@@ -1,7 +1,7 @@
 import type {
-  AnimationAfter, AnimationKind, AnimationLasting, AnimationSequence, AnimationStart, SlideAnimation, SlideTextBox, TextAnimation,
+  AnimationAfter, AnimationKind, AnimationLasting, AnimationSequence, AnimationStart, Section, SlideAnimation, SlideTextBox, TextAnimation,
 } from "../data";
-import { inReadingOrder, textPieces } from "./slideDesign.ts";
+import { createTextBoxId, inReadingOrder, textPieces } from "./slideDesign.ts";
 
 type EffectKind = Exclude<AnimationKind, "blank">;
 export type EffectDirection = { id: string; label: string };
@@ -814,4 +814,15 @@ export function shiftAnimationRanges(animations: SlideAnimation[], before: Slide
     return newText.slice(start, end).trim() ? [{ ...animation, range: { start, end } }] : [];
   });
   return changed ? shifted : animations;
+}
+
+// A copy of a slide whose boxes and animations get new ids, so it can sit beside the original.
+export function freshCopyOf(section: Section): Section {
+  if (!section.textBoxes) return { ...section };
+  const textBoxes = section.textBoxes.map((box) => ({ ...box, id: createTextBoxId() }));
+  const boxIds = new Map(section.textBoxes.map((box, boxIndex) => [box.id, textBoxes[boxIndex].id]));
+  const animations = animationsOf(section).map((animation) => ({
+    ...animation, id: createAnimationId(), boxId: boxIds.get(animation.boxId) ?? animation.boxId,
+  }));
+  return { ...section, textBoxes, animations };
 }

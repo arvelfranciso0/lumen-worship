@@ -4,6 +4,7 @@ import type { StageScreen } from "@/components/lumen/stage/stageLayout";
 import type { BackgroundFraming } from "@/components/lumen/presentation/backgroundFraming";
 import type { BibleDesign } from "@/components/lumen/bible/bibleDesign";
 import type { UserSongTemplate } from "@/components/lumen/song/userTemplates";
+import type { UserSermonTemplate } from "@/components/lumen/sermons/userSermonTemplates";
 import type { RemotePermission } from "@/components/lumen/electron-bridges/electronRemote";
 import type { BibleHighlights, BibleTranslation, CustomBackground, DownloadedBibleTranslation, Lineup, LineupEntry, LayoutSizes, LayoutVisibility, LyricFontId, LyricStyle, Section, Sermon, Song, TourSeenFlags } from "@/components/lumen/data";
 
@@ -15,6 +16,8 @@ export type PersistedPrefs = Partial<{
   logoLookId: string | null;
   // Song designs saved as templates; cleaned on load.
   userSongTemplates: UserSongTemplate[];
+  // Sermon slides saved as templates; cleaned on load.
+  userSermonTemplates: UserSermonTemplate[];
   // Font, size, color, alignment, reference and verse numbers of every Bible verse; cleaned on load.
   bibleDesign: BibleDesign;
   scale: number;

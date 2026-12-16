@@ -9,8 +9,9 @@ import type { UseLumen } from "../useLumen";
 // Swaps an untouched sermon's slides for another template's (null is Blank); undone like any other edit.
 export function switchSermonTemplate(lumen: UseLumen, editor: SermonEditor, templateId: string | null) {
   editor.flush();
-  const { title, preacher, date, series, slideFit } = editor.info;
-  const sections = sermonTemplateSlides(templateId, { title: "", preacher, date, series }, lumen.sermonTextColor);
+  const { title, preacher, date, series } = editor.info;
+  const sections = sermonTemplateSlides(templateId, { title: "", preacher, date, series }, lumen.sermonTextColor, lumen.sermonTemplateList);
+  const slideFit = lumen.state.userSermonTemplates.find((template) => template.id === templateId)?.slideFit ?? editor.info.slideFit;
   lumen.saveSermon(editor.documentId, {
     title, preacher, date, series, slideFit, sections, templateId: templateId ?? undefined, untouchedKey: slidesKey(sections),
   }, sections.map(() => null));

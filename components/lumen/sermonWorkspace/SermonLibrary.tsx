@@ -5,12 +5,14 @@ import { useMemo, useState } from "react";
 import { cx } from "../cx";
 import { filterSermons, nextSermonName, sermonSubtitle, slidesKey, sortSermons, todayIsoDate } from "../sermons/sermons";
 import { SERMON_TEMPLATE_LABELS, SERMON_TEMPLATES, sermonTemplateSlides, type SermonTemplate } from "../sermons/sermonTemplates";
+import { MySermonTemplates } from "./MySermonTemplates";
 import { InteractiveInput } from "../ui/Interactive";
 import { ROW_GRID_CLASS, rowCardClass, TemplateSections } from "../workspace/TemplateSections";
 import { menuPositionOf, type MenuPosition } from "./ContextMenu";
 import { SlidePicture } from "./SlidePicture";
 import { TemplatePreview } from "./TemplatePreview";
 import { LiveBadge } from "../ui/LiveBadge";
+import { MoreButton } from "../workspace/MoreButton";
 import type { UseLumen } from "../useLumen";
 import type { SlideDisplay } from "./useSermonEditor";
 
@@ -18,10 +20,11 @@ import type { SlideDisplay } from "./useSermonEditor";
 export function useNewSermon(lumen: UseLumen) {
   const startFrom = (templateId: string | null) => {
     const date = todayIsoDate();
-    const sections = sermonTemplateSlides(templateId, { title: "", preacher: "", date, series: "" }, lumen.sermonTextColor);
+    const sections = sermonTemplateSlides(templateId, { title: "", preacher: "", date, series: "" }, lumen.sermonTextColor, lumen.sermonTemplateList);
     const details = { title: nextSermonName(lumen.state.sermons), preacher: "", date, series: "" };
+    const slideFit = lumen.state.userSermonTemplates.find((template) => template.id === templateId)?.slideFit ?? "fit";
     const sermonId = lumen.saveSermon(null, {
-      ...details, sections, slideFit: "fit", templateId: templateId ?? undefined, untouchedKey: slidesKey(sections),
+      ...details, sections, slideFit, templateId: templateId ?? undefined, untouchedKey: slidesKey(sections),
     }, sections.map(() => null));
     lumen.patch({ openSermonId: sermonId, sermonSlideIndex: 0, sermonRibbonTab: "home", sidebarDrawerOpen: false });
   };
@@ -55,7 +58,7 @@ function TemplateCard({ lumen, display, template, onOpen, active, className }: {
   );
 }
 
-// A blank sermon and the templates, each shown by its first slide: grouped by label, or in a single row with `oneRow`.
+// A blank sermon, the user's own templates and the built-in ones, each shown by its first slide: grouped by label, or in a single row with `oneRow`.
 // A template opens a preview first, whose button calls onPick.
 export function TemplateGallery({ lumen, display, onPick, oneRow, activeId, useLabel = "Use this template" }: {
   lumen: UseLumen;
@@ -67,11 +70,12 @@ export function TemplateGallery({ lumen, display, onPick, oneRow, activeId, useL
   useLabel?: string;
 }) {
   const [previewId, setPreviewId] = useState<string | null>(null);
+  const userTemplates = lumen.sermonTemplateList;
   const preview = previewId && (
     <TemplatePreview
       lumen={lumen}
       display={display}
-      templates={SERMON_TEMPLATES}
+      templates={oneRow ? [...userTemplates, ...SERMON_TEMPLATES] : SERMON_TEMPLATES}
       templateId={previewId}
       onShow={setPreviewId}
       onUse={(templateId) => { setPreviewId(null); onPick(templateId); }}
@@ -101,7 +105,7 @@ export function TemplateGallery({ lumen, display, onPick, oneRow, activeId, useL
       <div className="@container">
         <div className={ROW_GRID_CLASS}>
           {blankCard(rowCardClass(0))}
-          {HOME_ROW.map((template, templateIndex) => card(template, rowCardClass(templateIndex + 1)))}
+          {[...userTemplates, ...HOME_ROW].map((template, templateIndex) => card(template, rowCardClass(templateIndex + 1)))}
         </div>
         {preview}
       </div>
@@ -109,6 +113,7 @@ export function TemplateGallery({ lumen, display, onPick, oneRow, activeId, useL
   }
   return (
     <>
+      <MySermonTemplates lumen={lumen} display={display} onPick={onPick} activeId={activeId} useLabel={useLabel} />
       <TemplateSections ariaLabel="Sermon templates" sections={SECTIONS} leading={blankCard} renderCard={card} />
       {preview}
     </>
@@ -117,24 +122,6 @@ export function TemplateGallery({ lumen, display, onPick, oneRow, activeId, useL
 
 // Opens a sermon's menu (Open, Rename…, Export…, Delete…) at a point on screen.
 export type SermonMenuRequest = (sermonId: string, position: MenuPosition) => void;
-
-// The "⋯" button that opens a sermon's menu under itself.
-export function SermonMoreButton({ title, onMenu, className }: { title: string; onMenu: (position: MenuPosition) => void; className?: string }) {
-  return (
-    <button
-      aria-label={"More options for " + title}
-      title="More options"
-      aria-haspopup="menu"
-      onClick={(clickEvent) => {
-        const rect = clickEvent.currentTarget.getBoundingClientRect();
-        onMenu({ x: rect.left, y: rect.bottom + 4 });
-      }}
-      className={cx("w-8 h-8 flex-none flex items-center justify-center border-none bg-transparent text-[16px] leading-none text-faint cursor-pointer group-hover:text-muted hover:bg-panel2 hover:text-text", className)}
-    >
-      ⋯
-    </button>
-  );
-}
 
 // Right-clicking opens the sermon's menu where the pointer is.
 export const sermonMenuOnRightClick = (sermonId: string, onMenu: SermonMenuRequest) => (mouseEvent: React.MouseEvent) => {
@@ -199,7 +186,7 @@ export function SermonGrid({ lumen, display, onOpen, onMenu }: { lumen: UseLumen
                     </div>
                   </div>
                 </button>
-                <SermonMoreButton title={title} onMenu={(position) => onMenu(sermon.id, position)} className="absolute right-2 bottom-2.5" />
+                <MoreButton title={title} onMenu={(position) => onMenu(sermon.id, position)} className="absolute right-2 bottom-2.5" />
               </div>
             );
           })}

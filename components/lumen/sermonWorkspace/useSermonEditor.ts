@@ -6,7 +6,8 @@ import { createTextBoxId, designFromPlain, linesFromTextBoxes, newTextBox, nextB
 import { newShapeBox, newTableBox, shapeChoicesOf } from "../sermons/slideShapes";
 import { schemeOfSections, shapeColorsOf, themeColorRow } from "../sermons/themeColors";
 import { cellFormatBox, cellRectAt, expandToMerges, styleTableCells, type CellRect } from "../sermons/slideTables";
-import { animationsOf, buildTimeline, createAnimationId, shiftAnimationRanges, syncBlankAnimations } from "../sermons/slideAnimation";
+import { splitSection } from "../song/slideSplit";
+import { animationsOf, buildTimeline, createAnimationId, freshCopyOf, shiftAnimationRanges, syncBlankAnimations } from "../sermons/slideAnimation";
 import { moveElement } from "../stage/stageLayout";
 import { canGroup, canUngroup, groupBoxes, groupMemberIds, ungroupBoxes, withNewGroupIds, withoutLoneGroups } from "../sermons/slideGroups";
 import { adjustForEdit, boxCharStyle, commonCharStyle, paragraphSpan, styleOver, wordAround, type CaseChange, type RichValue } from "../sermons/richText";
@@ -43,6 +44,8 @@ export type SlideDisplay = {
   boxTextColor?: string;
   // Whether F5 and Present commands put this document on screen.
   canPresent: boolean;
+  // Whether a slide's lyrics can be split into two slides (songs).
+  canSplitSlides?: boolean;
   // Whether a background is a slide's own (an imported page or picture), so new slides don't take it.
   isPage: (lookId: string) => boolean;
 };
@@ -143,17 +146,6 @@ function normalizedSection(section: Section, previous: Section): Section {
     if (lines.length !== previous.lines.length) delete next.lineChords;
   }
   return next;
-}
-
-// A copy of a slide whose boxes and animations get new ids, so it can sit beside the original.
-function freshCopyOf(section: Section): Section {
-  if (!section.textBoxes) return { ...section };
-  const textBoxes = section.textBoxes.map((box) => ({ ...box, id: createTextBoxId() }));
-  const boxIds = new Map(section.textBoxes.map((box, boxIndex) => [box.id, textBoxes[boxIndex].id]));
-  const animations = animationsOf(section).map((animation) => ({
-    ...animation, id: createAnimationId(), boxId: boxIds.get(animation.boxId) ?? animation.boxId,
-  }));
-  return { ...section, textBoxes, animations };
 }
 
 export type BoxOrder = "front" | "back" | "forward" | "backward";
@@ -353,6 +345,12 @@ export function useSlideEditor(source: SlideSource) {
     updateSlides((previous) => previous.map((slide) => (slide.key === currentKey ? { ...slide, section: change(slide.section) } : slide)));
   }, [currentKey, updateSlides]);
 
+  // Changes every selected slide in one edit; just the current slide when no others are picked.
+  const updateSelectedSections = useCallback((change: (section: Section) => Section) => {
+    const keys = new Set(selectedSlideIndexes.map((index) => slides[index]?.key).filter(Boolean));
+    updateSlides((previous) => previous.map((slide) => (keys.has(slide.key) ? { ...slide, section: change(slide.section) } : slide)));
+  }, [selectedSlideIndexes, slides, updateSlides]);
+
   // Inserts slides after the selected one (or at atIndex) and selects the first.
   const insertSlides = useCallback((sections: Section[], atIndex?: number) => {
     if (sections.length === 0) return;
@@ -394,6 +392,17 @@ export function useSlideEditor(source: SlideSource) {
     const sources = indexes.map((index) => slides[index]).filter(Boolean);
     if (sources.length > 0) insertSlides(sources.map((source) => freshCopyOf(source.section)), Math.max(...indexes) + 1);
   }, [slides, insertSlides]);
+
+  // Splits a slide's lyrics into two slides that keep its design.
+  const splitSlide = useCallback((index: number) => {
+    const target = slides[index];
+    const halves = target ? splitSection(target.section) : null;
+    if (!target || !halves) return;
+    updateSlides((previous) => previous.flatMap((slide) => (
+      slide.key === target.key ? [{ ...slide, section: halves[0] }, slideDraftOf(halves[1])] : [slide]
+    )));
+    goToSlide(index);
+  }, [slides, updateSlides, goToSlide]);
 
   // ---- Text boxes ----
 
@@ -877,7 +886,7 @@ export function useSlideEditor(source: SlideSource) {
 
   return {
     documentId: source.id, display, openTab: source.openTab, textColor, info, slides, slideIndex, current, section, designed,
-    flush, discard, commit: source.commit, hasPendingEdits: document.revision !== document.savedRevision, goToSlide, updateInfo, updateSlides, updateSection, insertSlides, duplicateSlides, pasteSlides, deleteSlides, moveSlides,
+    flush, discard, commit: source.commit, hasPendingEdits: document.revision !== document.savedRevision, goToSlide, updateInfo, updateSlides, updateSection, updateSelectedSections, insertSlides, duplicateSlides, splitSlide, pasteSlides, deleteSlides, moveSlides,
     selectedSlideIndexes, selectAllSlides, toggleSlideSelection, selectSlideRange,
     colorScheme, shapeColors, themeColors,
     boxes, selectedBox, selectedBoxId, selectedBoxIds, selectedBoxes, editingBoxId, setEditingBoxId,

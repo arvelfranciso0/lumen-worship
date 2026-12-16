@@ -13,6 +13,7 @@ import { PlaybackTab, SlideShowTab } from "./ribbon/SlideShowTab";
 import { TableDesignTab } from "./ribbon/TableDesignTab";
 import { TableLayoutTab } from "./ribbon/TableLayoutTab";
 import { TransitionsTab } from "./ribbon/TransitionsTab";
+import type { SaveSermonTemplate } from "./useSaveSermonTemplate";
 import type { SlideImport } from "./useSlideImport";
 import type { SermonEditor } from "./useSermonEditor";
 
@@ -27,10 +28,11 @@ const RIBBON_TABS: RibbonTab<SermonRibbonTab>[] = [
 ];
 
 // The ribbon: a row of tabs joined to the commands of the open one, with Table Design and Layout while a table is selected and Playback for a video slide.
-export function SermonRibbon({ lumen, editor, slideImport, hasVideo, paneOpen, onTogglePane, showTemplates, templateId, actions }: {
+export function SermonRibbon({ lumen, editor, slideImport, saveTemplate, hasVideo, paneOpen, onTogglePane, showTemplates, templateId, actions }: {
   lumen: UseLumen;
   editor: SermonEditor;
   slideImport: SlideImport;
+  saveTemplate: SaveSermonTemplate;
   hasVideo: boolean;
   paneOpen: boolean;
   onTogglePane: () => void;
@@ -55,7 +57,7 @@ export function SermonRibbon({ lumen, editor, slideImport, hasVideo, paneOpen, o
     <Ribbon label="Ribbon" tabs={tabs} activeTab={activeTab} onSelect={(tabId) => patch({ sermonRibbonTab: tabId })} actions={actions}>
       {activeTab === "home" && <HomeTab lumen={lumen} editor={editor} drawing templateId={templateId} />}
       {activeTab === "insert" && <InsertTab lumen={lumen} editor={editor} slideImport={slideImport} tables templateId={templateId} />}
-      {activeTab === "design" && <DesignTab lumen={lumen} editor={editor} themes={sermonThemeChoice(lumen, editor)} />}
+      {activeTab === "design" && <DesignTab lumen={lumen} editor={editor} themes={sermonThemeChoice(lumen, editor, saveTemplate.open)} />}
       {activeTab === "transitions" && <TransitionsTab editor={editor} />}
       {activeTab === "animations" && <AnimationsTab editor={editor} paneOpen={paneOpen} onTogglePane={onTogglePane} />}
       {activeTab === "slideShow" && <SlideShowTab lumen={lumen} editor={editor} />}
@@ -63,6 +65,12 @@ export function SermonRibbon({ lumen, editor, slideImport, hasVideo, paneOpen, o
       {activeTab === "tableDesign" && <TableDesignTab editor={editor} />}
       {activeTab === "tableLayout" && <TableLayoutTab editor={editor} />}
       <SlideImportStatus slideImport={slideImport} />
+      {saveTemplate.notice && !slideImport.progress && !slideImport.message && (
+        <div role="status" className="ml-auto flex-none self-center flex items-center gap-2 max-w-72 pl-3 text-[11.5px] text-ok">
+          <span className="line-clamp-3">{saveTemplate.notice}</span>
+          <button onClick={saveTemplate.clearNotice} aria-label="Dismiss" className="border-none bg-transparent cursor-pointer text-muted hover:text-text">✕</button>
+        </div>
+      )}
     </Ribbon>
   );
 }

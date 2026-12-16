@@ -13,7 +13,7 @@ export function createTemplateId(): string {
 }
 
 // The name itself when it's free, else "Name (2)", "Name (3)", ...
-export function uniqueTemplateName(name: string, templates: UserSongTemplate[], exceptId?: string): string {
+export function uniqueTemplateName(name: string, templates: { id: string; name: string }[], exceptId?: string): string {
   const base = name.trim().slice(0, TEMPLATE_NAME_MAX_LENGTH) || "My template";
   const taken = new Set(templates.filter((template) => template.id !== exceptId).map((template) => template.name.toLowerCase()));
   if (!taken.has(base.toLowerCase())) return base;
@@ -24,7 +24,7 @@ export function uniqueTemplateName(name: string, templates: UserSongTemplate[], 
 }
 
 // A name for a new template: "My template", or the next free "My template (n)".
-export const nextTemplateName = (templates: UserSongTemplate[]) => uniqueTemplateName("My template", templates);
+export const nextTemplateName = (templates: { id: string; name: string }[]) => uniqueTemplateName("My template", templates);
 
 // The design a template saves: the song's own, with the background every slide shares (not an imported page) in its place; null with neither.
 export function templateStyleOf(style: SongStyle | null, sections: Section[], isPage: (lookId: string) => boolean): SongStyle | null {
@@ -98,7 +98,7 @@ export function planTemplateImport(
 }
 
 // What an import did, in words.
-export function templateImportMessage(plan: Pick<TemplateImportPlan, "added" | "skipped">): string {
+export function templateImportMessage(plan: { added: { name: string }[]; skipped: number }): string {
   const { added, skipped } = plan;
   const already = skipped === 1 ? "1 template was already here" : skipped + " templates were already here";
   if (added.length === 0) return skipped === 1 ? "This template is already in My templates." : "These templates are already in My templates.";

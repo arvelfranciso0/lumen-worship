@@ -11,6 +11,8 @@ import { TemplatePreviewFrame } from "../workspace/TemplatePreviewFrame";
 import { TemplateSections } from "../workspace/TemplateSections";
 import { MyTemplates } from "./MyTemplates";
 import { fontName, PICTURE_CLASS, TemplatePicture } from "./TemplatePicture";
+import { TintDots } from "../workspace/TintDots";
+import { ColorStrip } from "../workspace/ColorStrip";
 
 const SECTIONS = SONG_TEMPLATE_LABELS.map((label) => ({ label, items: songTemplatesIn(label) }));
 const ALL_TEMPLATES = SECTIONS.flatMap((section) => section.items);
@@ -43,26 +45,15 @@ function TemplateCard({ lumen, template, active, activeTintId, onPick, onOpen, c
       <div className="flex items-center gap-2 min-w-0">
         <div className="flex-1 min-w-0 text-[12.5px] font-semibold truncate">{template.name}</div>
       </div>
-      <div role="radiogroup" aria-label={template.name + " colors"} className="flex gap-1 overflow-hidden p-0.5 -m-0.5">
-        {tints.map((tint) => (
-          <button
-            key={tint.id}
-            role="radio"
-            aria-checked={tint.id === tintId}
-            aria-label={tint.name}
-            title={tint.name}
-            onClick={() => {
-              setTintId(tint.id);
-              if (active) onPick(songTemplateStyle(template, tint.id));
-            }}
-            className={cx(
-              "w-3 h-3 flex-none rounded-full border-none p-0 cursor-pointer",
-              tint.id === tintId ? "ring-2 ring-offset-1 ring-offset-panel ring-accent" : "ring-1 ring-white/15 hover:ring-white/50"
-            )}
-            style={{ background: `radial-gradient(circle at 35% 35%, ${tint.light}, ${tint.glow} 45%, ${tint.mid})` }}
-          />
-        ))}
-      </div>
+      <TintDots
+        label={template.name}
+        choices={tints.map((tint) => ({ id: tint.id, tint }))}
+        activeId={tintId}
+        onPick={(pickedTintId) => {
+          setTintId(pickedTintId);
+          if (active) onPick(songTemplateStyle(template, pickedTintId));
+        }}
+      />
     </div>
   );
 }
@@ -105,26 +96,15 @@ function SongTemplatePreview({ lumen, templateId, tintId, onShow, onUse, onClose
       <div className={cx(PICTURE_CLASS, "cursor-default border-border")} aria-label={template.name + " · " + lookOf(style).name}>
         <TemplatePicture look={lookOf(style)} style={style} sample={sampleOf(template)} moving textSize={44} />
       </div>
-      <div role="radiogroup" aria-label="Colors" className="flex gap-2 overflow-x-auto pb-1">
-        {tints.map((tint) => {
-          const tintStyle = songTemplateStyle(template, tint.id);
-          return (
-            <button
-              key={tint.id}
-              role="radio"
-              aria-checked={tint.id === tintId}
-              aria-label={tint.name}
-              onClick={() => onShow(template.id, tint.id)}
-              className="w-28 flex-none flex flex-col gap-1 p-0 border-none bg-transparent cursor-pointer text-left"
-            >
-              <span className={cx(PICTURE_CLASS, "border-2", tint.id === tintId ? "border-accent" : "border-transparent hover:border-border2")}>
-                <TemplatePicture look={lookOf(tintStyle)} style={tintStyle} sample={sampleOf(template)} moving={false} textSize={9} />
-              </span>
-              <span className={cx("text-[11.5px] truncate", tint.id === tintId ? "text-text" : "text-muted")}>{tint.name}</span>
-            </button>
-          );
-        })}
-      </div>
+      <ColorStrip
+        choices={tints.map((tint) => ({ id: tint.id, name: tint.name }))}
+        activeId={tintId}
+        onPick={(pickedTintId) => onShow(template.id, pickedTintId)}
+        renderPicture={(pickedTintId) => {
+          const tintStyle = songTemplateStyle(template, pickedTintId);
+          return <TemplatePicture look={lookOf(tintStyle)} style={tintStyle} sample={sampleOf(template)} moving={false} textSize={9} />;
+        }}
+      />
     </TemplatePreviewFrame>
   );
 }

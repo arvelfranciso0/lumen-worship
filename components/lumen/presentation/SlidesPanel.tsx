@@ -15,6 +15,7 @@ import { formatSermonDate, isSermonSongId } from "../sermons/sermons";
 import type { UseLumen } from "../useLumen";
 import type { LookOption } from "../data";
 import { withSlideDim } from "./slideBackground";
+import { canSplitSection } from "../song/slideSplit";
 
 // Minimum caption font size for the thumbnail-sized slide preview.
 const THUMBNAIL_CAPTION_MIN_SIZE = "5px";
@@ -56,7 +57,7 @@ const columnsStyle = (count: number) => ({ gridTemplateColumns: "repeat(" + coun
 export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
   const {
     state, slides, idx: liveSlideIndex, viewLook: look, allLooks, bible, viewLyricFamily: lyricFamily, song, isPreview, view,
-    goLiveFromView, pickViewSlide, showLive, outputAspectRatio, isPresenting, presentSelection, reorderSlides, duplicateSlide, mergeSlideWithNext, splitSlide, setSlideNote,
+    goLiveFromView, pickViewSlide, showLive, outputAspectRatio, isPresenting, presentSelection, reorderSlides, duplicateSlide, mergeSlideWithNext, splitSlide, setSlideNote, songBaseSections,
     lineupScope, addStandbySlide, removeStandbySlide, renameStandbySlide, shortTransLabel,
   } = lumen;
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -198,7 +199,7 @@ export function SlidesPanel({ lumen }: { lumen: UseLumen }) {
                 const isPicked = index === pickedSlideIndex;
                 const slideSectionColor = bible ? null : sectionColor(slide.label);
                 const canMerge = !bible && index < slides.length - 1 && slides[index + 1].label === slide.label;
-                const canSplit = !bible && slide.lines.length >= 2;
+                const canSplit = !bible && !!songBaseSections[index] && canSplitSection(songBaseSections[index]);
                 return (
                   <div
                     key={index}

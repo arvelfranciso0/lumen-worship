@@ -8,6 +8,7 @@ import {
 import type { SlideLayoutId } from "../sermons/slideDesign";
 import { masterOf, slideFromMaster } from "../sermons/slideMaster";
 import { stepSizeInPoints } from "../sermons/richText";
+import { canSplitSection } from "../song/slideSplit";
 import type { MenuEntry } from "./ContextMenu";
 import { presentSermon, showSermonLive } from "./ribbon/SlideShowTab";
 import type { SermonEditor } from "./useSermonEditor";
@@ -245,6 +246,10 @@ export function slideMenuEntries(lumen: UseLumen, editor: SermonEditor, place: C
     ...(place === "canvas" ? [{ label: "Insert Text Box", onSelect: () => editor.addTextBox() }] : []),
     { label: "New Slide", shortcut: "Ctrl+M", onSelect: () => addSlideWithLayout(editor, "titleContent") },
     { label: "Duplicate " + plural, shortcut: "Ctrl+D", onSelect: () => editor.duplicateSlides(targets) },
+    ...(editor.display.canSplitSlides ? [{
+      label: "Split Slide", disabled: targets.length !== 1 || !canSplitSection(editor.slides[slideIndex]?.section ?? { label: "", lines: [] }),
+      onSelect: () => editor.splitSlide(slideIndex),
+    }] : []),
     {
       label: "Delete " + plural, shortcut: place === "slides" ? "Del" : undefined, danger: true,
       disabled: targets.length >= editor.slides.length, onSelect: () => editor.deleteSlides(targets),

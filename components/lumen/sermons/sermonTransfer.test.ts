@@ -49,7 +49,9 @@ test("sermon and lineup files are told apart", async () => {
   const sermonBlob = encodeLineupFile(sermonFile(makeSermon("sermon-a", "Hope", SLIDES)));
   await assert.rejects(decodeLineupFile(sermonBlob), /sermon file/);
   const emptyBlob = encodeLineupFile({ lineups: [{ id: "lineup-1", name: "Sunday", entries: [] }], songs: [], sermons: [], looks: {}, backgrounds: [] });
-  await assert.rejects(decodeLineupFile(emptyBlob, "sermon"), /no sermon/);
+  await assert.rejects(decodeLineupFile(emptyBlob, "sermon"), /lineup file/);
+  const nothingBlob = encodeLineupFile({ lineups: [], songs: [], sermons: [], looks: {}, backgrounds: [] });
+  await assert.rejects(decodeLineupFile(nothingBlob, "sermon"), /no sermon/);
   await assert.rejects(decodeLineupFile(new Blob(["nope"]), "sermon"), /isn't a Lumen sermon file/);
 });
 

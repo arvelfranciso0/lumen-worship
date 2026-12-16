@@ -90,7 +90,8 @@ export function PlaybackTab({ editor }: { editor: SermonEditor }) {
       editor.updateBox(videoBox.id, (box) => ({ ...box, videoPlayback: { loop: false, sound: true, ...box.videoPlayback, ...change } }));
       return;
     }
-    editor.updateSection((previous) => ({
+    const lookId = editor.section?.lookId;
+    editor.updateSelectedSections((previous) => (previous.lookId !== lookId ? previous : {
       ...previous, videoPlayback: { loop: false, sound: true, ...previous.videoPlayback, ...change },
     }));
   };
