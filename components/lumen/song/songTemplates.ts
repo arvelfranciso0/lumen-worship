@@ -39,6 +39,7 @@ function group(label: string, rows: [string, string, string, LyricFontId, Flags?
 
 export const SONG_TEMPLATES: SongTemplate[] = [
   ...group("Worship", [
+    ["Falling Glory", "lightfall", "gold", "bebas", { scale: 1.2 }],
     ["Embers", "embers", "gold", "playfair", { scale: 1.05 }],
     ["Curtains", "curtains", "violet", "poppins"],
     ["Holy Light", "rays", "gold", "serif"],
@@ -53,6 +54,7 @@ export const SONG_TEMPLATES: SongTemplate[] = [
     ["Glory Rain", "rain", "gold", "georgia", { tinted: true }],
   ]),
   ...group("Praise", [
+    ["Hyperlight", "tunnel", "violet", "bebas", { scale: 1.25, outline: 1 }],
     ["Stage Lights", "beams", "violet", "bebas", { scale: 1.25, outline: 1.5 }],
     ["Starfall", "starfall", "sapphire", "poppins", { bold: true }],
     ["Hive", "hexagons", "teal", "bebas", { scale: 1.2 }],
@@ -67,6 +69,7 @@ export const SONG_TEMPLATES: SongTemplate[] = [
     ["Joyful Noise", "grid", "rose", "bebas", { scale: 1.25, outline: 1.5 }],
   ]),
   ...group("Hymns", [
+    ["Shekinah", "glory", "gold", "playfair"],
     ["Rock of Ages", "glass", "sapphire", "garamond", { scale: 1.1 }],
     ["Faithfulness", "sunrise", "gold", "merriweather"],
     ["Amazing Grace", "rays", "silver", "times", { scale: 1.05 }],
@@ -81,6 +84,7 @@ export const SONG_TEMPLATES: SongTemplate[] = [
     ["Morning Has Broken", "clouds", "gold", "georgia"],
   ]),
   ...group("Prayer", [
+    ["First Light", "horizon", "rose", "garamond", { italic: true, scale: 1.1 }],
     ["Be Still", "ripples", "teal", "garamond", { italic: true, scale: 1.1 }],
     ["Quiet Waters", "waves", "sapphire", "garamond", { scale: 1.1 }],
     ["Selah", "mist", "violet", "playfair"],
@@ -95,6 +99,7 @@ export const SONG_TEMPLATES: SongTemplate[] = [
     ["Abiding", "flow", "emerald", "garamond", { scale: 1.1 }],
   ]),
   ...group("Youth", [
+    ["Light Lines", "columns", "sapphire", "bebas", { scale: 1.25 }],
     ["Neon", "grid", "violet", "bebas", { scale: 1.3, outline: 1.5 }],
     ["Pulse", "beams", "crimson", "impact", { outline: 1.5 }],
     ["Hype", "hexagons", "rose", "bebas", { scale: 1.25 }],
@@ -137,6 +142,7 @@ export const SONG_TEMPLATES: SongTemplate[] = [
     ["Midnight Clear", "aurora", "sapphire", "serif"],
   ]),
   ...group("Communion", [
+    ["Behold the Cross", "beacon", "sapphire", "merriweather"],
     ["The Cross", "cross", "crimson", "merriweather"],
     ["Remember", "embers", "crimson", "playfair", { italic: true }],
     ["No Other Name", "names", "crimson", "playfair", { bold: true }],

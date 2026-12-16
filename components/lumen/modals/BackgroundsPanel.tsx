@@ -107,19 +107,12 @@ export function BackgroundsPanel({ lumen, wide = false }: { lumen: UseLumen; wid
           return (
             <div key={lookOption.id} className="relative">
               <div className="flex flex-col items-start gap-1.25 p-1.5 text-text border border-border bg-panel2 w-full">
-                {custom ? (
-                  <span
-                    className="relative block w-full border border-border overflow-hidden bg-black"
-                    style={{ aspectRatio: outputAspectRatio }}
-                  >
-                    <LookBackground look={lookOption} preview />
-                  </span>
-                ) : (
-                  <span
-                    className="block w-full border border-border"
-                    style={{ background: lookOption.still ?? lookOption.css, aspectRatio: outputAspectRatio }}
-                  />
-                )}
+                <span
+                  className="relative block w-full border border-border overflow-hidden bg-black"
+                  style={{ aspectRatio: outputAspectRatio }}
+                >
+                  <LookBackground look={lookOption} preview />
+                </span>
                 <span title={lookOption.name} className="text-[11px] truncate w-full text-left">{lookOption.name}</span>
               </div>
               {lookOption.id !== BLANK_LOOK.id && lookOption.id !== WHITE_LOOK.id && <button

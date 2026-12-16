@@ -258,6 +258,9 @@ Its text boxes swap only on the default background (`boxesOnDefaultBackground`, 
 Moving backgrounds (`media/motionBackgrounds.ts`) are built-in looks drawn as animated SVG data URLs (SMIL), one per design
 and tint (`motion-<design>-<tint>`); `Look.still` is the same picture without animation, which `LookBackground` shows
 wherever `preview` is set, so only the live screens move. Only each design's own tint is in `pickableLooks`.
+Designs with a `shader` (`media/shaderDesigns.ts`: GLSL fragment shaders sharing one header) are drawn by WebGL instead
+(`presentation/ShaderBackground.tsx`, `shaderRenderer.ts`): live screens run a canvas capped at the design's `maxPixels`, and every
+preview shows a still frame drawn once on one shared WebGL canvas and cached; their `css` is a plain gradient shown until then.
 The old `look`/`font`/`lyricStyle`/`scale` prefs are no longer read. The Media tab only shows, uploads and deletes
 backgrounds (on desktop it fills the sidebar and slides area, `showMediaPanel` in `LumenApp`); they're applied from the editors' Insert tab or the toolbar's Background ▾ (`layout/BackgroundDropdown.tsx`).
 In a song it sets the current slide (`setSlideLooks`, lineup-scoped like other slide edits) and has Apply to All, Apply to

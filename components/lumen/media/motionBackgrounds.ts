@@ -1,4 +1,5 @@
 import type { Look } from "../data";
+import { SHADER_DESIGNS, type ShaderSource } from "./shaderDesigns.ts";
 
 // A color a moving background comes in: its dark base, a deeper mid tone, its glow and its brightest light.
 export type MotionTint = { id: string; name: string; deep: string; mid: string; glow: string; light: string; scheme: string };
@@ -21,7 +22,11 @@ type Random = () => number;
 type DesignParts = { defs: string; body: string };
 
 // A moving background design, drawn in any tint; `tints` lists its colors with its own first.
-export type MotionDesign = { id: string; name: string; tints: string[]; draw: (tint: MotionTint, random: Random) => DesignParts };
+// It's drawn as an animated SVG, or by the graphics card when it has a shader.
+export type MotionDesign = { id: string; name: string; tints: string[] } & (
+  | { draw: (tint: MotionTint, random: Random) => DesignParts; shader?: undefined }
+  | { shader: ShaderSource; draw?: undefined }
+);
 
 // The same numbers every time for the same seed, so a design never changes between runs.
 function seededRandom(seed: number): Random {
@@ -613,7 +618,7 @@ const grid: MotionDesign = {
 };
 
 export const MOTION_DESIGNS: MotionDesign[] = [
-  embers, curtains, starfall, names, rays, aurora, bokeh, waves, ripples, cross, fireflies, mist,
+  ...SHADER_DESIGNS, embers, curtains, starfall, names, rays, aurora, bokeh, waves, ripples, cross, fireflies, mist,
   hexagons, dust, sunrise, glass, beams, snow, clouds, flow, orbits, sparkle, rain, grid,
 ];
 
@@ -641,13 +646,22 @@ function seedOf(text: string): number {
   return hash >>> 0;
 }
 
+// What a shader design shows before its first frame is drawn, or where it can't be.
+const shaderFallback = (tint: MotionTint) =>
+  `radial-gradient(ellipse at 50% 45%, ${tint.mid} 0%, ${tint.deep} 70%), ${tint.deep}`;
+
 function motionLook(design: MotionDesign, tint: MotionTint): Look {
+  const ownTint = design.tints[0] === tint.id;
+  const name = ownTint ? design.name : design.name + " · " + tint.name;
+  if (design.shader) {
+    const fallback = shaderFallback(tint);
+    return { id: motionLookId(design.id, tint.id), name, kind: "Motion", swatch: fallback, css: fallback, still: fallback };
+  }
   const parts = design.draw(tint, seededRandom(seedOf(design.id)));
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}" viewBox="0 0 ${WIDTH} ${HEIGHT}" preserveAspectRatio="xMidYMid slice"><defs>${parts.defs}</defs>${parts.body}</svg>`;
   const css = (source: string) => `${svgUrl(source)} center / cover no-repeat, ${tint.deep}`;
   const still = css(withoutAnimation(svg));
-  const ownTint = design.tints[0] === tint.id;
-  return { id: motionLookId(design.id, tint.id), name: ownTint ? design.name : design.name + " · " + tint.name, kind: "Motion", swatch: still, css: css(svg), still };
+  return { id: motionLookId(design.id, tint.id), name, kind: "Motion", swatch: still, css: css(svg), still };
 }
 
 // Every moving background in every tint; each design's own tint comes first.

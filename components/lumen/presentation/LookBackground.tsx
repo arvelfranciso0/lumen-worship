@@ -7,6 +7,8 @@ import { framedMediaStyle, isDefaultFraming, useMediaAspect } from "./background
 import { BACKGROUND_VIDEO_ID, holdPaused, isHeldPaused, registerAudienceVideo } from "./audienceVideos";
 import type { MediaSchedule } from "../sermons/slideAnimation";
 import { SlideSoundContext } from "./slideImages";
+import { motionPartsOf } from "../media/motionBackgrounds";
+import { ShaderBackground } from "./ShaderBackground";
 
 type LookBackgroundProps = {
   look: LookOption;
@@ -29,7 +31,7 @@ const SLIDE_FIT_CLASSES: Record<SlideFit, string> = { fit: "object-contain bg-bl
 
 type MediaProps = Omit<LookBackgroundProps, "black" | "className" | "slideFit"> & { className?: string; style?: CSSProperties };
 
-// Renders a Look: a builtin CSS gradient, an uploaded image, or an uploaded video.
+// Renders a Look: a builtin CSS gradient or moving background, an uploaded image, or an uploaded video.
 export function LookBackground({ look, black, className, slideFit, ...mediaProps }: LookBackgroundProps) {
   if (black) return <div className={cx("absolute inset-0", className, "bg-black")} />;
   const fitClass = SLIDE_FIT_CLASSES[slideFit ?? ((isCustomBackground(look) && look.slideFit) || "fill")];
@@ -97,6 +99,15 @@ function LookMedia({ look, preview, className, style, playback, audible, restart
     return <BackgroundImage key={look.url} src={look.url} style={style} className={className} />;
   }
 
+  const motion = motionPartsOf(look.id);
+  if (motion?.design.shader) {
+    return (
+      <ShaderBackground
+        lookId={look.id} source={motion.design.shader} tint={motion.tint} fallback={look.css}
+        preview={preview} className={className} style={style}
+      />
+    );
+  }
   return <div className={className} style={{ background: preview && look.still ? look.still : look.css, ...style }} />;
 }
 

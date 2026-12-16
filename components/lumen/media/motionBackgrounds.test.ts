@@ -24,9 +24,22 @@ test("only each design's own tint is offered in the pickers", () => {
 });
 
 test("the still frame has no animation and the moving one does", () => {
-  for (const look of MOTION_LOOKS) {
+  for (const look of MOTION_LOOKS.filter((look) => !motionPartsOf(look.id)?.design.shader)) {
     assert.ok(look.css.includes("%3Canimate"), look.id);
     assert.ok(look.still && !look.still.includes("%3Canimate"), look.id);
     assert.ok(!/[<>#"&]/.test(look.css.slice(look.css.indexOf(",") + 1, look.css.lastIndexOf('")'))), look.id + " is escaped");
+  }
+});
+
+test("shader designs have a program and a plain fallback", () => {
+  const shaderDesigns = MOTION_DESIGNS.filter((design) => design.shader);
+  assert.equal(shaderDesigns.length, 6);
+  for (const design of shaderDesigns) {
+    assert.match(design.shader!.fragment, /void main\(\)/, design.id);
+    assert.ok(design.shader!.maxPixels > 0, design.id);
+  }
+  for (const look of MOTION_LOOKS.filter((look) => motionPartsOf(look.id)?.design.shader)) {
+    assert.ok(look.css.startsWith("radial-gradient("), look.id);
+    assert.equal(look.still, look.css, look.id);
   }
 });
