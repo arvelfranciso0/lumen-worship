@@ -5,7 +5,9 @@ import { getRepository } from "@/lib/repository";
 // Plain CJS module shared with the Electron main process.
 import { createEntry, createId } from "../../../electron/lineupEntries.js";
 import type { Lineup, LineupEntry, LineupItem } from "../data";
-import { insertEntries, itemEntry, moveEntries, removeEntries, renameHeading, songEntry, type EntryLooks } from "../lineups/lineupEdits";
+import {
+  insertEntries, itemEntry, moveEntries, removeEntries, renameHeading, songEntry, type DraftSnapshot, type EntryLooks, type LineupDraft,
+} from "../lineups/lineupEdits";
 import type { LumenState } from "../lumenState";
 import { nextServiceDate, uniqueServiceName } from "../lineups/lineupNames";
 import { standbySlideCount } from "../song/lineupItems";
@@ -32,6 +34,13 @@ function applyLineupChange(previousState: LumenState, updatedLineup: Lineup): Pa
     lineupSongLooks: pruneEntryLooks(previousState.lineupSongLooks, updatedLineup.id, updatedLineup.entries),
     ...(isActive ? { setEntries: updatedLineup.entries, setName: updatedLineup.name } : {}),
   };
+}
+
+// Puts a change made outside the builder into its open draft of that lineup too, so saving the draft keeps it.
+function draftFollowing(draft: LineupDraft | null, lineupId: string, change: (lineup: Lineup) => Lineup): Partial<LumenState> {
+  if (!draft || draft.lineup.id !== lineupId) return {};
+  const follow = (snapshot: DraftSnapshot): DraftSnapshot => ({ ...snapshot, lineup: change(snapshot.lineup) });
+  return { lineupDraft: { ...follow(draft), past: draft.past.map(follow), future: draft.future.map(follow) } };
 }
 
 // Create/delete a lineup and manage its entries.
@@ -80,7 +89,8 @@ export function useLineupActions(patch: PatchFn<LumenState>) {
     patch((previousState) => {
       const targetLineup = previousState.lineups.find((lineup) => lineup.id === lineupId);
       if (!targetLineup) return {};
-      return applyLineupChange(previousState, { ...targetLineup, entries: updater(targetLineup.entries) });
+      const change = (lineup: Lineup): Lineup => ({ ...lineup, entries: updater(lineup.entries) });
+      return { ...applyLineupChange(previousState, change(targetLineup)), ...draftFollowing(previousState.lineupDraft, lineupId, change) };
     });
   }, [patch]);
 
@@ -90,7 +100,8 @@ export function useLineupActions(patch: PatchFn<LumenState>) {
       const targetLineup = previousState.lineups.find((lineup) => lineup.id === lineupId);
       if (!targetLineup) return {};
       const changed = change(targetLineup);
-      return changed === targetLineup ? {} : applyLineupChange(previousState, changed);
+      if (changed === targetLineup) return {};
+      return { ...applyLineupChange(previousState, changed), ...draftFollowing(previousState.lineupDraft, lineupId, change) };
     });
   }, [patch]);
 
@@ -195,21 +206,16 @@ export function useLineupActions(patch: PatchFn<LumenState>) {
         slideNames[change.renameIndex] = change.name.trim().slice(0, 60);
       }
 
-      const updatedLineup: Lineup = {
-        ...targetLineup,
-        entries: targetLineup.entries.map((entry) => (
-          entry.id === entryId
-            ? {
-              ...entry,
-              item: {
-                ...targetEntry.item, type: "standby", slideCount: looks.length,
-                slideNames: slideNames.some(Boolean) ? slideNames : undefined,
-              },
-            }
-            : entry
-        )),
+      const updatedEntry: LineupEntry = {
+        ...targetEntry,
+        item: { ...targetEntry.item, type: "standby", slideCount: looks.length, slideNames: slideNames.some(Boolean) ? slideNames : undefined },
       };
-      const lineupChange = applyLineupChange(previousState, updatedLineup);
+      const withEntry = (lineup: Lineup): Lineup => ({
+        ...lineup, entries: lineup.entries.map((entry) => (entry.id === entryId ? updatedEntry : entry)),
+      });
+      const lineupChange = {
+        ...applyLineupChange(previousState, withEntry(targetLineup)), ...draftFollowing(previousState.lineupDraft, lineupId, withEntry),
+      };
       const lineupSongLooks = lineupChange.lineupSongLooks ?? previousState.lineupSongLooks;
       const showingThisItem = previousState.liveEntryId === entryId;
       return {
@@ -242,7 +248,8 @@ export function useLineupActions(patch: PatchFn<LumenState>) {
     patch((previousState) => {
       const targetLineup = previousState.lineups.find((lineup) => lineup.id === lineupId);
       if (!targetLineup) return {};
-      return applyLineupChange(previousState, { ...targetLineup, name });
+      const change = (lineup: Lineup): Lineup => ({ ...lineup, name });
+      return { ...applyLineupChange(previousState, change(targetLineup)), ...draftFollowing(previousState.lineupDraft, lineupId, change) };
     });
   }, [patch]);
 

@@ -223,7 +223,12 @@ The workspace runs the Sermons slide editor on that draft (`useSlideEditor` with
 draft) and reuses the Sermons ribbon tabs after its own Templates tab, where new songs open (`SongTemplateGallery.tsx`:
 `SONG_TEMPLATES` in `song/songTemplates.ts`, a moving background plus lyric font and style, grouped by label with a color dot
 per tint; `songTemplateOf` finds the template and tint a design came from; picking one goes on to Lyrics when there are no
-words yet; a card opens a preview with the moving background and its colors, and Use this template picks it), then Lyrics (details and lyrics; .txt import, section names), Home (the same Font and
+words yet; a card opens a preview with the moving background and its colors, and Use this template picks it; above them,
+My templates (`MyTemplates.tsx`) are the user's own: `state.userSongTemplates`, a persisted pref (`song/userTemplates.ts`,
+cleaned on load), saved by the Save as template button beside Close or the Design tab's Save as Template (`templateStyleOf`: the song's `SongStyle`,
+with the background every slide shares in its place), with Rename, Export and Delete on right-click or ⋯, after an Import template card; Export and Import
+(`hooks/useSongTemplates.ts`) use a `.lumentemplate` file, the lineup file format carrying `songTemplates` and the uploaded
+backgrounds they use; importing skips a template already here with the same name and design and numbers a clashing name), then Lyrics (details and lyrics; .txt import, section names), Home (the same Font and
 Paragraph groups as sermons; a plain slide's clicked lyrics become a box when formatted), Insert (backgrounds live here in both
 editors, `ribbon/BackgroundGroup.tsx`: a gallery and a More menu, `workspace/BackgroundMenu.tsx`, with no apply
 buttons), Design, Transitions, Animations,
@@ -427,7 +432,10 @@ Rows are picked like files (`lineups/useEntrySelection.ts`, shared with the side
 one more, Ctrl+A for all; dragging a picked row moves them all, Alt+↑/↓ moves them one place and Delete removes them (pure edits in
 `lineups/lineupEdits.ts`). An empty lineup can start from a copy of another (`copiedEntries`), with Undo. The builder edits a draft
 (`state.lineupDraft`, memory only, `lineups/useLineupDraft.ts` with its own undo, the header's Undo/Redo and Ctrl+Z): only Save or Ctrl+S
-writes it (`saveLineup`), Discard drops it, Done asks before dropping changes, Esc does nothing while there are some, and closing Lumen asks.
+writes it (`saveLineupDraft`, which reads the draft as it is when the save runs; Ctrl+S is a window listener), Discard drops it,
+Done asks before dropping changes, Esc does nothing while there are some, and closing Lumen asks. New lineup asks to save another
+lineup's unsaved draft first (`startNewLineup` in `useLumen`), and changes made to that lineup elsewhere (the sidebar, Add to Lineup)
+also go into its draft (`draftFollowing` in `useLineupActions`), so saving the draft keeps them.
 The sidebar's `LineupDetail` saves at once (it's used during the service) and picks rows the same way, with Remove for the picked rows.
 The song and sermon libraries (builder and sidebar) pick the same way too; + or dragging a picked one adds them all, in order
 (`insertEntries`, `addSongsToLineup`), and `lineups/PickedBar.tsx` is the shared "N picked" bar.

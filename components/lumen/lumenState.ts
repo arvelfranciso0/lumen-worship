@@ -15,6 +15,7 @@ import type { AudienceLayers } from "./electron-bridges/electronDisplay";
 import type { BackgroundFraming } from "./presentation/backgroundFraming";
 import type { SlideTextLayout } from "./presentation/stage";
 import { DEFAULT_BIBLE_DESIGN, type BibleDesign } from "./bible/bibleDesign";
+import type { UserSongTemplate } from "./song/userTemplates";
 import { DEFAULT_REMOTE_PERMISSIONS, type RemotePermission } from "./electron-bridges/electronRemote";
 
 export type Mode = "songs" | "bible" | "lineups";
@@ -71,6 +72,8 @@ export type LumenState = {
   logo: boolean;
   // The background the Logo button shows; null until one is picked. Persisted.
   logoLookId: string | null;
+  // Song designs saved as templates (My templates). Persisted.
+  userSongTemplates: UserSongTemplate[];
   // When Present last started the show, for the live column's elapsed time; not persisted.
   presentStartedAt: number | null;
   // How far Next has revealed the live designed slide, keyed by song id and slide index. Not persisted.
@@ -240,7 +243,7 @@ export const INITIAL_STATE: LumenState = {
   query: "", chip: "All", sort: "Recent", songId: "s3", idx: 2,
   favs: { s1: true, s3: true, s6: true },
   look: "aurora", bibleLookId: null, bibleDesign: DEFAULT_BIBLE_DESIGN, scale: 1, presenting: false, blank: false, black: false,
-  clearBackground: false, logo: false, logoLookId: null, presentStartedAt: null, reveal: { key: "", step: 0 },
+  clearBackground: false, logo: false, logoLookId: null, userSongTemplates: [], presentStartedAt: null, reveal: { key: "", step: 0 },
   settingsOpen: false, font: DEFAULT_LYRIC_FONT, theme: null,
   mode: "songs", book: "Genesis", chapter: 1, trans: DEFAULT_TRANSLATION,
   setEntries: ["s1", "s3", "s4", "s6"].map((songId) => ({ id: "entry-" + songId, songId })), liveEntryId: null, liveLineupId: null,

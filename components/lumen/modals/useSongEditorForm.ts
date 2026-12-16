@@ -188,7 +188,7 @@ export function useSongEditorForm(lumen: UseLumen, { keepOpen = false } = {}) {
   return {
     isEdit, song,
     title, setTitle, artist, setArtist, key, setKey, bpm, setBpm, cat, setCat,
-    tagsText, setTagsText, ccli, setCcli, lyricsText, setLyricsText, error, setError, notice,
+    tagsText, setTagsText, ccli, setCcli, lyricsText, setLyricsText, error, setError, notice, setNotice,
     style: draft.style, setStyle, sections: draft.slides, setSlides,
     canUndo: history.past.length > 0, canRedo: history.future.length > 0,
     undo: () => stepHistory("undo"), redo: () => stepHistory("redo"), hasChanges, changed,

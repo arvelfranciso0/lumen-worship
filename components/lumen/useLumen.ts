@@ -44,10 +44,12 @@ import { useBibleImport } from "./hooks/useBibleImport";
 import { useLayoutPanels } from "./hooks/useLayoutPanels";
 import { useBackgroundLibrary } from "./hooks/useBackgroundLibrary";
 import { useLineupActions } from "./hooks/useLineupActions";
+import { draftHasChanges } from "./lineups/lineupEdits";
 import { useLineupTransfer } from "./hooks/useLineupTransfer";
 import { useSongActions } from "./hooks/useSongActions";
 import { useSermonActions } from "./hooks/useSermonActions";
 import { useSermonTransfer } from "./hooks/useSermonTransfer";
+import { useSongTemplates } from "./hooks/useSongTemplates";
 import { useSlideEditing } from "./hooks/useSlideEditing";
 import { useLiveHighlighting } from "./hooks/useLiveHighlighting";
 import { useOutputWindow } from "./hooks/useOutputWindow";
@@ -241,7 +243,7 @@ export function useLumen(props: LumenProps = {}) {
   );
 
   const {
-    createLineup, startNewLineup, deleteLineup, reorderLineupSongs, moveLineupEntries, removeLineupEntries, saveLineupDraft, addSongToLineup, addSongsToLineup, addLineupItem,
+    createLineup, startNewLineup: startNewLineupNow, deleteLineup, reorderLineupSongs, moveLineupEntries, removeLineupEntries, saveLineupDraft, addSongToLineup, addSongsToLineup, addLineupItem,
     renameLineupHeading, updateLineupItem, removeSongFromLineup, renameLineup, addStandbySlide, removeStandbySlide, renameStandbySlide,
   } = useLineupActions(patch);
 
@@ -268,6 +270,7 @@ export function useLumen(props: LumenProps = {}) {
   }, [state.customBackgrounds, state.sermons, undoSnapshots, state.customSongs, state.songOverrides, state.lineupSongLooks, state.look, deleteBackground]);
   const { saveSermon, saveSermonSections, renameSermon, deleteSermon } = useSermonActions(patch, state.sermons, deleteUnusedSlidePages);
   const { exportSermon, readSermonFile, importSermon } = useSermonTransfer(state, patch, saveSermon);
+  const songTemplates = useSongTemplates(state, patch);
 
   // Highlighting marks the live slide, so it saves into the live song.
   const { saveLyrics: saveLiveLyrics } = useSlideEditing(song, songBaseSections, patch, lineupScope, saveSermonSections);
@@ -279,6 +282,22 @@ export function useLumen(props: LumenProps = {}) {
   const closeConfirm = useCallback(() => {
     patch({ confirmDialog: null });
   }, [patch]);
+
+  // A new lineup opens in the builder, so unsaved builder changes to another lineup are saved first, if the operator agrees.
+  const startNewLineup = useCallback(() => {
+    const pending = state.lineupDraft;
+    if (!pending || !draftHasChanges(pending, state.lineups)) {
+      startNewLineupNow();
+      return;
+    }
+    const savedName = state.lineups.find((lineup) => lineup.id === pending.lineup.id)?.name ?? "this lineup";
+    askConfirm({
+      title: "Save your changes to " + savedName + "?",
+      body: "The lineup builder has changes that aren't saved. Save them before starting a new lineup, or cancel to go back to them.",
+      confirmLabel: "Save and continue",
+      onConfirm: () => { saveLineupDraft(pending.lineup.id); startNewLineupNow(); },
+    });
+  }, [state.lineupDraft, state.lineups, startNewLineupNow, askConfirm, saveLineupDraft]);
 
   const slides = useMemo<Slide[]>(() => {
     if (state.mode === "bible") {
@@ -717,6 +736,7 @@ export function useLumen(props: LumenProps = {}) {
     undo: activeHistory.undo, redo: activeHistory.redo, canUndo: activeHistory.canUndo, canRedo: activeHistory.canRedo,
     setSongMetaOverride, duplicateSongAsReprise,
     sermonSongs, sermonDefaultLook, sermonTextColor, saveSermon, renameSermon, deleteSermon, exportSermon, readSermonFile, importSermon,
+    ...songTemplates,
     askConfirm, closeConfirm,
     duplicateSlide, mergeSlideWithNext, splitSlide, reorderSlides, setSlideLooks, setSlideNote,
     liveCompare, boundaryNextLabel, boundaryPrevLabel, canGoNext, canGoPrev,

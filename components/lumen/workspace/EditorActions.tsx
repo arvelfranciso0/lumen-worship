@@ -18,12 +18,13 @@ export function EditorSaveButton({ onClick, saved, empty, tourId }: { onClick: (
 }
 
 // A quieter button beside Save, like Cancel or Discard.
-export function EditorSecondaryButton({ onClick, children, title }: { onClick: () => void; children: ReactNode; title?: string }) {
+export function EditorSecondaryButton({ onClick, children, title, disabled }: { onClick: () => void; children: ReactNode; title?: string; disabled?: boolean }) {
   return (
     <button
       onClick={onClick}
       title={title}
-      className="h-7 px-3 border border-border bg-panel text-[12px] text-muted cursor-pointer hover:text-text"
+      disabled={disabled}
+      className="h-7 px-3 border border-border bg-panel text-[12px] text-muted cursor-pointer hover:text-text disabled:text-faint disabled:cursor-default disabled:hover:text-faint"
     >
       {children}
     </button>

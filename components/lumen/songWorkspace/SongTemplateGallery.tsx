@@ -2,41 +2,18 @@
 
 import { useState } from "react";
 import { cx } from "../cx";
-import { fontClassOf, LYRIC_FONTS, type LookOption, type SongStyle } from "../data";
+import type { SongStyle } from "../data";
 import { MOTION_DESIGNS } from "../media/motionBackgrounds";
-import { LookBackground } from "../presentation/LookBackground";
 import { SONG_TEMPLATE_LABELS, SONG_TEMPLATE_SAMPLES, songTemplateOf, songTemplatesIn, songTemplateStyle, templateTints, type SongTemplate } from "../song/songTemplates";
 import { SYSTEM_SONG_STYLE } from "../song/songStyle";
 import type { UseLumen } from "../useLumen";
 import { TemplatePreviewFrame } from "../workspace/TemplatePreviewFrame";
 import { TemplateSections } from "../workspace/TemplateSections";
+import { MyTemplates } from "./MyTemplates";
+import { fontName, PICTURE_CLASS, TemplatePicture } from "./TemplatePicture";
 
 const SECTIONS = SONG_TEMPLATE_LABELS.map((label) => ({ label, items: songTemplatesIn(label) }));
 const ALL_TEMPLATES = SECTIONS.flatMap((section) => section.items);
-
-// A template's picture: its background (moving while the pointer is over it) with a sample line in its lyric style.
-function TemplatePicture({ look, style, sample, moving, textSize = 15 }: { look: LookOption; style: SongStyle; sample: string; moving: boolean; textSize?: number }) {
-  const { bold, italic, color, outlineWidth = 0, outlineColor } = style.lyricStyle;
-  const lightLook = "light" in look && !!look.light;
-  return (
-    <>
-      <LookBackground look={look} preview={!moving} />
-      <span
-        className={cx("relative flex-1 flex items-center justify-center px-[6%] text-center leading-tight", fontClassOf(style.font))}
-        style={{
-          color: color || (lightLook ? "#1a1a1a" : "#ffffff"), fontWeight: bold ? 700 : 500, fontStyle: italic ? "italic" : "normal",
-          fontSize: Math.round(textSize * Math.min(style.scale, 1.2)) + "px",
-          WebkitTextStroke: outlineWidth > 0 ? (Math.min(outlineWidth, 1.5) / 2) * (textSize / 15) + "px " + (outlineColor || "#000000") : undefined,
-          paintOrder: "stroke fill", textShadow: outlineWidth > 0 ? undefined : "0 1px 3px rgba(0,0,0,.6)",
-        }}
-      >
-        {sample}
-      </span>
-    </>
-  );
-}
-
-const PICTURE_CLASS = "relative w-full aspect-video overflow-hidden border cursor-pointer p-0 bg-black flex flex-col";
 
 const sampleOf = (template: SongTemplate) => SONG_TEMPLATE_SAMPLES[template.label] ?? template.name;
 
@@ -89,8 +66,6 @@ function TemplateCard({ lumen, template, active, activeTintId, onPick, onOpen, c
     </div>
   );
 }
-
-const fontName = (fontId: string) => LYRIC_FONTS.find((font) => font.id === fontId)?.name ?? fontId;
 
 // What a template looks like, in words: its background and how its lyrics are drawn.
 function describe(template: SongTemplate): string {
@@ -154,8 +129,12 @@ function SongTemplatePreview({ lumen, templateId, tintId, onShow, onUse, onClose
   );
 }
 
-// The song templates under their labels; Lumen's own design comes first. A template opens a preview, whose button calls onPick.
-export function SongTemplateGallery({ lumen, style, onPick }: { lumen: UseLumen; style: SongStyle | null; onPick: (style: SongStyle) => void }) {
+// The user's own templates, then the built-in ones under their labels with Lumen's own design first. A template opens a preview, whose button calls onPick.
+export function SongTemplateGallery({ lumen, style, onPick }: {
+  lumen: UseLumen;
+  style: SongStyle | null;
+  onPick: (style: SongStyle) => void;
+}) {
   const active = songTemplateOf(style);
   const [preview, setPreview] = useState<{ templateId: string; tintId: string } | null>(null);
   // A template's own color, or the song's when it's the song's template.
@@ -174,6 +153,7 @@ export function SongTemplateGallery({ lumen, style, onPick }: { lumen: UseLumen;
             Each one is a moving background with lyrics to match. Point at one to see it move, or click it for a closer look and its colors.
           </p>
         </div>
+        <MyTemplates lumen={lumen} style={style} onPick={onPick} />
         <TemplateSections
           ariaLabel="Song templates"
           sections={SECTIONS}
