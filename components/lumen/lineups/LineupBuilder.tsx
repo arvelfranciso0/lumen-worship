@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type DragEvent, type HTMLAttributes, type KeyboardEvent, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent, type HTMLAttributes, type KeyboardEvent, type MouseEvent } from "react";
 import { cx } from "../cx";
 import type { Lineup, LineupEntry, Song } from "../data";
 import { LineupEntryIcon } from "../layout/sidebar/LineupDetail";
@@ -41,7 +41,21 @@ export function LineupBuilder({ lumen, lineup: savedLineup }: { lumen: UseLumen;
   const [dropPoint, setDropPoint] = useState<DropPoint>(null);
   const [nameDraft, setNameDraft] = useState<string | null>(null);
   const [copyMade, setCopyMade] = useState<CopyMade | null>(null);
+  const orderListRef = useRef<HTMLDivElement>(null);
   useRegisterUndoTarget({ undo: draft.undo, redo: draft.redo, canUndo: draft.canUndo, canRedo: draft.canRedo });
+  // Ctrl+S saves wherever the focus is while the builder is open; a field being typed in commits first.
+  const { saveLineupDraft } = lumen;
+  const savedId = savedLineup.id;
+  useEffect(() => {
+    const onKey = (keyEvent: globalThis.KeyboardEvent) => {
+      if (!(keyEvent.ctrlKey || keyEvent.metaKey) || keyEvent.altKey || keyEvent.key.toLowerCase() !== "s") return;
+      keyEvent.preventDefault();
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      saveLineupDraft(savedId);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [saveLineupDraft, savedId]);
 
   // The draft's own items (Bible readings, Standby) aren't saved yet, so they're built from the entry.
   const songOf = (entry: LineupEntry) => (entry.item ? lineupItemSong({ ...entry, item: entry.item }) : findSong(entry.songId));
@@ -203,17 +217,7 @@ export function LineupBuilder({ lumen, lineup: savedLineup }: { lumen: UseLumen;
       + "Shift+click or Ctrl+click picks several rows; Alt+↑/↓ moves them, Delete removes them.";
 
   return (
-    <div
-      className="flex-1 flex flex-col min-w-0 min-h-0 bg-bg"
-      onKeyDown={(keyEvent) => {
-        if ((keyEvent.ctrlKey || keyEvent.metaKey) && !keyEvent.altKey && keyEvent.key.toLowerCase() === "s") {
-          keyEvent.preventDefault();
-          keyEvent.stopPropagation();
-          if (keyEvent.target instanceof HTMLElement) keyEvent.target.blur();
-          draft.save();
-        }
-      }}
-    >
+    <div className="flex-1 flex flex-col min-w-0 min-h-0 bg-bg">
       <div className="flex-none flex items-center gap-3 p-[10px_16px] border-b border-border bg-panel">
         <button
           onClick={leave}
@@ -302,6 +306,7 @@ export function LineupBuilder({ lumen, lineup: savedLineup }: { lumen: UseLumen;
           )}
 
           <div
+            ref={orderListRef}
             tabIndex={0}
             role="listbox"
             aria-label="Running order"
@@ -337,10 +342,11 @@ export function LineupBuilder({ lumen, lineup: savedLineup }: { lumen: UseLumen;
                           text={entry.heading}
                           editing={editingHeadingId === entry.id}
                           selected={selection.isPicked(entry.id)}
+                          asOption
                           onSelect={(clickEvent) => selection.click(entry.id, clickEvent)}
                           onEdit={() => setEditingHeadingId(entry.id)}
                           onRename={(text) => draft.edit((current) => renameHeading(current, entry.id, text))}
-                          onDoneEditing={() => setEditingHeadingId(null)}
+                          onDoneEditing={() => { setEditingHeadingId(null); orderListRef.current?.focus(); }}
                           onRemove={() => removeRows([entry.id])}
                           dragProps={rowDragProps(row)}
                           className={cx("mt-2", isDragging(entry.id) && "opacity-40")}

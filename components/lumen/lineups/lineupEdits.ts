@@ -81,5 +81,5 @@ export type LineupDraft = DraftSnapshot & { past: DraftSnapshot[]; future: Draft
 export function draftHasChanges(draft: LineupDraft | null, lineups: Lineup[]): boolean {
   if (!draft) return false;
   const saved = lineups.find((lineup) => lineup.id === draft.lineup.id);
-  return !!saved && JSON.stringify(draft.lineup) !== JSON.stringify(saved);
+  return !!saved && draft.lineup !== saved && JSON.stringify(draft.lineup) !== JSON.stringify(saved);
 }

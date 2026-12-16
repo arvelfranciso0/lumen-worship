@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type DragEvent, type KeyboardEvent } from "react";
+import { useMemo, useState, type DragEvent, type KeyboardEvent } from "react";
 import { cx } from "../../cx";
 import { InteractiveButton, InteractiveInput } from "../../ui/Interactive";
 import { ResizeHandle } from "../ResizeHandle";
@@ -84,7 +84,8 @@ export function LineupDetail({
   const listRows = [...lineupSongs, ...headingRows.map((row) => ({ ...row, song: undefined }))].sort((first, second) => first.entryIndex - second.entryIndex);
   const selection = useEntrySelection(listRows.map((row) => row.entry.id));
   const pickedIds = selection.pickedIds;
-  const unsavedInBuilder = state.lineupDraft?.lineup.id === lineup.id && draftHasChanges(state.lineupDraft, state.lineups);
+  const draftOfThis = state.lineupDraft?.lineup.id === lineup.id ? state.lineupDraft : null;
+  const unsavedInBuilder = useMemo(() => draftHasChanges(draftOfThis, state.lineups), [draftOfThis, state.lineups]);
 
   // Drag props shared by every row: a picked row drags all picked rows, and a drop lands before the row it's on.
   const rowDragProps = (entryId: string) => ({
@@ -108,10 +109,11 @@ export function LineupDetail({
     else patch({ lineupItemDialog: { lineupId: lineup.id, entryId: null } });
   };
 
-  const library = [...allSongs, ...sermonSongs];
-  const filteredLibrary = libraryQuery.trim()
-    ? library.filter((songEntry) => (songEntry.title + " " + songEntry.artist).toLowerCase().includes(libraryQuery.trim().toLowerCase()))
-    : library;
+  const filteredLibrary = useMemo(() => {
+    const library = [...allSongs, ...sermonSongs];
+    const query = libraryQuery.trim().toLowerCase();
+    return query ? library.filter((songEntry) => (songEntry.title + " " + songEntry.artist).toLowerCase().includes(query)) : library;
+  }, [allSongs, sermonSongs, libraryQuery]);
   const librarySelection = useEntrySelection(filteredLibrary.map((librarySong) => librarySong.id));
   const pickedLibraryIds = librarySelection.pickedIds;
   // A picked song carries every picked one with it.

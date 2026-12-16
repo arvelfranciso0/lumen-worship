@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo } from "react";
 import type { Lineup } from "../data";
 import type { UseLumen } from "../useLumen";
 import { draftHasChanges, type DraftSnapshot, type LineupDraft } from "./lineupEdits";
@@ -8,8 +9,9 @@ const UNDO_LIMIT = 100;
 
 // The lineup builder's draft of one lineup: edits stay in it until Save, Discard drops them, and it has its own Undo.
 export function useLineupDraft(lumen: UseLumen, saved: Lineup) {
-  const { state, patch, saveLineup } = lumen;
+  const { state, patch, saveLineupDraft } = lumen;
   const draft = state.lineupDraft?.lineup.id === saved.id ? state.lineupDraft : null;
+  const changed = useMemo(() => draftHasChanges(draft, state.lineups), [draft, state.lineups]);
 
   // Applies a change to the draft (starting one from the saved lineup), remembering the step before for Undo.
   const changeSnapshot = (change: (snapshot: DraftSnapshot) => DraftSnapshot) => patch((previousState) => {
@@ -44,14 +46,11 @@ export function useLineupDraft(lumen: UseLumen, saved: Lineup) {
 
   return {
     lineup: draft?.lineup ?? saved,
-    changed: draftHasChanges(draft, state.lineups),
+    changed,
     edit, changeSnapshot,
     undo: () => step("undo"), redo: () => step("redo"),
     canUndo: !!draft && draft.past.length > 0, canRedo: !!draft && draft.future.length > 0,
-    save: () => {
-      if (draft) saveLineup(draft.lineup, draft.looks);
-      patch({ lineupDraft: null });
-    },
+    save: () => saveLineupDraft(saved.id),
     discard: () => patch({ lineupDraft: null }),
   };
 }

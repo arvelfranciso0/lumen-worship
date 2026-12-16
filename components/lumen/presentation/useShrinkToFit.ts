@@ -20,15 +20,17 @@ export function useShrinkToFit(frameRef: RefObject<HTMLElement | null>, contentR
       frame.style.transform = fit >= 1 ? "" : "scale(" + fit + ")";
       frame.style.transformOrigin = fit >= 1 ? "" : "0 0";
     };
-    const overflows = () => {
-      const styles = getComputedStyle(frame);
-      const roomHeight = frame.clientHeight - parseFloat(styles.paddingTop) - parseFloat(styles.paddingBottom);
-      const roomWidth = frame.clientWidth - parseFloat(styles.paddingLeft) - parseFloat(styles.paddingRight);
-      return Math.max(content.offsetHeight, content.scrollHeight) > roomHeight + 1 || content.scrollWidth > roomWidth + 1;
-    };
     const fit = () => {
       apply(1);
-      if (!enabled || frame.clientHeight === 0 || !overflows()) return;
+      if (!enabled || frame.clientHeight === 0) return;
+      const styles = getComputedStyle(frame);
+      const paddingHeight = parseFloat(styles.paddingTop) + parseFloat(styles.paddingBottom);
+      const paddingWidth = parseFloat(styles.paddingLeft) + parseFloat(styles.paddingRight);
+      const overflows = () => (
+        Math.max(content.offsetHeight, content.scrollHeight) > frame.clientHeight - paddingHeight + 1
+        || content.scrollWidth > frame.clientWidth - paddingWidth + 1
+      );
+      if (!overflows()) return;
       let fits = MIN_TEXT_FIT;
       let tooBig = 1;
       for (let step = 0; step < FIT_SEARCH_STEPS; step += 1) {
@@ -40,7 +42,13 @@ export function useShrinkToFit(frameRef: RefObject<HTMLElement | null>, contentR
       apply(fits);
     };
     fit();
-    const observer = new ResizeObserver(fit);
+    // Refits only when the box's room really changes; the observer's first report is the size just fitted.
+    let lastRoom = "";
+    const observer = new ResizeObserver(([observed]) => {
+      const room = observed.contentRect.width + "x" + observed.contentRect.height;
+      if (lastRoom && room !== lastRoom) fit();
+      lastRoom = room;
+    });
     if (frame.parentElement) observer.observe(frame.parentElement);
     document.fonts?.addEventListener("loadingdone", fit);
     return () => {

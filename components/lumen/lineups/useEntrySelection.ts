@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type MouseEvent } from "react";
+import { useMemo, useState, type MouseEvent } from "react";
 
 // The picked rows; Shift ranges run from the anchor, and the arrow keys move from the focus.
 type Selection = { entryIds: string[]; anchorId: string | null; focusId: string | null };
@@ -12,7 +12,8 @@ const NO_SELECTION: Selection = { entryIds: [], anchorId: null, focusId: null };
 export function useEntrySelection(orderedIds: string[]) {
   const [selection, setSelection] = useState<Selection>(NO_SELECTION);
   const positionOf = (entryId: string | null) => (entryId ? orderedIds.indexOf(entryId) : -1);
-  const pickedIds = orderedIds.filter((entryId) => selection.entryIds.includes(entryId));
+  const pickedSet = useMemo(() => new Set(selection.entryIds), [selection.entryIds]);
+  const pickedIds = orderedIds.filter((entryId) => pickedSet.has(entryId));
 
   const selectOnly = (entryId: string) => setSelection({ entryIds: [entryId], anchorId: entryId, focusId: entryId });
   const selectRange = (anchorId: string, focusId: string) => {
@@ -28,7 +29,7 @@ export function useEntrySelection(orderedIds: string[]) {
       return false;
     }
     if (clickEvent.ctrlKey || clickEvent.metaKey) {
-      const entryIds = selection.entryIds.includes(entryId)
+      const entryIds = pickedSet.has(entryId)
         ? selection.entryIds.filter((id) => id !== entryId)
         : [...selection.entryIds, entryId];
       setSelection({ entryIds, anchorId: entryId, focusId: entryId });
@@ -50,7 +51,7 @@ export function useEntrySelection(orderedIds: string[]) {
 
   return {
     pickedIds,
-    isPicked: (entryId: string) => selection.entryIds.includes(entryId),
+    isPicked: (entryId: string) => pickedSet.has(entryId),
     click, selectOnly, step,
     selectAll: () => {
       if (orderedIds.length > 0) setSelection({ entryIds: orderedIds, anchorId: orderedIds[0], focusId: orderedIds[orderedIds.length - 1] });

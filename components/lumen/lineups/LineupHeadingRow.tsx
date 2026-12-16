@@ -9,9 +9,11 @@ type DragProps = Pick<HTMLAttributes<HTMLDivElement>, "onDragStart" | "onDragOve
 
 // A section heading in a lineup's running order: drag to move, rename in place, ✕ to remove.
 export function LineupHeadingRow({
-  text, editing, selected, onSelect, onEdit, onRename, onDoneEditing, onRemove, dragProps, className,
+  text, editing, selected, asOption, onSelect, onEdit, onRename, onDoneEditing, onRemove, dragProps, className,
 }: {
   text: string;
+  // Marks the row as an option of the list it sits in, for lists that pick rows.
+  asOption?: boolean;
   editing: boolean;
   selected?: boolean;
   onSelect?: (clickEvent: MouseEvent) => void;
@@ -30,6 +32,8 @@ export function LineupHeadingRow({
     <div
       {...dragProps}
       draggable={!editing}
+      role={asOption ? "option" : undefined}
+      aria-selected={asOption ? !!selected : undefined}
       onClick={onSelect}
       onDoubleClick={onEdit}
       className={cx(

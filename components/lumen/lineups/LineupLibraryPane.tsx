@@ -53,12 +53,13 @@ export function LineupLibraryPane({
   const lastUsed = useMemo(() => lastUsedDates(state.lineups, lineup.id), [state.lineups, lineup.id]);
 
   const normalizedQuery = query.trim().toLowerCase();
-  const songs = normalizedQuery
+  const songs = useMemo(() => (normalizedQuery
     ? allSongs.filter((song) => (song.title + " " + song.artist + " " + song.tags.join(" ")).toLowerCase().includes(normalizedQuery))
-    : allSongs;
-  const sermons = sortSermons(state.sermons).filter((sermon) => (
+    : allSongs), [allSongs, normalizedQuery]);
+  const sortedSermons = useMemo(() => sortSermons(state.sermons), [state.sermons]);
+  const sermons = useMemo(() => sortedSermons.filter((sermon) => (
     !normalizedQuery || (sermon.title + " " + sermon.preacher + " " + sermon.series).toLowerCase().includes(normalizedQuery)
-  ));
+  )), [sortedSermons, normalizedQuery]);
   const addSongs = (songIds: string[]): LineupAdder => (atIndex) => onInsert(songIds.map(songEntry), atIndex);
   const addItem = (item: LineupItem): LineupAdder => (atIndex) => onInsert([itemEntry(item)], atIndex);
 

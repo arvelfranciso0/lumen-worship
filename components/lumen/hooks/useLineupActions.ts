@@ -104,14 +104,20 @@ export function useLineupActions(patch: PatchFn<LumenState>) {
   }, [changeLineup]);
 
   // Saves the lineup builder's draft, with the slide backgrounds of entries it copied from another lineup.
-  const saveLineup = useCallback((draft: Lineup, entryLooks: EntryLooks) => {
+  // Writes the builder's draft of a lineup as it is when the change runs, so edits queued just before are kept, and drops the draft.
+  const saveLineupDraft = useCallback((lineupId: string) => {
     patch((previousState) => {
-      if (!previousState.lineups.some((lineup) => lineup.id === draft.id)) return {};
+      const pending = previousState.lineupDraft?.lineup.id === lineupId ? previousState.lineupDraft : null;
+      if (!pending) return {};
+      if (!previousState.lineups.some((lineup) => lineup.id === lineupId)) return { lineupDraft: null };
+      const draft = pending.lineup;
+      const entryLooks: EntryLooks = pending.looks;
       const lineupChange = applyLineupChange(previousState, draft);
       const lineupSongLooks = lineupChange.lineupSongLooks ?? previousState.lineupSongLooks;
       const keptLooks = Object.fromEntries(Object.entries(entryLooks).filter(([entryId]) => draft.entries.some((entry) => entry.id === entryId)));
       return {
         ...lineupChange,
+        lineupDraft: null,
         lineupSongLooks: Object.keys(keptLooks).length > 0
           ? { ...lineupSongLooks, [draft.id]: { ...lineupSongLooks[draft.id], ...keptLooks } }
           : lineupSongLooks,
@@ -241,7 +247,7 @@ export function useLineupActions(patch: PatchFn<LumenState>) {
   }, [patch]);
 
   return {
-    createLineup, startNewLineup, deleteLineup, reorderLineupSongs, moveLineupEntries, removeLineupEntries, saveLineup,
+    createLineup, startNewLineup, deleteLineup, reorderLineupSongs, moveLineupEntries, removeLineupEntries, saveLineupDraft,
     addSongToLineup, addSongsToLineup, addLineupItem, renameLineupHeading, updateLineupItem, removeSongFromLineup, renameLineup,
     addStandbySlide, removeStandbySlide, renameStandbySlide,
   };

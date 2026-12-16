@@ -241,7 +241,7 @@ export function useLumen(props: LumenProps = {}) {
   );
 
   const {
-    createLineup, startNewLineup, deleteLineup, reorderLineupSongs, moveLineupEntries, removeLineupEntries, saveLineup, addSongToLineup, addSongsToLineup, addLineupItem,
+    createLineup, startNewLineup, deleteLineup, reorderLineupSongs, moveLineupEntries, removeLineupEntries, saveLineupDraft, addSongToLineup, addSongsToLineup, addLineupItem,
     renameLineupHeading, updateLineupItem, removeSongFromLineup, renameLineup, addStandbySlide, removeStandbySlide, renameStandbySlide,
   } = useLineupActions(patch);
 
@@ -705,7 +705,7 @@ export function useLumen(props: LumenProps = {}) {
     viewLyricFamily: fontClassOf(viewDesign.style.font), view, isPreview, browsedBible, goLive, goLiveFromView, pickViewSlide, showLive, liveTarget,
     live: { song, slides, bible, lineupScope },
     saveLyrics, saveEditedLyrics, saveEditedSlides, applyLiveHighlight, removeLiveHighlight, addSong, deleteSong, allSongs, toggleFavorite,
-    createLineup, startNewLineup, deleteLineup, reorderLineupSongs, moveLineupEntries, removeLineupEntries, saveLineup,
+    createLineup, startNewLineup, deleteLineup, reorderLineupSongs, moveLineupEntries, removeLineupEntries, saveLineupDraft,
     addSongToLineup, addSongsToLineup, addLineupItem, renameLineupHeading, updateLineupItem, removeSongFromLineup, renameLineup, findSong,
     addStandbySlide, removeStandbySlide, renameStandbySlide,
     lineupLibrary, collectForExport, exportLineups, openLineupImport, importLineups,
