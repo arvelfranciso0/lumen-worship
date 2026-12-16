@@ -33,6 +33,8 @@ import { SlideRailHeader } from "../workspace/SlideRail";
 import { SongChordSheet, SongChordsRibbon } from "./SongChords";
 import { SongLyricsRibbon } from "./SongLyricsRibbon";
 import { SongTemplateGallery } from "./SongTemplateGallery";
+import { nextTemplateName, TEMPLATE_NAME_MAX_LENGTH, templateStyleOf } from "../song/userTemplates";
+import { NameDialog } from "../workspace/NameDialog";
 import { leaveSongEditor, setSongEditorChangesCheck } from "./songEditorLeave";
 import { useRegisterPresentTarget } from "../workspace/presentTarget";
 
@@ -55,10 +57,11 @@ const SECTION_HEADING_CLASS = "mb-2.5 text-[11px] font-semibold tracking-[.06em]
 
 // Adding or editing a song with the Sermons slide editor: Lyrics fills in the slides, the other tabs design them. Nothing saves until Save.
 export function SongWorkspace({ lumen }: { lumen: UseLumen }) {
-  const { state, patch, allLooks, sermonDefaultLook, sermonTextColor } = lumen;
-  const form = useSongEditorForm(lumen, { closeAfterAdding: true });
+  const { state, patch, allLooks, sermonDefaultLook, sermonTextColor, outputAspectRatio } = lumen;
+  const form = useSongEditorForm(lumen, { keepOpen: true });
   const [slideIndex, setSlideIndex] = useState(0);
   const [paneOpen, setPaneOpen] = useState(false);
+  const [namingTemplate, setNamingTemplate] = useState(false);
   const lyricsRef = useRef<HTMLTextAreaElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const fieldMenu = useTextFieldMenu();
@@ -71,19 +74,21 @@ export function SongWorkspace({ lumen }: { lumen: UseLumen }) {
       return {
         defaultLook: sermonDefaultLook,
         lyricStyle: SYSTEM_SONG_STYLE.lyricStyle, fontClassName: fontClassOf(SYSTEM_SONG_STYLE.font),
-        scale: SYSTEM_SONG_STYLE.scale, textColor: "#ffffff", adaptTextToTheme: true, boxTextColor: sermonTextColor, canPresent: false, isPage: isPageOf(allLooks),
+        scale: SYSTEM_SONG_STYLE.scale, aspectRatio: outputAspectRatio, textColor: "#ffffff", adaptTextToTheme: true, boxTextColor: sermonTextColor, canPresent: false, isPage: isPageOf(allLooks),
       };
     }
     return {
       defaultLook: allLooks.find((lookOption) => lookOption.id === ownStyle.lookId) ?? sermonDefaultLook,
-      lyricStyle: ownStyle.lyricStyle, fontClassName: fontClassOf(ownStyle.font), scale: ownStyle.scale,
+      lyricStyle: ownStyle.lyricStyle, fontClassName: fontClassOf(ownStyle.font), scale: ownStyle.scale, aspectRatio: outputAspectRatio,
       textColor: ownStyle.lyricStyle.color || "#ffffff", adaptTextToTheme: false, canPresent: false, isPage: isPageOf(allLooks),
     };
-  }, [allLooks, ownStyle, sermonDefaultLook, sermonTextColor]);
+  }, [allLooks, ownStyle, sermonDefaultLook, sermonTextColor, outputAspectRatio]);
 
+  // Ctrl+S runs the latest Save.
+  const saveRef = useRef<() => void>(() => {});
   const source = useMemo<SlideSource>(() => ({
     id: form.isEdit ? form.song.id : "new-song", version: form.sections, info: SONG_SLIDE_INFO, sections: form.sections,
-    save: (fields) => setSlides(fields.sections), slideIndex, setSlideIndex,
+    save: (fields) => setSlides(fields.sections), commit: () => saveRef.current(), slideIndex, setSlideIndex,
     openTab: (tab) => patch({ songEditorTab: tab === "file" || tab === "slideShow" || tab === "tableDesign" || tab === "tableLayout" ? "home" : tab }), display,
   }), [form.isEdit, form.song.id, form.sections, setSlides, slideIndex, patch, display]);
   const editor = useSlideEditor(source);
@@ -121,12 +126,22 @@ export function SongWorkspace({ lumen }: { lumen: UseLumen }) {
     lumen.goLive(shown.kind === "song" && shown.songId === songId ? { ...shown, slideIndex: undefined } : { kind: "song", songId }, 0);
     lumen.startPresenting();
   };
+  useEffect(() => { saveRef.current = () => { save(); }; });
   useRegisterPresentTarget("Save this song and present it from the start (F5)", saveAndPresent);
-  const cancel = () => leaveSongEditor(lumen, () => { editor.discard(); form.close(); });
+  const unsaved = form.changed || editor.hasPendingEdits;
+  const close = () => leaveSongEditor(lumen, () => { editor.discard(); form.close(); });
+  const discard = () => lumen.askConfirm({
+    title: "Discard your changes to this song?",
+    body: form.isEdit ? "The song goes back to how it was last saved." : "The new song goes back to empty.",
+    confirmLabel: "Discard changes",
+    danger: true,
+    onConfirm: () => { editor.discard(); form.revert(); },
+  });
 
   // Themes set the song's design (Lumen's is no design of its own); slides drop their own backgrounds (imported pages stay)
   // and text boxes take the theme's text.
   const isPage = isPageOf(allLooks);
+  const templateStyle = templateStyleOf(form.style, editor.slides.map((slide) => slide.section), isPage);
   const themes: ThemeChoice = {
     activeId: form.style ? themeIdOf(form.style) : "lumen",
     previewOf: (themeId) => (themeId === "lumen" ? {
@@ -138,6 +153,7 @@ export function SongWorkspace({ lumen }: { lumen: UseLumen }) {
       style: form.style ?? SYSTEM_SONG_STYLE,
       setStyle: (style) => form.setStyle(sameSongStyle(style, SYSTEM_SONG_STYLE) ? null : style),
     },
+    saveTemplate: { onClick: () => setNamingTemplate(true), disabled: !templateStyle },
     pick: (themeStyle, colors) => {
       const style = themeStyle && !sameSongStyle(themeStyle, SYSTEM_SONG_STYLE) ? themeStyle : null;
       const textColor = (style ?? SYSTEM_SONG_STYLE).lyricStyle.color || "#ffffff";
@@ -174,8 +190,18 @@ export function SongWorkspace({ lumen }: { lumen: UseLumen }) {
         onSelect={selectTab}
         actions={(
           <>
-            <EditorSecondaryButton onClick={cancel}>{form.notice ? "Close" : "Cancel"}</EditorSecondaryButton>
-            <EditorSaveButton onClick={save} tourId="song-editor-save" />
+            {unsaved && <EditorSecondaryButton onClick={discard} title="Go back to the last saved song">Discard</EditorSecondaryButton>}
+            <EditorSecondaryButton
+              onClick={() => setNamingTemplate(true)}
+              disabled={!templateStyle}
+              title={templateStyle
+                ? "Save this song's background and lyric font, size and style as one of your templates"
+                : "This song uses Lumen's design. Pick a template, or give every slide a background, first."}
+            >
+              Save as template
+            </EditorSecondaryButton>
+            <EditorSecondaryButton onClick={close} title="Back to the song library">Close</EditorSecondaryButton>
+            <EditorSaveButton onClick={save} saved={!unsaved && form.isEdit} empty={!unsaved && !form.isEdit} tourId="song-editor-save" />
           </>
         )}
       >
@@ -198,7 +224,7 @@ export function SongWorkspace({ lumen }: { lumen: UseLumen }) {
             themes={themes}
           />
         )}
-        {tab === "transitions" && <TransitionsTab lumen={lumen} editor={editor} />}
+        {tab === "transitions" && <TransitionsTab editor={editor} />}
         {tab === "animations" && <AnimationsTab editor={editor} paneOpen={paneOpen} onTogglePane={() => setPaneOpen(!paneOpen)} />}
         {tab === "playback" && <PlaybackTab editor={editor} />}
         {tab === "chords" && (
@@ -289,6 +315,22 @@ export function SongWorkspace({ lumen }: { lumen: UseLumen }) {
         {editingSlides && paneOpen && <AnimationPane editor={editor} onClose={() => setPaneOpen(false)} />}
       </div>
       {fieldMenu.element}
+      {namingTemplate && templateStyle && (
+        <NameDialog
+          title="Save as template"
+          fieldLabel="Template name"
+          submitLabel="Save template"
+          name={nextTemplateName(state.userSongTemplates)}
+          maxLength={TEMPLATE_NAME_MAX_LENGTH}
+          keepUnchanged
+          onCancel={() => setNamingTemplate(false)}
+          onSubmit={(name) => {
+            setNamingTemplate(false);
+            const template = lumen.saveSongTemplate(name, templateStyle);
+            form.setNotice("Saved “" + template.name + "” to My templates, in the Templates tab.");
+          }}
+        />
+      )}
     </div>
   );
 }

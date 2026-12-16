@@ -1,6 +1,5 @@
 "use client";
 
-import { slideBackgroundOf } from "./slideBackground";
 import { cx } from "../cx";
 import { HighlightedLine } from "./HighlightedLine";
 import { LookBackground } from "./LookBackground";
@@ -18,28 +17,30 @@ import type { UseLumen } from "../useLumen";
 import { useSlideTransition } from "../hooks/useSlideTransition";
 
 export function PresentationOverlay({ lumen }: { lumen: UseLumen }) {
-  const { state, cur, hidden, look, allLooks, idx, liveTransition } = lumen;
+  const { state, cur, hidden, idx, liveTransition, audienceLook, audienceLayers } = lumen;
   const slideTransitionStyle = useSlideTransition(liveTransition.type, liveTransition.durationMs, state.performanceMode);
   if (!state.presenting) return null;
 
-  const effectiveLook = slideBackgroundOf(cur, allLooks, look);
-  const hasTextBoxes = !!cur.textBoxes && cur.textBoxes.length > 0;
-  const stageLines = hidden || hasTextBoxes ? [] : cur.lines;
+  const effectiveLook = audienceLook;
+  const hasTextBoxes = !!cur.textBoxes && cur.textBoxes.length > 0 && audienceLayers.text;
+  const stageLines = hidden || hasTextBoxes || !audienceLayers.text ? [] : cur.lines;
   const fit = fitForLines(cur.lines, lumen.lyricScale, cur.textLayout);
   const lyricStyle = lyricStyleOn(lumen.lyricStyle, effectiveLook);
   const lineStyle = stageLineStyle(lyricStyle, lumen.lyricScale, fit, "vw", cur.textLayout);
   const verseNumber = cur.compare ? undefined : cur.textLayout?.verseNumber;
   // The slide's caption, suppressed when the slide has no visible text.
-  const stageCaption = hidden || !cur.lines.some((line) => line.trim().length > 0) ? "" : cur.caption;
+  const stageCaption = hidden || !audienceLayers.caption || !cur.lines.some((line) => line.trim().length > 0) ? "" : cur.caption;
   return (
     <div className="fixed inset-0 z-[200] bg-black overflow-hidden">
-      <LookBackground
-        look={effectiveLook}
-        black={state.black}
-        playback={cur.videoPlayback}
-        audible
-        restartKey={lumen.live.song.id + "|" + idx}
-      />
+      {audienceLayers.background && (
+        <LookBackground
+          look={effectiveLook}
+          black={state.black}
+          playback={lumen.logoShowing ? undefined : cur.videoPlayback}
+          audible
+          restartKey={lumen.logoShowing ? effectiveLook.id : lumen.live.song.id + "|" + idx}
+        />
+      )}
       {hasTextBoxes && !hidden && (
         <SlideVideoContext.Provider value>
           <SlideTextBoxes

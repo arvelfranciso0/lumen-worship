@@ -3,17 +3,20 @@ import type {
 } from "../data";
 import type { BackgroundFraming } from "../presentation/backgroundFraming";
 import type { ChordMark } from "../song/chords";
-import { lineupItemSongId } from "../song/lineupItems.ts";
+import { LINEUP_HEADING_MAX_LENGTH, lineupHeadingSongId, lineupItemSongId } from "../song/lineupItems.ts";
 import { isSermonSongId } from "../sermons/sermons.ts";
 import { isTextAnimation } from "../sermons/slideDesign.ts";
 import { cleanAnimations } from "../sermons/slideAnimation.ts";
 import { SHAPES } from "../sermons/slideShapes.ts";
 import { cleanParagraphs, cleanRuns } from "../sermons/richText.ts";
 import { cleanSongStyle } from "../song/songStyle.ts";
+import { cleanUserTemplate, type UserSongTemplate } from "../song/userTemplates.ts";
+import { TRANSITION_TYPES } from "../hooks/useSlideTransition.ts";
 
 // A .lumen file: 8-byte marker, 4-byte manifest length, JSON manifest, then each background's bytes in manifest order.
 export const LINEUP_FILE_EXTENSION = ".lumen";
 export const SERMON_FILE_EXTENSION = ".lumensermon";
+export const SONG_TEMPLATE_FILE_EXTENSION = ".lumentemplate";
 const FILE_MARKER = "LUMENLUP";
 const FILE_VERSION = 1;
 const HEADER_BYTES = FILE_MARKER.length + 4;
@@ -42,6 +45,8 @@ export type LineupFileContents = {
   sermons: Sermon[];
   looks: LineupLooks;
   backgrounds: LineupFileBackground[];
+  // Saved song designs; only template files carry them.
+  songTemplates?: UserSongTemplate[];
 };
 
 export function encodeLineupFile(contents: LineupFileContents): Blob {
@@ -51,6 +56,7 @@ export function encodeLineupFile(contents: LineupFileContents): Blob {
     songs: contents.songs,
     sermons: contents.sermons,
     looks: contents.looks,
+    ...(contents.songTemplates?.length ? { songTemplates: contents.songTemplates } : {}),
     backgrounds: contents.backgrounds.map(({ data, ...background }) => ({ ...background, size: data.size })),
   }));
   const manifestLength = new ArrayBuffer(4);
@@ -61,11 +67,13 @@ export function encodeLineupFile(contents: LineupFileContents): Blob {
   );
 }
 
-// Reads and cleans a lineup or sermon file (one sermon, no lineups); throws an Error with a message fit to show the user.
-export async function decodeLineupFile(file: Blob, kind: "lineup" | "sermon" = "lineup"): Promise<LineupFileContents> {
+const KIND_NAMES = { lineup: "lineup", sermon: "sermon", template: "song template" };
+
+// Reads and cleans a lineup, sermon (one sermon, no lineups) or song template file; throws an Error with a message fit to show the user.
+export async function decodeLineupFile(file: Blob, kind: "lineup" | "sermon" | "template" = "lineup"): Promise<LineupFileContents> {
   const header = await file.slice(0, HEADER_BYTES).arrayBuffer();
   const marker = new TextDecoder().decode(header.slice(0, FILE_MARKER.length));
-  if (header.byteLength < HEADER_BYTES || marker !== FILE_MARKER) throw new Error("This isn't a Lumen " + kind + " file.");
+  if (header.byteLength < HEADER_BYTES || marker !== FILE_MARKER) throw new Error("This isn't a Lumen " + KIND_NAMES[kind] + " file.");
   const manifestEnd = HEADER_BYTES + new DataView(header).getUint32(FILE_MARKER.length, true);
   if (manifestEnd > file.size) throw new Error(INCOMPLETE_MESSAGE);
 
@@ -96,11 +104,17 @@ export async function decodeLineupFile(file: Blob, kind: "lineup" | "sermon" = "
   const lineups = asArray(manifest.lineups).flatMap(cleanLineup);
   // Files from before sermons existed have none.
   const sermons = asArray(manifest.sermons).flatMap(cleanSermon);
+  const songTemplates = asArray(manifest.songTemplates).flatMap((value) => cleanUserTemplate(value) ?? []);
+  const templateHint = songTemplates.length > 0 ? "This is a song template file. Import it from a song's Templates tab." : null;
   if (kind === "lineup" && lineups.length === 0) {
-    throw new Error(sermons.length > 0 ? "This is a sermon file. Import it from the Sermons tab." : "This file has no lineups in it.");
+    throw new Error(sermons.length > 0 ? "This is a sermon file. Import it from the Sermons tab." : templateHint ?? "This file has no lineups in it.");
   }
-  if (kind === "sermon" && sermons.length === 0) throw new Error("This file has no sermon in it.");
+  if (kind === "sermon" && sermons.length === 0) throw new Error(templateHint ?? "This file has no sermon in it.");
+  if (kind === "template" && songTemplates.length === 0) {
+    throw new Error(lineups.length > 0 ? "This is a lineup file. Import it from the Lineups tab." : sermons.length > 0 ? "This is a sermon file. Import it from the Sermons tab." : "This file has no song templates in it.");
+  }
   return {
+    ...(songTemplates.length > 0 ? { songTemplates } : {}),
     lineups,
     songs: asArray(manifest.songs).flatMap(cleanSong),
     sermons,
@@ -328,12 +342,10 @@ function cleanSection(value: unknown): Section {
   };
 }
 
-const TRANSITION_TYPES: SlideTransition["type"][] = ["cut", "fade", "slide", "zoom", "push"];
-
 function cleanTransition(value: unknown): { transition?: SlideTransition } {
   const record = asRecord(value);
   const type = record.type as SlideTransition["type"];
-  if (!TRANSITION_TYPES.includes(type)) return {};
+  if (!(TRANSITION_TYPES as readonly string[]).includes(type)) return {};
   return { transition: { type, durationMs: Math.round(Math.min(2000, Math.max(80, asNumber(record.durationMs, 375)))) } };
 }
 
@@ -391,6 +403,9 @@ function cleanEntry(value: unknown): LineupEntry[] {
   const id = asId(record.id);
   if (!id) return [];
   if (record.item) return [{ id, songId: lineupItemSongId(id), item: cleanItem(record.item) }];
+  if (typeof record.heading === "string") {
+    return [{ id, songId: lineupHeadingSongId(id), heading: asText(record.heading).slice(0, LINEUP_HEADING_MAX_LENGTH) || "Section" }];
+  }
   const songId = asId(record.songId);
   return songId ? [{ id, songId }] : [];
 }
@@ -398,7 +413,11 @@ function cleanEntry(value: unknown): LineupEntry[] {
 function cleanLineup(value: unknown): Lineup[] {
   const record = asRecord(value);
   const id = asId(record.id);
-  return id ? [{ id, name: asText(record.name) || "Untitled lineup", entries: asArray(record.entries).flatMap(cleanEntry) }] : [];
+  const date = asText(record.date);
+  return id ? [{
+    id, name: asText(record.name) || "Untitled lineup", entries: asArray(record.entries).flatMap(cleanEntry),
+    ...(/^\d{4}-\d{2}-\d{2}$/.test(date) ? { date } : {}),
+  }] : [];
 }
 
 function cleanLooks(rawLooks: Record<string, unknown>, lineups: Lineup[]): LineupLooks {

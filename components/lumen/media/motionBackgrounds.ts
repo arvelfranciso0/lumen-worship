@@ -279,21 +279,26 @@ const waves: MotionDesign = {
   },
 };
 
+// Calm water: a soft glow on the horizon and faint light drifting on the surface.
+// Keeps the old Ripples id so songs that used it keep a background.
 const ripples: MotionDesign = {
-  id: "ripples", name: "Ripples", tints: ["sapphire", "teal", "silver", "violet", "gold", "emerald", "rose", "crimson"],
-  draw: (tint) => {
-    const count = 8;
-    const seconds = 12;
-    const rings = Array.from({ length: count }, (_unused, ringIndex) => {
-      const delay = (ringIndex * seconds) / count;
-      const progress = ringIndex / count;
-      return `<circle cx="800" cy="450" r="${round(progress * 950)}" fill="none" stroke="${tint.light}" stroke-width="${round(4 - progress * 3)}" opacity="${round(0.6 * (1 - progress))}">`
-        + animateLinear("r", [0, 950], seconds, delay) + animateLinear("opacity", [0.7, 0], seconds, delay)
-        + animateLinear("stroke-width", [5, 1], seconds, delay) + "</circle>";
+  id: "ripples", name: "Still Water", tints: ["sapphire", "teal", "silver", "violet", "gold", "emerald", "rose", "crimson"],
+  draw: (tint, random) => {
+    const horizon = 540;
+    const glints = Array.from({ length: 16 }, () => {
+      const y = between(random, horizon + 24, HEIGHT - 30);
+      const depth = (y - horizon) / (HEIGHT - horizon);
+      const opacity = between(random, 0.12, 0.32);
+      return `<ellipse cx="${between(random, 160, 1440)}" cy="${y}" rx="${round(110 + depth * 380)}" ry="${round(1.5 + depth * 3.5)}" fill="${tint.light}" opacity="${opacity}">`
+        + animate("opacity", [opacity, round(opacity * 0.3), opacity], between(random, 9, 18), random() * 18)
+        + moveThrough(["0 0", `${between(random, -50, 50)} 0`, "0 0"], between(random, 22, 36), random() * 36) + "</ellipse>";
     }).join("");
     return {
-      defs: radial("bg", stop(0, tint.mid) + stop(1, tint.deep), 'cx="50%" cy="50%" r="70%"') + glowGradient("center", tint.glow, 0.5),
-      body: fill("url(#bg)") + `<ellipse cx="800" cy="450" rx="420" ry="300" fill="url(#center)">${animate("opacity", [0.5, 1, 0.5], seconds / 2)}</ellipse>` + rings,
+      defs: linear("bg", stop(0, tint.deep) + stop(0.55, tint.mid) + stop(0.6, tint.mid) + stop(1, tint.deep))
+        + glowGradient("horizon", tint.glow, 0.5, tint.light) + vignette(tint).defs,
+      body: fill("url(#bg)")
+        + `<ellipse cx="800" cy="${horizon}" rx="900" ry="120" fill="url(#horizon)" opacity="0.55">${animate("opacity", [0.45, 0.65, 0.45], 14)}</ellipse>`
+        + glints + vignette(tint).body,
     };
   },
 };
@@ -527,21 +532,26 @@ const flow: MotionDesign = {
   },
 };
 
+// Soft clouds of color drifting slowly through a still field of stars.
+// Keeps the old Orbits id so songs that used it keep a background.
 const orbits: MotionDesign = {
-  id: "orbits", name: "Orbits", tints: ["violet", "gold", "sapphire", "teal", "rose", "crimson", "emerald", "silver"],
+  id: "orbits", name: "Nebula", tints: ["violet", "gold", "sapphire", "teal", "rose", "crimson", "emerald", "silver"],
   draw: (tint, random) => {
-    const rings = Array.from({ length: 7 }, (_unused, ringIndex) => {
-      const width = 200 + ringIndex * 95;
-      const tilt = between(random, 0, 180);
-      const seconds = between(random, 50, 140);
-      const direction = ringIndex % 2 === 0 ? 1 : -1;
-      return `<g transform="rotate(${tilt} 800 450)"><ellipse cx="800" cy="450" rx="${width}" ry="${round(width * between(random, 0.28, 0.5))}" fill="none" stroke="${ringIndex % 3 === 0 ? tint.light : tint.glow}" stroke-opacity="${between(random, 0.2, 0.45)}" stroke-width="1.6"${ringIndex % 2 === 1 ? ' stroke-dasharray="4 10"' : ""}/>`
-        + `<circle cx="${800 + width}" cy="450" r="${between(random, 3, 7)}" fill="${tint.light}"/>`
-        + turn([tilt, tilt + direction * 360], 800, 450, seconds, random() * seconds, false) + "</g>";
+    const clouds = Array.from({ length: 6 }, (_unused, cloudIndex) => {
+      const opacity = between(random, 0.35, 0.7);
+      return `<ellipse cx="${between(random, 150, 1450)}" cy="${between(random, 120, 780)}" rx="${between(random, 280, 520)}" ry="${between(random, 170, 320)}" fill="url(#${cloudIndex % 3 === 0 ? "cloudLight" : "cloud"})" opacity="${opacity}">`
+        + moveThrough(wander(random, 90), between(random, 32, 56), random() * 56)
+        + animate("opacity", [opacity, round(opacity * 0.6), opacity], between(random, 14, 24), random() * 24) + "</ellipse>";
+    }).join("");
+    const stars = Array.from({ length: 90 }, (_unused, starIndex) => {
+      const opacity = between(random, 0.2, 0.8);
+      const twinkle = starIndex % 8 === 0 ? animate("opacity", [opacity, 0.1, opacity], between(random, 6, 11), random() * 11) : "";
+      return `<circle cx="${between(random, 0, WIDTH)}" cy="${between(random, 0, HEIGHT)}" r="${between(random, 0.5, 1.8)}" fill="${tint.light}" opacity="${opacity}">${twinkle}</circle>`;
     }).join("");
     return {
-      defs: radial("bg", stop(0, tint.mid) + stop(1, tint.deep), 'cx="50%" cy="50%" r="70%"') + glowGradient("core", tint.glow, 0.5, tint.light),
-      body: fill("url(#bg)") + `<ellipse cx="800" cy="450" rx="260" ry="260" fill="url(#core)" opacity="0.6">${animate("opacity", [0.4, 0.75, 0.4], 8)}</ellipse>` + rings,
+      defs: radial("bg", stop(0, tint.mid) + stop(1, tint.deep), 'cx="50%" cy="50%" r="75%"')
+        + glowGradient("cloud", tint.glow, 0.42) + glowGradient("cloudLight", tint.light, 0.22) + vignette(tint).defs,
+      body: fill("url(#bg)") + stars + clouds + vignette(tint).body,
     };
   },
 };
@@ -582,35 +592,22 @@ const rain: MotionDesign = {
   },
 };
 
+// Soft colored light washing slowly along the top and bottom edges, leaving the middle calm for the words.
+// Keeps the old Horizon Grid id so songs that used it keep a background.
 const grid: MotionDesign = {
-  id: "grid", name: "Horizon Grid", tints: ["violet", "rose", "teal", "sapphire", "crimson", "gold", "emerald", "silver"],
+  id: "grid", name: "Neon Glow", tints: ["violet", "rose", "teal", "sapphire", "crimson", "gold", "emerald", "silver"],
   draw: (tint, random) => {
-    const horizon = 500;
-    const vanishing = 800;
-    const verticals = Array.from({ length: 31 }, (_unused, lineIndex) =>
-      `<line x1="${vanishing}" y1="${horizon}" x2="${round(vanishing + (lineIndex - 15) * 170)}" y2="${HEIGHT}"/>`).join("");
-    const seconds = 4;
-    const count = 8;
-    const across = Array.from({ length: count }, (_unused, lineIndex) => {
-      const delay = (lineIndex * seconds) / count;
-      const progress = lineIndex / count;
-      const y = round(horizon + (HEIGHT - horizon) * progress ** 2);
-      const keyTimes = "0;1";
-      return `<line x1="0" y1="${y}" x2="${WIDTH}" y2="${y}">`
-        + `<animate attributeName="y1" values="${horizon};${HEIGHT}" ${timing(seconds, delay)} calcMode="spline" keyTimes="${keyTimes}" keySplines=".6 0 1 1"/>`
-        + `<animate attributeName="y2" values="${horizon};${HEIGHT}" ${timing(seconds, delay)} calcMode="spline" keyTimes="${keyTimes}" keySplines=".6 0 1 1"/>`
-        + "</line>";
+    const washes = Array.from({ length: 6 }, (_unused, washIndex) => {
+      const atTop = washIndex % 2 === 1;
+      return `<ellipse cx="${100 + washIndex * 280}" cy="${atTop ? -70 : HEIGHT + 50}" rx="${between(random, 340, 520)}" ry="${between(random, 230, 320)}" fill="url(#${washIndex % 3 === 0 ? "washLight" : "wash"})" opacity="${between(random, 0.6, 0.95)}">`
+        + moveThrough(["0 0", `${between(random, -220, 220)} 0`, "0 0"], between(random, 18, 30), random() * 30) + "</ellipse>";
     }).join("");
-    const stars = Array.from({ length: 50 }, () =>
-      `<circle cx="${between(random, 0, WIDTH)}" cy="${between(random, 0, horizon - 40)}" r="${between(random, 0.6, 1.8)}" fill="${tint.light}" opacity="${between(random, 0.2, 0.8)}"/>`).join("");
     return {
-      defs: linear("bg", stop(0, tint.deep) + stop(0.55, tint.mid) + stop(0.56, tint.deep) + stop(1, tint.deep))
-        + glowGradient("sun", tint.glow, 0.85, tint.light) + linear("floorFade", stop(0, tint.deep, 0.9) + stop(0.35, tint.deep, 0) + stop(1, tint.deep, 0)),
-      body: fill("url(#bg)") + stars
-        + `<ellipse cx="800" cy="${horizon}" rx="340" ry="300" fill="url(#sun)">${animate("opacity", [0.7, 1, 0.7], 6)}</ellipse>`
-        + `<g stroke="${tint.glow}" stroke-opacity="0.55" stroke-width="2">${verticals}${across}</g>`
-        + `<rect x="0" y="${horizon}" width="${WIDTH}" height="${HEIGHT - horizon}" fill="url(#floorFade)"/>`
-        + `<line x1="0" y1="${horizon}" x2="${WIDTH}" y2="${horizon}" stroke="${tint.light}" stroke-width="2" stroke-opacity="0.7"/>`,
+      defs: linear("bg", stop(0, tint.deep) + stop(0.5, tint.deep) + stop(1, tint.mid))
+        + glowGradient("wash", tint.glow, 0.6) + glowGradient("washLight", tint.light, 0.35) + vignette(tint).defs,
+      body: fill("url(#bg)") + washes
+        + `<rect x="0" y="${HEIGHT - 4}" width="${WIDTH}" height="4" fill="${tint.glow}" opacity="0.5">${animate("opacity", [0.35, 0.6, 0.35], 10)}</rect>`
+        + vignette(tint).body,
     };
   },
 };

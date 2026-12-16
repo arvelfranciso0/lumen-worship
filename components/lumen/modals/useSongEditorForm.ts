@@ -21,7 +21,7 @@ const UNDO_GROUP_MS = 1000;
 const UNDO_LIMIT = 100;
 
 // Owns the create/edit song form: details, the slides (with their designs), the song's design, undo, and saving.
-export function useSongEditorForm(lumen: UseLumen, { closeAfterAdding = false } = {}) {
+export function useSongEditorForm(lumen: UseLumen, { keepOpen = false } = {}) {
   const { state, patch, song, songBaseSections, saveEditedSlides, setSongMetaOverride, addSong } = lumen;
   const isEdit = state.songEditorMode === "edit";
 
@@ -54,15 +54,16 @@ export function useSongEditorForm(lumen: UseLumen, { closeAfterAdding = false } 
   };
 
   // What was loaded, to tell whether anything has changed since.
-  const [loaded, setLoaded] = useState<{ draft: Draft; fields: string }>({ draft, fields: fieldsKeyOf(BLANK_FIELDS) });
-  const fieldsKey = fieldsKeyOf({ title, artist, key, bpm, cat, tagsText, ccli });
+  const [loaded, setLoaded] = useState<{ draft: Draft; fields: Fields }>({ draft, fields: BLANK_FIELDS });
+  const fields: Fields = { title, artist, key, bpm, cat, tagsText, ccli };
+  const fieldsKey = fieldsKeyOf(fields);
 
   const load = (fields: Fields, slides: Section[], style: SongStyle | null) => {
     setTitle(fields.title); setArtist(fields.artist); setKey(fields.key); setBpm(fields.bpm); setCat(fields.cat);
     setTagsText(fields.tagsText); setCcli(fields.ccli); setError(""); setNotice("");
     const loadedDraft = { slides, style };
     setDraft(loadedDraft);
-    setLoaded({ draft: loadedDraft, fields: fieldsKeyOf(fields) });
+    setLoaded({ draft: loadedDraft, fields });
     setHistoryState(EMPTY_HISTORY);
     setLyricsTextState(slides === EMPTY_SLIDES ? "" : sectionsToText(slides));
   };
@@ -84,8 +85,13 @@ export function useSongEditorForm(lumen: UseLumen, { closeAfterAdding = false } 
     }
   }
 
-  // Whether anything differs from what was loaded, including slide edits just flushed.
-  const hasChanges = () => draftRef.current !== loaded.draft || fieldsKey !== loaded.fields;
+  // Whether anything differs from what was loaded or last saved, including slide edits just flushed.
+  const hasChanges = () => draftRef.current !== loaded.draft || fieldsKey !== fieldsKeyOf(loaded.fields);
+  const changed = draft !== loaded.draft || fieldsKey !== fieldsKeyOf(loaded.fields);
+
+  const markSaved = () => { setLoaded({ draft: draftRef.current, fields }); setError(""); };
+  // Goes back to the song as it was last saved.
+  const revert = () => load(loaded.fields, loaded.draft.slides, loaded.draft.style);
 
   // Applies a change to the draft, remembering the previous one for Undo unless it was moments ago.
   const changeDraft = useCallback((change: (previous: Draft) => Draft, options: { fromLyrics?: boolean } = {}) => {
@@ -146,18 +152,19 @@ export function useSongEditorForm(lumen: UseLumen, { closeAfterAdding = false } 
     reader.readAsText(file);
   };
 
-  // Saves the song; false when it can't be saved yet (a new song with no title).
   // Saves the song and returns its id, or false when it can't be saved yet.
   const submit = (): string | false => {
     const tags = tagsText.split(",").map((tag) => tag.trim()).filter(Boolean);
     const { slides, style } = draftRef.current;
     if (isEdit) {
+      if (!hasChanges()) return song.id;
       saveEditedSlides(slides);
       setSongMetaOverride(song.id, {
         title: title.trim() || song.title, artist: artist.trim(), key: key.trim(), bpm: bpm.trim(),
         cat: cat.trim() || song.cat, tags, ccli: ccli.trim(), style,
       });
-      close();
+      if (keepOpen) markSaved();
+      else close();
       return song.id;
     }
     if (!title.trim()) { setError("Add a title before saving."); return false; }
@@ -166,7 +173,13 @@ export function useSongEditorForm(lumen: UseLumen, { closeAfterAdding = false } 
       title: title.trim(), artist: artist.trim(), key: key.trim(), bpm: bpm.trim(),
       cat: cat.trim() || "Contemporary", tags, ccli: ccli.trim(), sections: slides,
     }, { style });
-    if (closeAfterAdding) { close(); return songId; }
+    // The editor stays open on the new song, now editing it.
+    if (keepOpen) {
+      patch({ songEditorMode: "edit" });
+      setLoadedKey("edit:" + songId);
+      markSaved();
+      return songId;
+    }
     reset();
     setNotice("“" + title.trim() + "” is in your library. The screen didn't change.");
     return songId;
@@ -175,10 +188,10 @@ export function useSongEditorForm(lumen: UseLumen, { closeAfterAdding = false } 
   return {
     isEdit, song,
     title, setTitle, artist, setArtist, key, setKey, bpm, setBpm, cat, setCat,
-    tagsText, setTagsText, ccli, setCcli, lyricsText, setLyricsText, error, setError, notice,
+    tagsText, setTagsText, ccli, setCcli, lyricsText, setLyricsText, error, setError, notice, setNotice,
     style: draft.style, setStyle, sections: draft.slides, setSlides,
     canUndo: history.past.length > 0, canRedo: history.future.length > 0,
-    undo: () => stepHistory("undo"), redo: () => stepHistory("redo"), hasChanges,
-    fileRef, close, onFile, submit,
+    undo: () => stepHistory("undo"), redo: () => stepHistory("redo"), hasChanges, changed,
+    fileRef, close, revert, onFile, submit,
   };
 }

@@ -29,6 +29,7 @@ export function AddToLineupMenu({ lumen, sermonId }: { lumen: UseLumen; sermonId
           <div className="flex flex-col max-h-72 overflow-y-auto">
             {state.lineups.map((lineup) => {
               const times = lineup.entries.filter((entry) => entry.songId === sermon.id).length;
+              const itemCount = lineup.entries.filter((entry) => typeof entry.heading !== "string").length;
               return (
                 <button
                   key={lineup.id}
@@ -41,7 +42,7 @@ export function AddToLineupMenu({ lumen, sermonId }: { lumen: UseLumen; sermonId
                 >
                   <span className="flex-1 min-w-0 truncate">{lineup.name || "Untitled lineup"}</span>
                   <span className="flex-none text-[11px] text-faint">
-                    {times > 0 ? "✓ In lineup" : lineup.entries.length + (lineup.entries.length === 1 ? " item" : " items")}
+                    {times > 0 ? "✓ In lineup" : itemCount + (itemCount === 1 ? " item" : " items")}
                   </span>
                 </button>
               );

@@ -145,6 +145,12 @@ export function summarizeStyle(value: RichValue, base: CharStyle, start: number,
     .filter((segment) => value.text.slice(segment.start, segment.end).replace(/\n/g, "") !== "")
     .map((segment) => ({ ...base, ...segment.style }));
   if (styles.length === 0) return { ...base };
+  return commonCharStyle(styles);
+}
+
+// The format several pieces of text share: a switch is on only if it's on for all, other values only if all agree.
+export function commonCharStyle(styles: CharStyle[]): CharStyle {
+  if (styles.length === 0) return {};
   const summary: Record<string, unknown> = {};
   for (const key of CHAR_KEYS) {
     if (BOOLEAN_KEYS.has(key)) { summary[key] = styles.every((style) => !!style[key]); continue; }

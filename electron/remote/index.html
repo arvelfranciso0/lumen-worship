@@ -154,6 +154,10 @@
   </main>
 
   <footer id="controls" class="controls" hidden>
+    <button id="controls-toggle" class="controls-toggle" aria-expanded="true" aria-label="Hide the controls">
+      <svg class="controls-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+      <span id="controls-toggle-label">Hide controls</span>
+    </button>
     <div id="ready-card" class="ready-card" hidden>
       <div class="ready-label">Ready</div>
       <div id="ready-title" class="ready-title"></div>
@@ -170,7 +174,6 @@
       </button>
       <button id="next-button" class="step-button primary" aria-label="Next slide">Next ›</button>
     </div>
-    <div id="mode-hint" class="mode-hint"></div>
     <div id="screen-buttons" class="screen-buttons">
       <button id="blank-button" class="toggle-button" aria-pressed="false">Blank</button>
       <button id="black-button" class="toggle-button" aria-pressed="false">Black</button>

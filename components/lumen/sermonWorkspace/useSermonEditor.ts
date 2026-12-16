@@ -9,7 +9,8 @@ import { cellFormatBox, cellRectAt, expandToMerges, styleTableCells, type CellRe
 import { animationsOf, buildTimeline, createAnimationId, shiftAnimationRanges, syncBlankAnimations } from "../sermons/slideAnimation";
 import { moveElement } from "../stage/stageLayout";
 import { canGroup, canUngroup, groupBoxes, groupMemberIds, ungroupBoxes, withNewGroupIds, withoutLoneGroups } from "../sermons/slideGroups";
-import { adjustForEdit, boxCharStyle, paragraphSpan, styleOver, wordAround, type CaseChange, type RichValue } from "../sermons/richText";
+import { adjustForEdit, boxCharStyle, commonCharStyle, paragraphSpan, styleOver, wordAround, type CaseChange, type RichValue } from "../sermons/richText";
+import { fitForLines, STAGE_FONT_SIZE_RATIO } from "../presentation/stage";
 import {
   alignWholeBox, caseTextRange, caseWholeBox, formatBoxParagraphs, formatTextRange, formatWholeBox, paragraphSummary, rangeFormat,
   richValueOf, textBaseOf, wholeBoxFormat, withRichValue, type CellPoint, type CharChange, type ParagraphSummary,
@@ -34,6 +35,8 @@ export type SlideDisplay = {
   lyricStyle: LyricStyle;
   fontClassName: string;
   scale: number;
+  // Width over height of the audience screen, which sets how big plain lyrics are drawn.
+  aspectRatio: number;
   // Color for new text boxes.
   textColor: string;
   // Swaps white and near-black text so it shows on the theme's default background (sermons).
@@ -73,6 +76,27 @@ const nextSlideKey = () => "slide-" + (slideKeyCounter += 1);
 
 export function slideDraftOf(section: Section, sourceIndex: number | null = null): SlideDraft {
   return { key: nextSlideKey(), sourceIndex, section };
+}
+
+// Plain lyrics' size in slide-height units, so a box made from them looks the same.
+export function plainFontSizeOf(section: Section, display: SlideDisplay): number {
+  return Math.round(STAGE_FONT_SIZE_RATIO * display.scale * fitForLines(section.lines) * display.aspectRatio * 100) / 100;
+}
+
+// Whether a box has text the Font and Paragraph groups can format.
+const hasFormattableText = (box: SlideTextBox) => !box.image && box.text.trim() !== "";
+
+// What the Paragraph group shows for several boxes: the first one's, with values they don't share left at their defaults.
+function paragraphsSummaryOf(boxes: SlideTextBox[]): ParagraphSummary {
+  const summaries = boxes.map((box) => (box.table ? { align: box.align, lineSpacing: 1, level: 0 } : paragraphSummary(box, null)));
+  const [first] = summaries;
+  const shared = <TKey extends keyof ParagraphSummary>(key: TKey) => summaries.every((summary) => summary[key] === first[key]);
+  return {
+    align: first.align,
+    bullet: shared("bullet") ? first.bullet : undefined,
+    lineSpacing: shared("lineSpacing") ? first.lineSpacing : 0,
+    level: shared("level") ? first.level : 0,
+  };
 }
 
 export function sermonInfoOf(sermon: Sermon): SermonInfo {
@@ -173,6 +197,8 @@ export function useSlideEditor(source: SlideSource) {
   // Extra slides selected in the slide list (Ctrl+A, Shift- or Ctrl-click); empty means just the current slide.
   const [slideSelection, setSlideSelection] = useState<{ keys: string[]; anchorKey: string | null }>({ keys: [], anchorKey: null });
   const [editingBoxId, setEditingBoxId] = useState<string | null>(null);
+  // A plain slide's lyrics, clicked so the ribbon can style them: the slide and the lyrics' size.
+  const [plainSelection, setPlainSelection] = useState<{ key: string; fontSize: number } | null>(null);
   const [selectedAnimationId, setSelectedAnimationId] = useState<string | null>(null);
   // Counts boxes added and selected from the ribbon or by pasting, so the slide takes the keyboard for them.
   const [slideFocusRun, setSlideFocusRun] = useState(0);
@@ -278,6 +304,9 @@ export function useSlideEditor(source: SlideSource) {
 
   const selectAllSlides = useCallback(() => {
     setSlideSelection({ keys: slides.map((slide) => slide.key), anchorKey: slides[slideIndex]?.key ?? null });
+    setSelectedBoxIds([]);
+    setEditingBoxId(null);
+    setPlainSelection(null);
   }, [slides, slideIndex]);
 
   // Ctrl-click: adds a slide to the selection and shows it, or takes it out.
@@ -538,12 +567,32 @@ export function useSlideEditor(source: SlideSource) {
     setEditingBoxId(null);
   }, [setBoxes]);
 
-  // A plain slide's lyrics, clicked so the ribbon can style them: the slide and the lyrics' size.
-  const [plainSelection, setPlainSelection] = useState<{ key: string; fontSize: number } | null>(null);
   const plainSelectedFontSize = !designed && plainSelection && plainSelection.key === currentKey ? plainSelection.fontSize : null;
   const selectPlainText = useCallback((fontSize: number | null) => {
     setPlainSelection(fontSize !== null && currentKey ? { key: currentKey, fontSize } : null);
   }, [currentKey]);
+
+  // Several slides picked in the slide list and nothing picked on the slide: formatting goes to all their text.
+  const slidesTargeted = selectedSlideIndexes.length > 1 && selectedBoxes.length === 0 && !editingBoxId && plainSelectedFontSize === null;
+  // A slide's boxes with text, its plain lyrics standing in as the box they'd become.
+  const formattableBoxesOf = useCallback((slideSection: Section): SlideTextBox[] => (
+    slideSection.textBoxes ?? (slideSection.lines.some((line) => line.trim()) ? designFromPlain(slideSection, textColor, plainFontSizeOf(slideSection, display)) : [])
+  ).filter(hasFormattableText), [textColor, display]);
+  const slideTargetBoxes = useMemo(() => (
+    slidesTargeted ? selectedSlideIndexes.flatMap((index) => formattableBoxesOf(slides[index].section)) : []
+  ), [slidesTargeted, selectedSlideIndexes, slides, formattableBoxesOf]);
+
+  // Changes every box with text on the selected slides as one edit, turning plain lyrics into boxes of the same size first.
+  const changeSelectedSlides = (change: (box: SlideTextBox) => SlideTextBox) => {
+    const keys = new Set(selectedSlideIndexes.map((index) => slides[index].key));
+    updateSlides((previous) => previous.map((slide) => {
+      if (!keys.has(slide.key)) return slide;
+      const { section: slideSection } = slide;
+      const own = slideSection.textBoxes ?? (slideSection.lines.some((line) => line.trim()) ? designFromPlain(slideSection, textColor, plainFontSizeOf(slideSection, display)) : null);
+      if (!own || !own.some(hasFormattableText)) return slide;
+      return { ...slide, section: { ...slideSection, textBoxes: own.map((box) => (hasFormattableText(box) ? change(box) : box)) } };
+    }));
+  };
 
   // Styles boxes; in a table the change goes to the cells picked or being typed in, otherwise to every cell.
   const styleBoxes = (boxIds: string[], change: (box: SlideTextBox) => SlideTextBox) => {
@@ -552,6 +601,7 @@ export function useSlideEditor(source: SlideSource) {
 
   // Styles the selected boxes, or turns the selected plain lyrics into a box of the same size and styles that.
   const styleSelection = (change: (box: SlideTextBox) => SlideTextBox) => {
+    if (slidesTargeted) { changeSelectedSlides((box) => (box.table ? styleTableCells(box, null, change) : change(box))); return; }
     if (selectedBoxes.length > 0) { styleBoxes(selectedBoxes.map((box) => box.id), change); return; }
     if (plainSelectedFontSize === null) return;
     const [first] = designCurrent(plainSelectedFontSize);
@@ -608,16 +658,19 @@ export function useSlideEditor(source: SlideSource) {
   const charFormat: CharStyle | null = editingBox && liveSelection
     ? shownPending ? { ...textBaseOf(editingBox, editedCell), ...shownPending } : rangeFormat(editingBox, editedCell, selectionStart, selectionEnd)
     : selectedBox ? wholeBoxFormat(selectedBox, selectedBox.id === tableBox?.id ? tableFormatArea : null)
-      : plainBox ? boxCharStyle(plainBox) : null;
+      : plainBox ? boxCharStyle(plainBox)
+        : slideTargetBoxes.length > 0 ? commonCharStyle(slideTargetBoxes.map((box) => wholeBoxFormat(box, null))) : null;
 
   // What the Paragraph group shows.
   const paragraphFormat: ParagraphSummary | null = editingBox && !editingBox.table && liveSelection
     ? paragraphSummary(editingBox, paragraphSpan(editingBox.text, selectionStart, selectionEnd))
     : formatBox ? (formatBox.table ? { align: formatBox.align, lineSpacing: 1, level: 0 } : paragraphSummary(formatBox, null))
-      : plainBox ? paragraphSummary(plainBox, null) : null;
+      : plainBox ? paragraphSummary(plainBox, null)
+        : slideTargetBoxes.length > 0 ? paragraphsSummaryOf(slideTargetBoxes) : null;
 
   // Applies a change to the selected boxes' whole text, or to the clicked plain lyrics made into a box.
   const changeWholeBoxes = (change: (box: SlideTextBox) => SlideTextBox) => {
+    if (slidesTargeted) { changeSelectedSlides(change); return; }
     if (selectedBoxes.length > 0) { updateBoxes(selectedBoxes.map((box) => box.id), change); return; }
     if (plainSelectedFontSize === null) return;
     const [first] = designCurrent(plainSelectedFontSize);
@@ -672,6 +725,7 @@ export function useSlideEditor(source: SlideSource) {
       updateBox(editingBox.id, (box) => formatBoxParagraphs(box, lines, change));
       return;
     }
+    if (slidesTargeted) { changeSelectedSlides((box) => (box.table ? box : formatBoxParagraphs(box, null, change))); return; }
     if (selectedBoxes.length > 0) {
       updateBoxes(selectedBoxes.filter((box) => !box.table && !box.image).map((box) => box.id), (box) => formatBoxParagraphs(box, null, change));
       return;

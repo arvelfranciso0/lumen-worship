@@ -56,7 +56,7 @@ export function SermonRibbon({ lumen, editor, slideImport, hasVideo, paneOpen, o
       {activeTab === "home" && <HomeTab lumen={lumen} editor={editor} drawing templateId={templateId} />}
       {activeTab === "insert" && <InsertTab lumen={lumen} editor={editor} slideImport={slideImport} tables templateId={templateId} />}
       {activeTab === "design" && <DesignTab lumen={lumen} editor={editor} themes={sermonThemeChoice(lumen, editor)} />}
-      {activeTab === "transitions" && <TransitionsTab lumen={lumen} editor={editor} />}
+      {activeTab === "transitions" && <TransitionsTab editor={editor} />}
       {activeTab === "animations" && <AnimationsTab editor={editor} paneOpen={paneOpen} onTogglePane={onTogglePane} />}
       {activeTab === "slideShow" && <SlideShowTab lumen={lumen} editor={editor} />}
       {activeTab === "playback" && <PlaybackTab editor={editor} />}

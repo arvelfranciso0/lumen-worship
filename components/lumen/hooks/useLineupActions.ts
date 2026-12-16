@@ -5,8 +5,12 @@ import { getRepository } from "@/lib/repository";
 // Plain CJS module shared with the Electron main process.
 import { createEntry, createId } from "../../../electron/lineupEntries.js";
 import type { Lineup, LineupEntry, LineupItem } from "../data";
+import {
+  insertEntries, itemEntry, moveEntries, removeEntries, renameHeading, songEntry, type DraftSnapshot, type EntryLooks, type LineupDraft,
+} from "../lineups/lineupEdits";
 import type { LumenState } from "../lumenState";
-import { lineupItemSongId, standbySlideCount } from "../song/lineupItems";
+import { nextServiceDate, uniqueServiceName } from "../lineups/lineupNames";
+import { standbySlideCount } from "../song/lineupItems";
 import type { PatchFn } from "./useUndoRedoHistory";
 
 // Drops a lineup's slide backgrounds for entries that are no longer in it.
@@ -32,30 +36,38 @@ function applyLineupChange(previousState: LumenState, updatedLineup: Lineup): Pa
   };
 }
 
-// Create/update/delete a lineup and manage its entries.
+// Puts a change made outside the builder into its open draft of that lineup too, so saving the draft keeps it.
+function draftFollowing(draft: LineupDraft | null, lineupId: string, change: (lineup: Lineup) => Lineup): Partial<LumenState> {
+  if (!draft || draft.lineup.id !== lineupId) return {};
+  const follow = (snapshot: DraftSnapshot): DraftSnapshot => ({ ...snapshot, lineup: change(snapshot.lineup) });
+  return { lineupDraft: { ...follow(draft), past: draft.past.map(follow), future: draft.future.map(follow) } };
+}
+
+// Create/delete a lineup and manage its entries.
 export function useLineupActions(patch: PatchFn<LumenState>) {
+  // Creates a lineup and returns its id.
   const createLineup = useCallback((name: string, songIds: string[]) => {
     const lineup: Lineup = { id: createId("lineup"), name, entries: songIds.map(createEntry) };
     getRepository().upsertLineup(lineup);
     // Not activated here; a lineup becomes the running set when one of its songs is picked.
-    patch((previousState) => ({
-      lineups: [lineup, ...previousState.lineups],
-      lineupModalOpen: false, editingLineupId: null,
-    }));
+    patch((previousState) => ({ lineups: [lineup, ...previousState.lineups] }));
+    return lineup.id;
   }, [patch]);
 
-  // Keeps items and still-selected songs, appends newly selected songs, and drops deselected ones.
-  const updateLineup = useCallback((lineupId: string, name: string, songIds: string[]) => {
+  // Starts an empty lineup named after the coming Sunday and opens it in the builder (on phones, its list).
+  const startNewLineup = useCallback(() => {
+    const lineupId = createId("lineup");
     patch((previousState) => {
-      const targetLineup = previousState.lineups.find((lineup) => lineup.id === lineupId);
-      if (!targetLineup) return { lineupModalOpen: false, editingLineupId: null };
-      const selectedSongIds = new Set(songIds);
-      const keptEntries = targetLineup.entries.filter((entry) => entry.item || selectedSongIds.has(entry.songId));
-      const keptSongIds = new Set(keptEntries.map((entry) => entry.songId));
-      const addedEntries = songIds.filter((songId) => !keptSongIds.has(songId)).map(createEntry);
-      const updatedLineup: Lineup = { ...targetLineup, name, entries: [...keptEntries, ...addedEntries] };
-      return { ...applyLineupChange(previousState, updatedLineup), lineupModalOpen: false, editingLineupId: null };
+      const date = nextServiceDate();
+      const lineup: Lineup = { id: lineupId, name: uniqueServiceName(date, previousState.lineups.map((existing) => existing.name)), entries: [], date };
+      getRepository().upsertLineup(lineup);
+      return {
+        lineups: [lineup, ...previousState.lineups],
+        sidebarTab: "lineups", viewingLineupId: lineupId, lineupBuilderId: lineupId,
+        mediaTabOpen: false, screensTabOpen: false, phonesTabOpen: false, songEditorOpen: false,
+      };
     });
+    return lineupId;
   }, [patch]);
 
   const deleteLineup = useCallback((lineupId: string) => {
@@ -77,7 +89,50 @@ export function useLineupActions(patch: PatchFn<LumenState>) {
     patch((previousState) => {
       const targetLineup = previousState.lineups.find((lineup) => lineup.id === lineupId);
       if (!targetLineup) return {};
-      return applyLineupChange(previousState, { ...targetLineup, entries: updater(targetLineup.entries) });
+      const change = (lineup: Lineup): Lineup => ({ ...lineup, entries: updater(lineup.entries) });
+      return { ...applyLineupChange(previousState, change(targetLineup)), ...draftFollowing(previousState.lineupDraft, lineupId, change) };
+    });
+  }, [patch]);
+
+  // Applies a change to a saved lineup and persists it; nothing happens when the change returns the same lineup.
+  const changeLineup = useCallback((lineupId: string, change: (lineup: Lineup) => Lineup) => {
+    patch((previousState) => {
+      const targetLineup = previousState.lineups.find((lineup) => lineup.id === lineupId);
+      if (!targetLineup) return {};
+      const changed = change(targetLineup);
+      if (changed === targetLineup) return {};
+      return { ...applyLineupChange(previousState, changed), ...draftFollowing(previousState.lineupDraft, lineupId, change) };
+    });
+  }, [patch]);
+
+  // Moves entries, kept in their order, to sit before another entry (the end when null).
+  const moveLineupEntries = useCallback((lineupId: string, entryIds: string[], beforeEntryId: string | null) => {
+    changeLineup(lineupId, (lineup) => moveEntries(lineup, entryIds, beforeEntryId));
+  }, [changeLineup]);
+
+  const removeLineupEntries = useCallback((lineupId: string, entryIds: string[]) => {
+    changeLineup(lineupId, (lineup) => removeEntries(lineup, entryIds));
+  }, [changeLineup]);
+
+  // Saves the lineup builder's draft, with the slide backgrounds of entries it copied from another lineup.
+  // Writes the builder's draft of a lineup as it is when the change runs, so edits queued just before are kept, and drops the draft.
+  const saveLineupDraft = useCallback((lineupId: string) => {
+    patch((previousState) => {
+      const pending = previousState.lineupDraft?.lineup.id === lineupId ? previousState.lineupDraft : null;
+      if (!pending) return {};
+      if (!previousState.lineups.some((lineup) => lineup.id === lineupId)) return { lineupDraft: null };
+      const draft = pending.lineup;
+      const entryLooks: EntryLooks = pending.looks;
+      const lineupChange = applyLineupChange(previousState, draft);
+      const lineupSongLooks = lineupChange.lineupSongLooks ?? previousState.lineupSongLooks;
+      const keptLooks = Object.fromEntries(Object.entries(entryLooks).filter(([entryId]) => draft.entries.some((entry) => entry.id === entryId)));
+      return {
+        ...lineupChange,
+        lineupDraft: null,
+        lineupSongLooks: Object.keys(keptLooks).length > 0
+          ? { ...lineupSongLooks, [draft.id]: { ...lineupSongLooks[draft.id], ...keptLooks } }
+          : lineupSongLooks,
+      };
     });
   }, [patch]);
 
@@ -91,22 +146,34 @@ export function useLineupActions(patch: PatchFn<LumenState>) {
     });
   }, [mutateLineupEntries]);
 
-  // Always adds a new entry, so a song can appear in a lineup more than once.
-  const addSongToLineup = useCallback((lineupId: string, songId: string, atIndex?: number) => {
-    const newEntry = createEntry(songId);
+  // Puts an entry at a place in the lineup (the end when not given) and returns its id.
+  const insertEntry = useCallback((lineupId: string, newEntry: LineupEntry, atIndex?: number) => {
     mutateLineupEntries(lineupId, (entries) => {
       const next = entries.slice();
       next.splice(atIndex ?? next.length, 0, newEntry);
       return next;
     });
+    return newEntry.id;
   }, [mutateLineupEntries]);
 
-  // Appends a standby or scripture step; returns the new entry id.
-  const addLineupItem = useCallback((lineupId: string, item: LineupItem) => {
-    const entryId = createId("entry");
-    mutateLineupEntries(lineupId, (entries) => [...entries, { id: entryId, songId: lineupItemSongId(entryId), item }]);
-    return entryId;
-  }, [mutateLineupEntries]);
+  // Always adds a new entry, so a song can appear in a lineup more than once; returns its id.
+  const addSongToLineup = useCallback((lineupId: string, songId: string, atIndex?: number) => (
+    insertEntry(lineupId, songEntry(songId), atIndex)
+  ), [insertEntry]);
+
+  // Adds several songs or sermons together, in order, as one change.
+  const addSongsToLineup = useCallback((lineupId: string, songIds: string[], atIndex?: number) => {
+    changeLineup(lineupId, (lineup) => insertEntries(lineup, songIds.map(songEntry), atIndex));
+  }, [changeLineup]);
+
+  // Adds a standby or scripture step; returns the new entry id.
+  const addLineupItem = useCallback((lineupId: string, item: LineupItem, atIndex?: number) => (
+    insertEntry(lineupId, itemEntry(item), atIndex)
+  ), [insertEntry]);
+
+  const renameLineupHeading = useCallback((lineupId: string, entryId: string, text: string) => {
+    changeLineup(lineupId, (lineup) => renameHeading(lineup, entryId, text));
+  }, [changeLineup]);
 
   const updateLineupItem = useCallback((lineupId: string, entryId: string, item: LineupItem) => {
     mutateLineupEntries(lineupId, (entries) => entries.map((entry) => (entry.id === entryId ? { ...entry, item } : entry)));
@@ -139,21 +206,16 @@ export function useLineupActions(patch: PatchFn<LumenState>) {
         slideNames[change.renameIndex] = change.name.trim().slice(0, 60);
       }
 
-      const updatedLineup: Lineup = {
-        ...targetLineup,
-        entries: targetLineup.entries.map((entry) => (
-          entry.id === entryId
-            ? {
-              ...entry,
-              item: {
-                ...targetEntry.item, type: "standby", slideCount: looks.length,
-                slideNames: slideNames.some(Boolean) ? slideNames : undefined,
-              },
-            }
-            : entry
-        )),
+      const updatedEntry: LineupEntry = {
+        ...targetEntry,
+        item: { ...targetEntry.item, type: "standby", slideCount: looks.length, slideNames: slideNames.some(Boolean) ? slideNames : undefined },
       };
-      const lineupChange = applyLineupChange(previousState, updatedLineup);
+      const withEntry = (lineup: Lineup): Lineup => ({
+        ...lineup, entries: lineup.entries.map((entry) => (entry.id === entryId ? updatedEntry : entry)),
+      });
+      const lineupChange = {
+        ...applyLineupChange(previousState, withEntry(targetLineup)), ...draftFollowing(previousState.lineupDraft, lineupId, withEntry),
+      };
       const lineupSongLooks = lineupChange.lineupSongLooks ?? previousState.lineupSongLooks;
       const showingThisItem = previousState.liveEntryId === entryId;
       return {
@@ -186,13 +248,14 @@ export function useLineupActions(patch: PatchFn<LumenState>) {
     patch((previousState) => {
       const targetLineup = previousState.lineups.find((lineup) => lineup.id === lineupId);
       if (!targetLineup) return {};
-      return applyLineupChange(previousState, { ...targetLineup, name });
+      const change = (lineup: Lineup): Lineup => ({ ...lineup, name });
+      return { ...applyLineupChange(previousState, change(targetLineup)), ...draftFollowing(previousState.lineupDraft, lineupId, change) };
     });
   }, [patch]);
 
   return {
-    createLineup, updateLineup, deleteLineup, reorderLineupSongs,
-    addSongToLineup, addLineupItem, updateLineupItem, removeSongFromLineup, renameLineup,
+    createLineup, startNewLineup, deleteLineup, reorderLineupSongs, moveLineupEntries, removeLineupEntries, saveLineupDraft,
+    addSongToLineup, addSongsToLineup, addLineupItem, renameLineupHeading, updateLineupItem, removeSongFromLineup, renameLineup,
     addStandbySlide, removeStandbySlide, renameStandbySlide,
   };
 }

@@ -273,11 +273,6 @@
     renderLive();
     renderListsLiveMarkers();
     renderPreview();
-    elements.modeHint.textContent = !presentingNow()
-      ? "Not presenting — Show gets a song or verse ready on the laptop; it appears when the operator presses Present."
-      : session.holdMode
-      ? "Paused — Prev, Next, Blank and Black are off, and Get ready only holds a slide, song or verse. Tap Resume to show it."
-      : "Live — tap a song, lineup item or verse to preview it, then Show puts it on screen. Tap Pause to hold the screen.";
   }
 
   // ---- Preview: a tapped song, lineup item or verse shows its slides; Show puts it on screen ----
@@ -1300,6 +1295,17 @@
 
   const NOTES_SIZES = [13, 15, 17, 20, 24, 28, 32];
   const NOTES_SIZE_KEY = "lumen-remote-notes-size";
+  const CONTROLS_HIDDEN_KEY = "lumen-remote-controls-hidden";
+
+  // Folds the bottom controls down to their Show controls bar, to give the page more room; the phone remembers it.
+  function setControlsHidden(hidden, remember = true) {
+    elements.controls.classList.toggle("collapsed", hidden);
+    elements.controlsToggle.setAttribute("aria-expanded", String(!hidden));
+    elements.controlsToggle.setAttribute("aria-label", hidden ? "Show the controls" : "Hide the controls");
+    elements.controlsToggleLabel.textContent = hidden ? "Show controls" : "Hide controls";
+    if (!remember) return;
+    try { window.localStorage.setItem(CONTROLS_HIDDEN_KEY, hidden ? "1" : "0"); } catch { /* storage unavailable */ }
+  }
   const DEFAULT_SCREEN_ASPECT = 16 / 9;
 
   const presenter = {
@@ -2004,6 +2010,8 @@
     field.addEventListener("input", saveDraft);
   }
   restoreDraft();
+  elements.controlsToggle.addEventListener("click", () => setControlsHidden(!elements.controls.classList.contains("collapsed")));
+  try { setControlsHidden(window.localStorage.getItem(CONTROLS_HIDDEN_KEY) === "1", false); } catch { /* storage unavailable */ }
   elements.songSearch.addEventListener("input", () => { session.songQuery = elements.songSearch.value; renderSongs(); });
 
   document.addEventListener("visibilitychange", () => {

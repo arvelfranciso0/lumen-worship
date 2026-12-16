@@ -17,7 +17,7 @@ export function switchSermonTemplate(lumen: UseLumen, editor: SermonEditor, temp
   lumen.patch({ sermonSlideIndex: 0 });
 }
 
-// The Templates tab, shown until a slide is changed: picking a template replaces the whole sermon with it.
+// The Templates tab, shown until a slide is changed: picking a template replaces the whole sermon with it and opens Home.
 export function SermonTemplatesTab({ lumen, editor, templateId }: { lumen: UseLumen; editor: SermonEditor; templateId?: string }) {
   return (
     <div className="flex-1 min-h-0 overflow-y-auto">
@@ -33,7 +33,10 @@ export function SermonTemplatesTab({ lumen, editor, templateId }: { lumen: UseLu
           display={editor.display}
           activeId={templateId ?? "blank"}
           useLabel="Switch to this template"
-          onPick={(pickedId) => switchSermonTemplate(lumen, editor, pickedId)}
+          onPick={(pickedId) => {
+            switchSermonTemplate(lumen, editor, pickedId);
+            lumen.patch({ sermonRibbonTab: "home" });
+          }}
         />
       </div>
     </div>

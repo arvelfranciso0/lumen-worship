@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { memo, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { cx } from "../cx";
 import type { CharStyle, SlideAnimation, SlideTextBox } from "../data";
 import {
@@ -11,6 +11,7 @@ import { LINE_BREAK, lineStarts, listMarkers, ownStyleAt, paragraphsOf, segments
 import { boxCharStyle, boxTextCss, fontClassOfStyle, MARKER_CLASS, paragraphCss, runCss, textFlowCss } from "./richTextCss";
 import { hasShape } from "../sermons/slideShapes";
 import { shapeTextPadding, SlideImageView, SlideShapeLayer, SlideTableView, VERTICAL_ALIGNMENT } from "./SlideShapeLayer";
+import { useShrinkToFit } from "./useShrinkToFit";
 
 // A designed slide's text boxes, sized in container-query units so they scale with whatever box holds them.
 // revealStep shows the slide after that many Next presses; leave it out to show every word.
@@ -67,6 +68,10 @@ export const SlideTextBoxView = memo(function SlideTextBoxView({ box, state, pla
     if (!playKey) return;
     for (const animation of textRef.current?.getAnimations() ?? []) { animation.cancel(); animation.play(); }
   }, [playKey]);
+  const fitFrameRef = useRef<HTMLDivElement>(null);
+  const fitContentRef = useRef<HTMLDivElement>(null);
+  const writtenText = !box.image && !box.table;
+  useShrinkToFit(fitFrameRef, fitContentRef, box, writtenText);
   const shaped = hasShape(box);
   return (
     <div
@@ -84,13 +89,14 @@ export const SlideTextBoxView = memo(function SlideTextBoxView({ box, state, pla
         {shaped && <SlideShapeLayer box={box} />}
         {box.image ? <SlideImageView box={box} schedule={mediaScheduleOf(state?.box)} /> : box.table ? <SlideTableView box={box} /> : (
           <div
+            ref={fitFrameRef}
             className={cx(
               "absolute inset-0 flex flex-col whitespace-pre-wrap wrap-break-word",
               unitsMove ? "overflow-visible" : "overflow-hidden"
             )}
             style={{ ...shapeTextPadding(box), justifyContent: VERTICAL_ALIGNMENT[box.verticalAlign ?? "middle"] }}
           >
-            <BoxText box={box} state={state} />
+            <BoxText box={box} state={state} contentRef={fitContentRef} />
           </div>
         )}
       </div>
@@ -101,7 +107,7 @@ export const SlideTextBoxView = memo(function SlideTextBoxView({ box, state, pla
 type TextContext = { box: SlideTextBox; base: CharStyle; shadowless: boolean; state?: BoxState; dimmed: boolean };
 
 // The box's lines as paragraphs, with their bullets, and every word in its own formatting.
-function BoxText({ box, state }: { box: SlideTextBox; state?: BoxState }) {
+function BoxText({ box, state, contentRef }: { box: SlideTextBox; state?: BoxState; contentRef?: RefObject<HTMLDivElement | null> }) {
   const layout = useMemo(() => state?.layout ?? textLayout(box.text), [state?.layout, box.text]);
   const formats = paragraphsOf(box);
   const markers = listMarkers(formats);
@@ -109,7 +115,7 @@ function BoxText({ box, state }: { box: SlideTextBox; state?: BoxState }) {
   const starts = lineStarts(box.text);
   const shadowless = hasShape(box);
   return (
-    <div style={textFlowCss(box)}>
+    <div ref={contentRef} style={textFlowCss(box)}>
       {layout.lines.map((tokens, lineIndex) => {
         const lineState = state?.lines[lineIndex];
         const context: TextContext = { box, base, shadowless, state, dimmed: !!(state?.box.recolor || lineState?.recolor) };

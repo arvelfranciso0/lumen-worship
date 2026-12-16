@@ -7,6 +7,7 @@ import { currentUndoTarget } from "../workspace/undoTarget";
 import type { LumenState } from "../lumenState";
 import { resolveEscape } from "./escapeAction";
 import type { PatchFn } from "./useUndoRedoHistory";
+import { toggleBlack, toggleClearBackground, toggleClearText, toggleLogo } from "../presentation/screenClears";
 
 export type KeyboardShortcutHandlers = {
   state: LumenState;
@@ -76,12 +77,12 @@ export function useKeyboardShortcuts({ state, go, patch, startPresenting, stopPr
       }
       if (pressedKey === "ArrowRight" || pressedKey === " " || pressedKey === "PageDown") { keyboardEvent.preventDefault(); go(1); }
       else if (pressedKey === "ArrowLeft" || pressedKey === "PageUp" || pressedKey === "Backspace") { keyboardEvent.preventDefault(); go(-1); }
-      // B toggles Blank, Shift+B toggles Black.
-      else if (keyboardEvent.shiftKey && (pressedKey === "b" || pressedKey === "B")) {
-        patch((previousState) => ({ black: !previousState.black, blank: false }));
-      } else if (pressedKey === "b" || pressedKey === "B") {
-        patch((previousState) => ({ blank: !previousState.blank, black: false }));
-      }
+      // B clears the text, Shift+B blacks out, G clears the background and L shows the logo.
+      else if (isCmdOrCtrl || keyboardEvent.altKey) return;
+      else if (keyboardEvent.shiftKey && (pressedKey === "b" || pressedKey === "B")) patch(toggleBlack);
+      else if (pressedKey === "b" || pressedKey === "B") patch(toggleClearText);
+      else if (pressedKey === "g" || pressedKey === "G") patch(toggleClearBackground);
+      else if ((pressedKey === "l" || pressedKey === "L") && state.logoLookId) patch(toggleLogo);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

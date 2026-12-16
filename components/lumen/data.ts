@@ -322,13 +322,16 @@ export type LineupItem =
 
 export type LineupItemType = LineupItem["type"];
 
-// One slot in a lineup; the same song can fill several entries. Item entries use a synthetic "item:" songId.
-export type LineupEntry = { id: string; songId: string; item?: LineupItem };
+// One slot in a lineup; the same song can fill several entries. Item entries use a synthetic "item:" songId,
+// and a section heading ("Worship") a "heading:" songId that has no slides, so Next passes over it.
+export type LineupEntry = { id: string; songId: string; item?: LineupItem; heading?: string };
 
 export type Lineup = {
   id: string;
   name: string;
   entries: LineupEntry[];
+  // The service it's for (YYYY-MM-DD); unset for lineups made before dates were kept.
+  date?: string;
 };
 
 // A saved sermon in the sermon library; each section is one slide, its note the preacher's speaker notes.
@@ -369,7 +372,6 @@ export type LayoutSizes = {
   previewWidth: number;
   songEditorWidth: number;
   bibleNavHeight: number;
-  lineupEditorWidth: number;
   lineupLibraryHeight: number;
 };
 
@@ -380,7 +382,6 @@ export const DEFAULT_LAYOUT_SIZES: LayoutSizes = {
   previewWidth: 440,
   songEditorWidth: 640,
   bibleNavHeight: 172,
-  lineupEditorWidth: 480,
   lineupLibraryHeight: 240,
 };
 
@@ -395,7 +396,6 @@ export const LAYOUT_SIZE_LIMITS: Record<keyof LayoutSizes, { min: number; max: n
   previewWidth: { min: 300, max: 640 },
   songEditorWidth: { min: 420, max: 1100 },
   bibleNavHeight: { min: 90, max: 600 },
-  lineupEditorWidth: { min: 380, max: 900 },
   lineupLibraryHeight: { min: 100, max: 800 },
 };
 

@@ -28,11 +28,11 @@ function createDb(dbPath) {
 
   function upsertLineup(lineup) {
     db.prepare(
-      `INSERT INTO lineups (id, name, song_ids, entries) VALUES (?, ?, ?, ?)
-       ON CONFLICT(id) DO UPDATE SET name=excluded.name, song_ids=excluded.song_ids, entries=excluded.entries`
+      `INSERT INTO lineups (id, name, song_ids, entries, service_date) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET name=excluded.name, song_ids=excluded.song_ids, entries=excluded.entries, service_date=excluded.service_date`
     ).run(
       // song_ids is still written so an older build can read the lineup.
-      lineup.id, lineup.name, JSON.stringify(lineup.entries.map((entry) => entry.songId)), JSON.stringify(lineup.entries)
+      lineup.id, lineup.name, JSON.stringify(lineup.entries.map((entry) => entry.songId)), JSON.stringify(lineup.entries), lineup.date || null
     );
   }
 

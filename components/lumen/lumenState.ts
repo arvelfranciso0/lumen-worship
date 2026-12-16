@@ -5,8 +5,8 @@ import {
   type LayoutSizes, type LayoutVisibility, type Lineup, type LineupEntry, type LiveHighlightSelection, type LyricFontId,
   type LyricStyle, type Section, type Sermon, type SlideAnimation, type SlideTextBox, type SlideTransition, type Song, type TourMode, type VideoPlayback, type TourSeenFlags,
 } from "./data";
-import { DEFAULT_TRANSITION_MS } from "./hooks/useSlideTransition";
 import type { LineupFileContents } from "./lineups/lineupFile";
+import type { LineupDraft } from "./lineups/lineupEdits";
 import type { SlideGrouping } from "./song/slideGrouping";
 import type { ChordMark } from "./song/chords";
 import type { StageScreen } from "./stage/stageLayout";
@@ -15,6 +15,7 @@ import type { AudienceLayers } from "./electron-bridges/electronDisplay";
 import type { BackgroundFraming } from "./presentation/backgroundFraming";
 import type { SlideTextLayout } from "./presentation/stage";
 import { DEFAULT_BIBLE_DESIGN, type BibleDesign } from "./bible/bibleDesign";
+import type { UserSongTemplate } from "./song/userTemplates";
 import { DEFAULT_REMOTE_PERMISSIONS, type RemotePermission } from "./electron-bridges/electronRemote";
 
 export type Mode = "songs" | "bible" | "lineups";
@@ -66,6 +67,15 @@ export type LumenState = {
   presenting: boolean;
   blank: boolean;
   black: boolean;
+  // Live clears, not persisted: the words stay on a black screen, or the logo replaces the slide.
+  clearBackground: boolean;
+  logo: boolean;
+  // The background the Logo button shows; null until one is picked. Persisted.
+  logoLookId: string | null;
+  // Song designs saved as templates (My templates). Persisted.
+  userSongTemplates: UserSongTemplate[];
+  // When Present last started the show, for the live column's elapsed time; not persisted.
+  presentStartedAt: number | null;
   // How far Next has revealed the live designed slide, keyed by song id and slide index. Not persisted.
   reveal: { key: string; step: number };
   settingsOpen: boolean;
@@ -88,8 +98,10 @@ export type LumenState = {
   uploadOpen: boolean;
   lineups: Lineup[];
   sermons: Sermon[];
-  lineupModalOpen: boolean;
-  editingLineupId: string | null;
+  // The lineup open in the lineup builder, which takes over the sidebar and slides on the Lineups tab; not persisted.
+  lineupBuilderId: string | null;
+  // The builder's unsaved edits to that lineup, written only on Save; memory only.
+  lineupDraft: LineupDraft | null;
   // Which lineup's detail view (Sidebar's LineupDetail) is currently open; not persisted.
   viewingLineupId: string | null;
   layoutSizes: LayoutSizes;
@@ -121,8 +133,6 @@ export type LumenState = {
   showChords: boolean;
   // Operator-window zoom factor from Settings "Interface size"; desktop app only.
   uiScale: number;
-  transitionType: "cut" | "fade" | "slide" | "zoom" | "push";
-  transitionDurationMs: number;
   operatorNotes: string;
   tourSeen: TourSeenFlags;
   deletedLookIds: string[];
@@ -225,21 +235,22 @@ export const UNDO_STACK_CAP = 50;
 export const HISTORY_TRACKED_KEYS: (keyof LumenState)[] = [
   "songOverrides", "songMetaOverrides", "setEntries", "setName", "lyricStyle",
   "bibleHighlights", "favs", "lineups", "lineupSongLooks",
-  "customSongs", "sermons", "font", "scale", "transitionType", "transitionDurationMs",
+  "customSongs", "sermons", "font", "scale",
   "backgroundFraming", "backgroundDim", "bibleDesign",
 ];
 
 export const INITIAL_STATE: LumenState = {
   query: "", chip: "All", sort: "Recent", songId: "s3", idx: 2,
   favs: { s1: true, s3: true, s6: true },
-  look: "aurora", bibleLookId: null, bibleDesign: DEFAULT_BIBLE_DESIGN, scale: 1, presenting: false, blank: false, black: false, reveal: { key: "", step: 0 },
+  look: "aurora", bibleLookId: null, bibleDesign: DEFAULT_BIBLE_DESIGN, scale: 1, presenting: false, blank: false, black: false,
+  clearBackground: false, logo: false, logoLookId: null, userSongTemplates: [], presentStartedAt: null, reveal: { key: "", step: 0 },
   settingsOpen: false, font: DEFAULT_LYRIC_FONT, theme: null,
   mode: "songs", book: "Genesis", chapter: 1, trans: DEFAULT_TRANSLATION,
   setEntries: ["s1", "s3", "s4", "s6"].map((songId) => ({ id: "entry-" + songId, songId })), liveEntryId: null, liveLineupId: null,
   setName: "Set 1", activeLineupId: null,
   songOverrides: {}, lyricsEditorOpen: false,
   customSongs: [], uploadOpen: false,
-  lineups: [], sermons: [], lineupModalOpen: false, editingLineupId: null, viewingLineupId: null,
+  lineups: [], sermons: [], lineupBuilderId: null, lineupDraft: null, viewingLineupId: null,
   layoutSizes: DEFAULT_LAYOUT_SIZES, layoutVisibility: DEFAULT_LAYOUT_VISIBILITY,
   customBackgrounds: [],
   downloadedTranslations: [],
@@ -250,7 +261,6 @@ export const INITIAL_STATE: LumenState = {
   hasSeenOnboarding: false,
 
   performanceMode: false, showChords: false, uiScale: 1,
-  transitionType: "cut", transitionDurationMs: DEFAULT_TRANSITION_MS,
   operatorNotes: "",
   tourSeen: TOUR_SEEN_DEFAULT, deletedLookIds: [], backgroundFraming: {}, backgroundDim: {},
   songMetaOverrides: {},

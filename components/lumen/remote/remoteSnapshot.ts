@@ -122,7 +122,7 @@ export function buildRemoteLineupList(lineups: Lineup[], findSong: (songId: stri
   return lineups.map((lineup) => ({
     id: lineup.id,
     name: lineup.name,
-    entries: lineup.entries.map((entry) => ({
+    entries: lineup.entries.filter((entry) => typeof entry.heading !== "string").map((entry) => ({
       id: entry.id,
       title: findSong(entry.songId)?.title ?? "Missing song",
       kind: entry.item?.type ?? "song",

@@ -10,8 +10,10 @@ const HOTKEY_GROUPS: { title: string; rows: { label: string; keys: string }[] }[
     rows: [
       { label: "Next / Previous slide", keys: "→ ← · Space · Backspace" },
       { label: "Put the previewed item on screen", keys: "Enter" },
-      { label: "Blank (background only)", keys: "B" },
+      { label: "Clear text (background only)", keys: "B" },
+      { label: "Clear background (words on black)", keys: "G" },
       { label: "Black screen", keys: "Shift+B" },
+      { label: "Logo", keys: "L" },
       { label: "Present / exit", keys: "F5 · Esc" },
     ],
   },

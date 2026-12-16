@@ -287,3 +287,26 @@ test("slide animations survive a lineup file, cleaned", async () => {
   const decoded = await decodeLineupFile(encodeLineupFile(contents));
   assert.deepEqual(decoded.sermons[0].sections[0].animations?.map((item) => [item.id, item.effect, item.sequence]), [["anim-1", "fly", "lineClick"]]);
 });
+
+test("section headings and the service date travel in a lineup file", async () => {
+  const library: LineupLibrary = {
+    ...HOME,
+    lineups: [{
+      id: "lineup-1", name: "Sunday", date: "2026-12-13",
+      entries: [
+        { id: "entry-h", songId: "heading:entry-h", heading: "Worship" },
+        { id: "entry-1", songId: "custom-a" },
+      ],
+    }],
+    looks: {},
+  };
+  const contents = { ...collectLineups(["lineup-1"], library, LOOK_IDS), backgrounds: [] };
+  assert.deepEqual(contents.lineups[0].entries[0], { id: "entry-h", songId: "heading:entry-h", heading: "Worship" });
+  const decoded = await decodeLineupFile(encodeLineupFile(contents));
+  assert.deepEqual(decoded.lineups, contents.lineups);
+  const copy = planLineupImport(decoded, library, { updateSongs: true, replaceLineups: false }).lineups[0];
+  assert.notEqual(copy.entries[0].id, "entry-h");
+  assert.equal(copy.entries[0].songId, "heading:" + copy.entries[0].id);
+  assert.equal(copy.entries[0].heading, "Worship");
+  assert.equal(copy.date, "2026-12-13");
+});

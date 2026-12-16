@@ -21,13 +21,13 @@ export function usePresentationControl(
     if (isPresenting) return;
     if (getElectronDisplay() && !audienceReady) { onNoAudience?.(); return; }
     patch((previousState) => (secondaryDisplayAvailable || getElectronDisplay()
-      ? (previousState.outputEnabled ? {} : { outputEnabled: true })
-      : { presenting: true }));
+      ? (previousState.outputEnabled ? {} : { outputEnabled: true, presentStartedAt: Date.now() })
+      : { presenting: true, presentStartedAt: Date.now() }));
     onLive?.();
   }, [isPresenting, patch, secondaryDisplayAvailable, onLive, audienceReady, onNoAudience]);
 
   const stopPresenting = useCallback(() => {
-    patch({ presenting: false, outputEnabled: false });
+    patch({ presenting: false, outputEnabled: false, presentStartedAt: null });
     onStop?.();
   }, [patch, onStop]);
 

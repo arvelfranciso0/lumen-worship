@@ -8,6 +8,9 @@ function RibbonIcon({ children }: { children: ReactNode }) {
   );
 }
 
+export const SaveTemplateIcon = () => (
+  <RibbonIcon><rect x="3" y="4" width="14" height="10" rx="1.5" /><path d="M7 18h6M19 13v8M15 17h8" /></RibbonIcon>
+);
 export const NewSlideIcon = () => (
   <RibbonIcon><rect x="3" y="5" width="15" height="11" rx="1.5" /><path d="M19 15v6M16 18h6" /></RibbonIcon>
 );

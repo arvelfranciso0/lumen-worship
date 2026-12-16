@@ -38,15 +38,18 @@ import { useStageLayoutHistory } from "./hooks/useStageLayoutHistory";
 import { usePresentStageScreens } from "./hooks/usePresentStageScreens";
 import { usePersistedData } from "./hooks/usePersistedData";
 import { useBibleCache } from "./hooks/useBibleCache";
+import { DEFAULT_TRANSITION } from "./hooks/useSlideTransition";
 import { useBiblePassage } from "./hooks/useBiblePassage";
 import { useBibleImport } from "./hooks/useBibleImport";
 import { useLayoutPanels } from "./hooks/useLayoutPanels";
 import { useBackgroundLibrary } from "./hooks/useBackgroundLibrary";
 import { useLineupActions } from "./hooks/useLineupActions";
+import { draftHasChanges } from "./lineups/lineupEdits";
 import { useLineupTransfer } from "./hooks/useLineupTransfer";
 import { useSongActions } from "./hooks/useSongActions";
 import { useSermonActions } from "./hooks/useSermonActions";
 import { useSermonTransfer } from "./hooks/useSermonTransfer";
+import { useSongTemplates } from "./hooks/useSongTemplates";
 import { useSlideEditing } from "./hooks/useSlideEditing";
 import { useLiveHighlighting } from "./hooks/useLiveHighlighting";
 import { useOutputWindow } from "./hooks/useOutputWindow";
@@ -240,8 +243,8 @@ export function useLumen(props: LumenProps = {}) {
   );
 
   const {
-    createLineup, updateLineup, deleteLineup, reorderLineupSongs, addSongToLineup, addLineupItem, updateLineupItem,
-    removeSongFromLineup, renameLineup, addStandbySlide, removeStandbySlide, renameStandbySlide,
+    createLineup, startNewLineup: startNewLineupNow, deleteLineup, reorderLineupSongs, moveLineupEntries, removeLineupEntries, saveLineupDraft, addSongToLineup, addSongsToLineup, addLineupItem,
+    renameLineupHeading, updateLineupItem, removeSongFromLineup, renameLineup, addStandbySlide, removeStandbySlide, renameStandbySlide,
   } = useLineupActions(patch);
 
   const { lineupLibrary, collectForExport, exportLineups, openLineupImport, importLineups } = useLineupTransfer(
@@ -267,6 +270,7 @@ export function useLumen(props: LumenProps = {}) {
   }, [state.customBackgrounds, state.sermons, undoSnapshots, state.customSongs, state.songOverrides, state.lineupSongLooks, state.look, deleteBackground]);
   const { saveSermon, saveSermonSections, renameSermon, deleteSermon } = useSermonActions(patch, state.sermons, deleteUnusedSlidePages);
   const { exportSermon, readSermonFile, importSermon } = useSermonTransfer(state, patch, saveSermon);
+  const songTemplates = useSongTemplates(state, patch);
 
   // Highlighting marks the live slide, so it saves into the live song.
   const { saveLyrics: saveLiveLyrics } = useSlideEditing(song, songBaseSections, patch, lineupScope, saveSermonSections);
@@ -278,6 +282,22 @@ export function useLumen(props: LumenProps = {}) {
   const closeConfirm = useCallback(() => {
     patch({ confirmDialog: null });
   }, [patch]);
+
+  // A new lineup opens in the builder, so unsaved builder changes to another lineup are saved first, if the operator agrees.
+  const startNewLineup = useCallback(() => {
+    const pending = state.lineupDraft;
+    if (!pending || !draftHasChanges(pending, state.lineups)) {
+      startNewLineupNow();
+      return;
+    }
+    const savedName = state.lineups.find((lineup) => lineup.id === pending.lineup.id)?.name ?? "this lineup";
+    askConfirm({
+      title: "Save your changes to " + savedName + "?",
+      body: "The lineup builder has changes that aren't saved. Save them before starting a new lineup, or cancel to go back to them.",
+      confirmLabel: "Save and continue",
+      onConfirm: () => { saveLineupDraft(pending.lineup.id); startNewLineupNow(); },
+    });
+  }, [state.lineupDraft, state.lineups, startNewLineupNow, askConfirm, saveLineupDraft]);
 
   const slides = useMemo<Slide[]>(() => {
     if (state.mode === "bible") {
@@ -377,8 +397,8 @@ export function useLumen(props: LumenProps = {}) {
   const revealStep = state.reveal.key === revealKeyOf(state.songId, idx) ? Math.min(state.reveal.step, revealTotal) : 0;
   // How the live slide comes onto the screen: its own transition, or the one chosen for every slide.
   const liveTransition = useMemo(
-    () => cur.transition ?? { type: state.transitionType, durationMs: state.transitionDurationMs },
-    [cur.transition, state.transitionType, state.transitionDurationMs]
+    () => cur.transition ?? DEFAULT_TRANSITION,
+    [cur.transition]
   );
 
   // Audience-facing Bible Compare projection: both translations stacked with a shared caption.
@@ -542,7 +562,15 @@ export function useLumen(props: LumenProps = {}) {
     state.liveEntryId, song.id, sectionCountOf, bibleSlideAt, setSongSlideAt,
   ]);
 
-  const hidden = state.black || state.blank;
+  // The Logo button's background, while it's up and still exists.
+  const logoLook = state.logo && state.logoLookId ? allLooks.find((lookOption) => lookOption.id === state.logoLookId) : undefined;
+  const hidden = state.black || state.blank || !!logoLook;
+  // What the audience screens show behind the words: the logo, or the slide's background unless Clear background is on.
+  const audienceLook = useMemo(() => logoLook ?? slideBackgroundOf(cur, allLooks, look), [logoLook, cur, allLooks, look]);
+  const audienceLayers = useMemo(() => ({
+    ...state.audienceLayers,
+    background: !!logoLook || (state.audienceLayers.background && !state.clearBackground),
+  }), [state.audienceLayers, state.clearBackground, logoLook]);
 
   // Next/Previous stay enabled through the blank overflow position; only disabled once already there.
   const canGoNext = !atEndOverflow;
@@ -596,7 +624,7 @@ export function useLumen(props: LumenProps = {}) {
   // Before Present the stage screens show nothing on screen, like the audience output.
   const { stageState, stageWindows } = useStageScreens({
     state, current: !presentingNow || atStartOverflow || atEndOverflow ? undefined : cur, next: presentingNow ? nxt : undefined,
-    song, bible, reference: ref, findSong, presenting: presentingNow,
+    song, bible, reference: ref, findSong, presenting: presentingNow, wordsHidden: hidden,
   });
 
   const { openStageScreens, closeStageScreens } = usePresentStageScreens({ state, outputStatus, stageWindows });
@@ -645,18 +673,17 @@ export function useLumen(props: LumenProps = {}) {
   useEffect(() => {
     const electronDisplay = getElectronDisplay();
     if (!electronDisplay || (!outputStatus.active && !hasSlideSource)) return;
-    const effectiveLook = slideBackgroundOf(cur, allLooks, look);
     const payload: OutputState = {
       lines: hidden ? [] : cur.lines,
       lineHighlights: cur.lineHighlights,
-      look: effectiveLook, black: state.black, hidden,
+      look: audienceLook, black: state.black, hidden,
       lyricStyle, fontClassName: lyricFamily,
       scale: lyricScale, fit, caption: !hidden ? cur.caption : "",
       slideKey: liveSlideKey(state.mode, song.id, state.book, state.chapter, idx),
       transitionType: liveTransition.type, transitionDurationMs: liveTransition.durationMs, performanceMode: state.performanceMode,
       compare: liveCompare ?? undefined,
-      layers: state.audienceLayers,
-      videoPlayback: cur.videoPlayback,
+      layers: audienceLayers,
+      videoPlayback: logoLook ? undefined : cur.videoPlayback,
       textBoxes: hidden ? undefined : cur.textBoxes,
       animations: cur.animations,
       revealStep,
@@ -665,8 +692,8 @@ export function useLumen(props: LumenProps = {}) {
     };
     electronDisplay.sendState(payload);
   }, [
-    state.audienceLayers,
-    outputStatus.active, hasSlideSource, cur, look, allLooks, state.black, hidden, lyricStyle, lyricFamily, lyricScale, fit,
+    audienceLayers, audienceLook, logoLook,
+    outputStatus.active, hasSlideSource, cur, allLooks, state.black, hidden, lyricStyle, lyricFamily, lyricScale, fit,
     state.mode, bible, state.book, state.chapter, song.id, idx, liveTransition, state.performanceMode,
     liveCompare, revealStep,
   ]);
@@ -687,6 +714,7 @@ export function useLumen(props: LumenProps = {}) {
 
   return {
     state, patch, theme, accent, ref, passage, vnum, vlabel, look, allLooks, pickableLooks, go: navigate, idx, cur, nxt, prv, hidden,
+    audienceLook, audienceLayers, logoShowing: !!logoLook,
     presentSelection,
     list, chipBase, pill, toolBtn, lyricFamily, fit,
     lyricStyle, lyricScale, songStyle, ownSongStyle, defaultSongStyle, defaultLook, defaultLyricFamily,
@@ -696,8 +724,8 @@ export function useLumen(props: LumenProps = {}) {
     viewLyricFamily: fontClassOf(viewDesign.style.font), view, isPreview, browsedBible, goLive, goLiveFromView, pickViewSlide, showLive, liveTarget,
     live: { song, slides, bible, lineupScope },
     saveLyrics, saveEditedLyrics, saveEditedSlides, applyLiveHighlight, removeLiveHighlight, addSong, deleteSong, allSongs, toggleFavorite,
-    createLineup, updateLineup, deleteLineup, reorderLineupSongs,
-    addSongToLineup, addLineupItem, updateLineupItem, removeSongFromLineup, renameLineup, findSong,
+    createLineup, startNewLineup, deleteLineup, reorderLineupSongs, moveLineupEntries, removeLineupEntries, saveLineupDraft,
+    addSongToLineup, addSongsToLineup, addLineupItem, renameLineupHeading, updateLineupItem, removeSongFromLineup, renameLineup, findSong,
     addStandbySlide, removeStandbySlide, renameStandbySlide,
     lineupLibrary, collectForExport, exportLineups, openLineupImport, importLineups,
     adjustLayoutSize, toggleLayoutPanel, resetLayout, addBackground, addSlideDesign, deleteBackground, setBackgroundFraming, previewBackgroundFraming,
@@ -708,6 +736,7 @@ export function useLumen(props: LumenProps = {}) {
     undo: activeHistory.undo, redo: activeHistory.redo, canUndo: activeHistory.canUndo, canRedo: activeHistory.canRedo,
     setSongMetaOverride, duplicateSongAsReprise,
     sermonSongs, sermonDefaultLook, sermonTextColor, saveSermon, renameSermon, deleteSermon, exportSermon, readSermonFile, importSermon,
+    ...songTemplates,
     askConfirm, closeConfirm,
     duplicateSlide, mergeSlideWithNext, splitSlide, reorderSlides, setSlideLooks, setSlideNote,
     liveCompare, boundaryNextLabel, boundaryPrevLabel, canGoNext, canGoPrev,

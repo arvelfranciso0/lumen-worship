@@ -58,7 +58,7 @@ export const SONG_TEMPLATES: SongTemplate[] = [
     ["Hive", "hexagons", "teal", "bebas", { scale: 1.2 }],
     ["Tide", "waves", "teal", "poppins", { bold: true }],
     ["Celebrate", "sparkle", "gold", "bebas", { scale: 1.25, tinted: true }],
-    ["Orbit", "orbits", "violet", "inter", { bold: true }],
+    ["Nebula", "orbits", "violet", "inter", { bold: true }],
     ["Mosaic", "glass", "crimson", "impact", { outline: 1.5 }],
     ["Current", "flow", "violet", "poppins", { bold: true }],
     ["Rise", "embers", "crimson", "bebas", { scale: 1.2 }],

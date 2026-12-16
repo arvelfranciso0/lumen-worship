@@ -26,7 +26,7 @@ export function SongList({ lumen }: { lumen: UseLumen }) {
         </div>
         <div className="flex gap-1">
           <InteractiveButton
-            onClick={() => patch({ lineupModalOpen: true, editingLineupId: null })}
+            onClick={lumen.startNewLineup}
             title="New lineup"
             aria-label="New lineup"
             className={HEADER_ICON_BUTTON_CLASS}

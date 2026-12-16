@@ -2,6 +2,8 @@ import type { LineupEntry, LineupItem, Section, Song } from "../data";
 import { parseBibleQuery, resolveBibleQueryTarget } from "../bible/bibleSearch.ts";
 
 const LINEUP_ITEM_PREFIX = "item:";
+const LINEUP_HEADING_PREFIX = "heading:";
+export const LINEUP_HEADING_MAX_LENGTH = 60;
 
 export const LINEUP_ITEM_TYPES: { type: LineupItem["type"]; label: string; description: string }[] = [
   { type: "standby", label: "Standby", description: "Background only, no text" },
@@ -14,6 +16,15 @@ export function lineupItemSongId(entryId: string): string {
 
 export function isLineupItemSongId(songId: string): boolean {
   return songId.startsWith(LINEUP_ITEM_PREFIX);
+}
+
+export function lineupHeadingSongId(entryId: string): string {
+  return LINEUP_HEADING_PREFIX + entryId;
+}
+
+// A section heading in a lineup ("Worship", "Word"): a label in the running order with nothing to show.
+export function isLineupHeading(entry: LineupEntry): entry is LineupEntry & { heading: string } {
+  return typeof entry.heading === "string";
 }
 
 // Items of a type that no longer exists (e.g. a removed one saved earlier) show as an empty slide.
@@ -54,6 +65,31 @@ export function lineupItemSong(entry: LineupEntry & { item: LineupItem }): Song 
 }
 
 type ScriptureBook = { name: string; chapters: { number: number; verses: { number: number; text: string; endNumber?: number }[] }[] };
+
+type ScriptureItem = Extract<LineupItem, { type: "scripture" }>;
+
+// Keeps only the picked verses (in passage order) and names them, e.g. "John 1:5-7, 9".
+export function pickedScripture(item: ScriptureItem, pickedLabels: string[]): ScriptureItem {
+  const pickedIndexes = item.verses.flatMap((verse, verseIndex) => (pickedLabels.includes(verse.label) ? [verseIndex] : []));
+  if (pickedIndexes.length === 0 || pickedIndexes.length === item.verses.length) return item;
+  const runs: number[][] = [];
+  for (const verseIndex of pickedIndexes) {
+    const lastRun = runs[runs.length - 1];
+    if (lastRun && lastRun[lastRun.length - 1] === verseIndex - 1) lastRun.push(verseIndex);
+    else runs.push([verseIndex]);
+  }
+  const runLabel = (run: number[]) => {
+    const first = item.verses[run[0]].label;
+    const last = item.verses[run[run.length - 1]].label;
+    return first === last ? first : first.split("-")[0] + "-" + last.split("-").pop();
+  };
+  const chapterReference = item.reference.split(":")[0];
+  return {
+    ...item,
+    reference: chapterReference + ":" + runs.map(runLabel).join(", "),
+    verses: pickedIndexes.map((verseIndex) => item.verses[verseIndex]),
+  };
+}
 
 // Resolves a typed reference ("John 3:16-18") against the loaded translation into a scripture item.
 export function buildScriptureItem(

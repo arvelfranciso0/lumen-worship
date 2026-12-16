@@ -127,24 +127,19 @@ describe("songs tour", () => {
 });
 
 describe("lineups tour", () => {
-  test("opens the dialog, walks it, and comes back out", () => {
+  test("points at New lineup, then Present, without opening anything", () => {
     assert.deepEqual(
       tourStepsFor("lineups", EMPTY_LIBRARY).map((step) => [step.target, stepSurface(step)]),
       [
         ["lineup-new", "page"],
-        ["lineup-name", "lineupModal"],
-        ["lineup-search", "lineupModal"],
-        ["lineup-songs", "lineupModal"],
-        ["lineup-upload", "lineupModal"],
-        ["lineup-create", "lineupModal"],
         ["present", "page"],
       ]
     );
   });
 
   test("has one total the counter can report throughout", () => {
-    assert.equal(tourStepsFor("lineups", EMPTY_LIBRARY).length, 7);
-    assert.equal(tourStepsFor("lineups", WITH_TRANSLATION).length, 7);
+    assert.equal(tourStepsFor("lineups", EMPTY_LIBRARY).length, 2);
+    assert.equal(tourStepsFor("lineups", WITH_TRANSLATION).length, 2);
   });
 });
 

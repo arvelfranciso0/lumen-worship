@@ -3,17 +3,22 @@
 import { useState } from "react";
 import { cx } from "../../cx";
 import type { SlideTransition } from "../../data";
-import { clampTransitionDurationMs, MAX_TRANSITION_MS, MIN_TRANSITION_MS, type TransitionType } from "../../hooks/useSlideTransition";
-import { TRANSITIONS } from "../../presentation/TransitionDropdown";
+import { clampTransitionDurationMs, DEFAULT_TRANSITION, MAX_TRANSITION_MS, MIN_TRANSITION_MS, type TransitionType } from "../../hooks/useSlideTransition";
+import { TRANSITIONS } from "../../presentation/transitions";
 import type { SermonEditor } from "../useSermonEditor";
-import type { UseLumen } from "../../useLumen";
-import { RibbonButton, RibbonGroup, RibbonNumber, RibbonStack } from "../../workspace/RibbonParts";
+import { RibbonButton, RibbonGallery, RibbonGroup, RibbonNumber, RibbonStack } from "../../workspace/RibbonParts";
 import { ApplyAllIcon, PreviewIcon } from "../../workspace/ribbonIcons";
 
 const PREVIEW_PAUSE_MS = 900;
 
-function TransitionTile({ label, title, animation, active, durationMs, onPick }: {
+// Transition tiles per row in the gallery, and in its More panel.
+const GALLERY_COLUMNS = 6;
+const MORE_COLUMNS = 5;
+
+function TransitionTile({ label, title, animation, active, durationMs, onPick, inGallery = false }: {
   label: string; title?: string; animation: string | null; active: boolean; durationMs: number; onPick: () => void;
+  // A gallery tile is one fixed-height row that snaps into place as the gallery pages.
+  inGallery?: boolean;
 }) {
   const [hovered, setHovered] = useState(false);
   const animating = !!animation && (active || hovered);
@@ -25,7 +30,8 @@ function TransitionTile({ label, title, animation, active, durationMs, onPick }:
       onMouseLeave={() => setHovered(false)}
       aria-pressed={active}
       className={cx(
-        "flex-none h-full w-15 flex flex-col items-center justify-center gap-1 border cursor-pointer text-[11px]",
+        "flex-none w-15 flex flex-col items-center justify-center gap-1 border cursor-pointer text-[11px]",
+        inGallery ? "h-[51px] snap-start" : "h-full",
         active ? "border-accent bg-accent-soft text-accent font-semibold" : "border-transparent bg-transparent text-text hover:bg-raise"
       )}
     >
@@ -44,11 +50,10 @@ function TransitionTile({ label, title, animation, active, durationMs, onPick }:
 }
 
 // Transitions: how this slide comes onto the screen, its speed, and giving every slide the same one.
-export function TransitionsTab({ lumen, editor }: { lumen: UseLumen; editor: SermonEditor }) {
-  const { state } = lumen;
+export function TransitionsTab({ editor }: { editor: SermonEditor }) {
   const own = editor.section?.transition;
-  const effective: SlideTransition = own ?? { type: state.transitionType, durationMs: state.transitionDurationMs };
-  const defaultLabel = TRANSITIONS.find((transition) => transition.id === state.transitionType)?.label ?? "Cut";
+  const effective: SlideTransition = own ?? DEFAULT_TRANSITION;
+  const defaultLabel = TRANSITIONS.find((transition) => transition.id === DEFAULT_TRANSITION.type)?.label ?? "Cut";
 
   const setTransition = (transition: SlideTransition | undefined) => {
     editor.updateSection((previous) => {
@@ -60,7 +65,7 @@ export function TransitionsTab({ lumen, editor }: { lumen: UseLumen; editor: Ser
     if (transition && transition.type !== "cut") requestAnimationFrame(editor.previewTransition);
   };
 
-  const pick = (type: TransitionType) => setTransition({ type, durationMs: own?.durationMs ?? state.transitionDurationMs });
+  const pick = (type: TransitionType) => setTransition({ type, durationMs: own?.durationMs ?? DEFAULT_TRANSITION.durationMs });
 
   const applyToAll = () => editor.updateSlides((previous) => previous.map((slide) => {
     const next = { ...slide.section };
@@ -89,19 +94,44 @@ export function TransitionsTab({ lumen, editor }: { lumen: UseLumen; editor: Ser
             title={"The transition chosen for songs too (" + defaultLabel + ")"}
             animation={null}
             active={!own}
-            durationMs={state.transitionDurationMs}
+            durationMs={DEFAULT_TRANSITION.durationMs}
             onPick={() => setTransition(undefined)}
           />
-          {TRANSITIONS.map((transition) => (
-            <TransitionTile
-              key={transition.id}
-              label={transition.label}
-              animation={transition.id === "cut" ? null : transition.animation}
-              active={own?.type === transition.id}
-              durationMs={effective.durationMs}
-              onPick={() => pick(transition.id)}
-            />
-          ))}
+          <RibbonGallery
+            label="Transitions"
+            columns={GALLERY_COLUMNS}
+            activeIndex={own ? TRANSITIONS.findIndex((transition) => transition.id === own.type) : -1}
+            tall
+            more={{
+              content: (close) => (
+                <div className="grid gap-0.5 p-1.5" style={{ gridTemplateColumns: "repeat(" + MORE_COLUMNS + ", auto)" }}>
+                  {TRANSITIONS.map((transition) => (
+                    <TransitionTile
+                      key={transition.id}
+                      label={transition.label}
+                      animation={transition.id === "cut" ? null : transition.animation}
+                      active={own?.type === transition.id}
+                      durationMs={effective.durationMs}
+                      onPick={() => { pick(transition.id); close(); }}
+                      inGallery
+                    />
+                  ))}
+                </div>
+              ),
+            }}
+          >
+            {TRANSITIONS.map((transition) => (
+              <TransitionTile
+                key={transition.id}
+                label={transition.label}
+                animation={transition.id === "cut" ? null : transition.animation}
+                active={own?.type === transition.id}
+                durationMs={effective.durationMs}
+                onPick={() => pick(transition.id)}
+                inGallery
+              />
+            ))}
+          </RibbonGallery>
         </div>
       </RibbonGroup>
 

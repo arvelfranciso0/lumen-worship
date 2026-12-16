@@ -189,6 +189,34 @@ export function ScreenBlackIcon({ className }: IconProps) {
   );
 }
 
+export function ClearTextIcon({ className }: IconProps) {
+  return (
+    <IconFrame className={className}>
+      <path d="M5 6V4.5h14V6M12 4.5V19M9 19h6" />
+      <path d="M4 20 20 4" />
+    </IconFrame>
+  );
+}
+
+export function ClearBackgroundIcon({ className }: IconProps) {
+  return (
+    <IconFrame className={className}>
+      <rect x="3" y="4.5" width="18" height="15" />
+      <path d="m3 16 5-5 4 4 3-3 6 6" />
+      <path d="M3 21 21 3" />
+    </IconFrame>
+  );
+}
+
+export function LogoIcon({ className }: IconProps) {
+  return (
+    <IconFrame className={className}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 6.5v11M8 10h8" />
+    </IconFrame>
+  );
+}
+
 export function NewLineupIcon({ className }: IconProps) {
   return (
     <IconFrame className={className}>

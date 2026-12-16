@@ -39,10 +39,9 @@ export function useTourStepNavigation(lumen: UseLumen) {
 
   // Which dialog/surface is currently on screen.
   const currentSurface: TourSurface =
-    state.lineupModalOpen && !state.editingLineupId ? "lineupModal"
-      : state.bibleTranslationsPanelOpen ? "bibleTranslations"
-        : state.songEditorOpen ? "songEditor"
-          : "page";
+    state.bibleTranslationsPanelOpen ? "bibleTranslations"
+      : state.songEditorOpen ? "songEditor"
+        : "page";
 
   const steps = activeSteps;
   const step = steps ? steps[state.tourStep] : null;
@@ -63,10 +62,6 @@ export function useTourStepNavigation(lumen: UseLumen) {
   // Open/close patches for each surface, keyed by tour surface.
   const surfacePatch: Record<TourSurface, { open: Partial<typeof state>; close: Partial<typeof state> }> = {
     page: { open: {}, close: {} },
-    lineupModal: {
-      open: { lineupModalOpen: true, editingLineupId: null },
-      close: { lineupModalOpen: false, editingLineupId: null },
-    },
     bibleTranslations: {
       open: { bibleTranslationsPanelOpen: true },
       close: { bibleTranslationsPanelOpen: false },

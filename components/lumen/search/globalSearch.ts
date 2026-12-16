@@ -95,7 +95,8 @@ export function searchAll(query: string, index: SearchIndex): SearchResult[] {
 
   for (const lineup of index.lineups) {
     if (lineup.name.toLowerCase().includes(q)) {
-      results.push({ kind: "lineup", id: lineup.id, title: lineup.name, subtitle: lineup.entries.length === 1 ? "1 song" : lineup.entries.length + " songs" });
+      const itemCount = lineup.entries.filter((entry) => typeof entry.heading !== "string").length;
+      results.push({ kind: "lineup", id: lineup.id, title: lineup.name, subtitle: itemCount === 1 ? "1 item" : itemCount + " items" });
     }
   }
 

@@ -8,7 +8,7 @@ export type TourContext = {
 };
 
 // Where a step's target element lives; the tour opens the surface to step onto it and closes it to step off.
-export type TourSurface = "page" | "bibleTranslations" | "songEditor" | "lineupModal";
+export type TourSurface = "page" | "bibleTranslations" | "songEditor";
 
 // A single step in a tour sequence.
 export type TourStep = {
@@ -103,14 +103,9 @@ const ALL_STEPS: Record<TourMode, TourStep[]> = {
   lineups: [
     {
       target: "lineup-new",
-      title: "Group songs into a lineup",
-      body: "Create a lineup for a service or event, then pick the songs that belong in it. Next opens the dialog.",
+      title: "Build a lineup",
+      body: "New lineup starts one named after the coming Sunday and opens the builder: your songs, sermons and Bible readings on the left, the running order on the right. Click to add, drag to place, and add headings like “Worship” or “Word”. It saves as you go.",
     },
-    { target: "lineup-name", surface: "lineupModal", title: "Name the lineup", body: "Give it something you'll recognise mid-service — “Sunday AM”, “Youth Night”, “Christmas Eve”." },
-    { target: "lineup-search", surface: "lineupModal", title: "Find songs fast", body: "Filter the list below by title, artist or tag. It only narrows what's shown — anything already ticked stays selected." },
-    { target: "lineup-songs", surface: "lineupModal", title: "Tick the songs you need", body: "Each tick adds that song to the lineup, and the counter above keeps track. You can reorder them afterwards by dragging." },
-    { target: "lineup-upload", surface: "lineupModal", title: "Song not in the list?", body: "Upload it here without leaving this dialog — it lands in your library and can be ticked straight away." },
-    { target: "lineup-create", surface: "lineupModal", title: "Create the lineup", body: "Saves it to the Lineups tab. Nothing is final: songs can be added, removed or reordered any time after." },
     { target: "present", title: "Go live", body: "Activate a lineup, pick a song, and hit Present (or F5) to send it to the audience display." },
   ],
 };

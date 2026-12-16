@@ -14,7 +14,7 @@ import { isPageOf, slideLookOf } from "../SlidePicture";
 import type { SermonEditor } from "../useSermonEditor";
 import type { UseLumen } from "../../useLumen";
 import { MENU_ITEM_CLASS, RibbonButton, RibbonGallery, RibbonGroup, RibbonMenu, RibbonNumber, RibbonStack } from "../../workspace/RibbonParts";
-import { BackgroundStylesIcon, ShapeEffectsIcon, ThemeColorsIcon, ThemeFontsIcon, ThemeIcon } from "../../workspace/ribbonIcons";
+import { BackgroundStylesIcon, SaveTemplateIcon, ShapeEffectsIcon, ThemeColorsIcon, ThemeFontsIcon, ThemeIcon } from "../../workspace/ribbonIcons";
 import { BackgroundTile } from "../../workspace/BackgroundTile";
 import { ThemeTile } from "../../workspace/ThemeTile";
 import { MENU_HEADING_CLASS } from "./DrawingGroup";
@@ -39,6 +39,8 @@ export type ThemeChoice = {
   isPage: (lookId: string) => boolean;
   // A song's own design, which holds its font and background; unset in sermons.
   song?: { style: SongStyle; setStyle: (style: SongStyle) => void };
+  // Saves the song's design as one of the user's templates; unset (or disabled with Lumen's design) hides or greys the button.
+  saveTemplate?: { onClick: () => void; disabled: boolean };
 };
 
 
@@ -305,6 +307,21 @@ export function DesignTab({ lumen, editor, themes, slideSize = true }: {
             </div>
             <span className="text-[10.5px] text-faint whitespace-nowrap">For imported pages</span>
           </RibbonStack>
+        </RibbonGroup>
+      )}
+
+      {themes.saveTemplate && (
+        <RibbonGroup label="Template">
+          <RibbonButton
+            large
+            icon={<SaveTemplateIcon />}
+            label="Save as Template"
+            disabled={themes.saveTemplate.disabled}
+            title={themes.saveTemplate.disabled
+              ? "This song uses Lumen's design. Pick a theme or template, or give every slide a background, first."
+              : "Save this song's background and lyric font, size and style as one of your templates"}
+            onClick={themes.saveTemplate.onClick}
+          />
         </RibbonGroup>
       )}
     </>

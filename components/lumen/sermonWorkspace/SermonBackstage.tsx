@@ -15,6 +15,7 @@ import { SermonGrid, SermonMoreButton, TemplateGallery, sermonMenuOnRightClick, 
 import { SlidePicture, useSermonDisplay } from "./SlidePicture";
 import type { SermonEditor } from "./useSermonEditor";
 import { LiveBadge } from "../ui/LiveBadge";
+import { NameDialog } from "../workspace/NameDialog";
 import type { UseLumen } from "../useLumen";
 
 type BackstagePage = "home" | "new" | "open" | "info" | "export";
@@ -50,47 +51,6 @@ function SermonNameField({ editor }: { editor: SermonEditor }) {
         className="h-10 px-3 border border-border bg-panel2 text-text text-[16px] font-semibold outline-none hover:border-border2 focus:border-accent"
       />
     </label>
-  );
-}
-
-// Asks for a sermon's new name; an empty or unchanged name renames nothing.
-function RenameSermonDialog({ name, onRename, onCancel }: { name: string; onRename: (title: string) => void; onCancel: () => void }) {
-  const [draft, setDraft] = useState(name);
-  const submit = () => {
-    const trimmed = draft.trim();
-    if (trimmed && trimmed !== name) onRename(trimmed); else onCancel();
-  };
-  return (
-    <div
-      className="fixed inset-0 z-160 bg-[rgba(6,6,8,.6)] backdrop-blur-[4px] flex items-center justify-center p-6"
-      onPointerDown={(pointerEvent) => { if (pointerEvent.target === pointerEvent.currentTarget) onCancel(); }}
-      onKeyDown={(keyEvent) => { keyEvent.stopPropagation(); if (keyEvent.key === "Escape") onCancel(); }}
-    >
-      <form
-        role="dialog"
-        aria-label="Rename sermon"
-        onSubmit={(submitEvent) => { submitEvent.preventDefault(); submit(); }}
-        className="w-full max-w-[400px] border border-border2 bg-panel shadow-app p-5 flex flex-col gap-3 animate-[fadeUp_.18s_ease_both]"
-      >
-        <div className="text-[15px] font-semibold tracking-[-0.02em]">Rename sermon</div>
-        <input
-          autoFocus
-          value={draft}
-          onFocus={(focusEvent) => focusEvent.currentTarget.select()}
-          onChange={(changeEvent) => setDraft(changeEvent.target.value)}
-          aria-label="Sermon name"
-          className="h-9 px-2.5 border border-border bg-panel2 text-text text-[13px] outline-none focus:border-accent"
-        />
-        <div className="flex justify-end gap-2 pt-1">
-          <button type="button" onClick={onCancel} className="h-9 px-3.5 border border-border bg-panel text-[13px] text-muted cursor-pointer hover:text-text">
-            Cancel
-          </button>
-          <button type="submit" className="h-9 px-4 border-none bg-accent text-white text-[13px] font-semibold cursor-pointer">
-            Rename
-          </button>
-        </div>
-      </form>
-    </div>
   );
 }
 
@@ -381,10 +341,13 @@ export function SermonBackstage({ lumen, sermonDocument }: { lumen: UseLumen; se
         />
       )}
       {renamingId && renaming !== null && (
-        <RenameSermonDialog
+        <NameDialog
+          title="Rename sermon"
+          fieldLabel="Sermon name"
+          submitLabel="Rename"
           name={renaming}
           onCancel={() => setRenamingId(null)}
-          onRename={(title) => { renameSermon(renamingId, title); setRenamingId(null); }}
+          onSubmit={(title) => { renameSermon(renamingId, title); setRenamingId(null); }}
         />
       )}
       {importFlow.element}
