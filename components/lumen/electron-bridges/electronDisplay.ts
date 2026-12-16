@@ -2,6 +2,7 @@ import type { Ink } from "../presentation/InkLayer";
 import type { SlideMedia } from "../presentation/slideImages";
 import type { VideoCommand, VideoStatus } from "../presentation/audienceVideos";
 import type { SlideTextLayout } from "../presentation/stage";
+import type { TransitionType } from "../hooks/useSlideTransition";
 import type { HighlightRange, LookOption, LyricStyle, SlideAnimation, SlideTextBox, VideoPlayback } from "../data";
 
 export type DisplayInfo = {
@@ -40,7 +41,7 @@ export type OutputState = {
   caption: string;
   // Changes once per live-slide change; used to key the content wrapper for transitions.
   slideKey: string;
-  transitionType: "cut" | "fade" | "slide" | "zoom" | "push";
+  transitionType: TransitionType;
   transitionDurationMs: number;
   performanceMode: boolean;
   // Set when Bible Compare is active: both translations' wording of the current verse.

@@ -2,7 +2,7 @@ import type { LineupEntry } from "../data";
 import type { Slide } from "../lumenState";
 import { transposeChord, type ChordMark } from "../song/chords.ts";
 import { transposeKey } from "../song/transpose.ts";
-import { lineupItemTitle } from "../song/lineupItems.ts";
+import { isLineupHeading, lineupItemTitle } from "../song/lineupItems.ts";
 import type { StageTimer } from "./stageTimer.ts";
 
 export type StageLine = { text: string; chords: ChordMark[] };
@@ -44,7 +44,7 @@ export function nextEntryTitle(
 ): string {
   if (!liveEntryId) return "";
   const liveIndex = entries.findIndex((entry) => entry.id === liveEntryId);
-  const nextEntry = liveIndex >= 0 ? entries[liveIndex + 1] : undefined;
+  const nextEntry = liveIndex >= 0 ? entries.slice(liveIndex + 1).find((entry) => !isLineupHeading(entry)) : undefined;
   if (!nextEntry) return "";
   return nextEntry.item ? lineupItemTitle(nextEntry.item) : titleOfSong(nextEntry.songId) ?? "";
 }

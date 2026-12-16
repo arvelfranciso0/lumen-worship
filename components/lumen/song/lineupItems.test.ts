@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  buildScriptureItem, isLineupItemSongId, standbySlideCount, lineupItemSections, lineupItemSong, lineupItemSongId, lineupItemTitle,
+  buildScriptureItem, isLineupItemSongId, pickedScripture, standbySlideCount, lineupItemSections, lineupItemSong, lineupItemSongId, lineupItemTitle,
 } from "./lineupItems.ts";
 
 const BOOKS = [
@@ -58,4 +58,15 @@ test("item song carries the item's slides and title", () => {
   assert.equal(song.id, "item:entry-9");
   assert.equal(song.title, "Standby");
   assert.equal(song.sections.length, 1);
+});
+
+test("picked verses keep passage order and name their runs", () => {
+  const built = buildScriptureItem(BOOKS, "John 3", "KJV");
+  assert.ok("item" in built && built.item.type === "scripture");
+  const item = built.item;
+  const picked = pickedScripture(item, ["19", "15", "16", "18"]);
+  assert.equal(picked.reference, "John 3:15-16, 18-19");
+  assert.deepEqual(picked.verses.map((verse) => verse.label), ["15", "16", "18", "19"]);
+  assert.equal(pickedScripture(item, ["17"]).reference, "John 3:17");
+  assert.equal(pickedScripture(item, []), item);
 });

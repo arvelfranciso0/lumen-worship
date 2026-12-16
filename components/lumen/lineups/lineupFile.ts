@@ -3,13 +3,14 @@ import type {
 } from "../data";
 import type { BackgroundFraming } from "../presentation/backgroundFraming";
 import type { ChordMark } from "../song/chords";
-import { lineupItemSongId } from "../song/lineupItems.ts";
+import { LINEUP_HEADING_MAX_LENGTH, lineupHeadingSongId, lineupItemSongId } from "../song/lineupItems.ts";
 import { isSermonSongId } from "../sermons/sermons.ts";
 import { isTextAnimation } from "../sermons/slideDesign.ts";
 import { cleanAnimations } from "../sermons/slideAnimation.ts";
 import { SHAPES } from "../sermons/slideShapes.ts";
 import { cleanParagraphs, cleanRuns } from "../sermons/richText.ts";
 import { cleanSongStyle } from "../song/songStyle.ts";
+import { TRANSITION_TYPES } from "../hooks/useSlideTransition.ts";
 
 // A .lumen file: 8-byte marker, 4-byte manifest length, JSON manifest, then each background's bytes in manifest order.
 export const LINEUP_FILE_EXTENSION = ".lumen";
@@ -328,12 +329,10 @@ function cleanSection(value: unknown): Section {
   };
 }
 
-const TRANSITION_TYPES: SlideTransition["type"][] = ["cut", "fade", "slide", "zoom", "push"];
-
 function cleanTransition(value: unknown): { transition?: SlideTransition } {
   const record = asRecord(value);
   const type = record.type as SlideTransition["type"];
-  if (!TRANSITION_TYPES.includes(type)) return {};
+  if (!(TRANSITION_TYPES as readonly string[]).includes(type)) return {};
   return { transition: { type, durationMs: Math.round(Math.min(2000, Math.max(80, asNumber(record.durationMs, 375)))) } };
 }
 
@@ -391,6 +390,9 @@ function cleanEntry(value: unknown): LineupEntry[] {
   const id = asId(record.id);
   if (!id) return [];
   if (record.item) return [{ id, songId: lineupItemSongId(id), item: cleanItem(record.item) }];
+  if (typeof record.heading === "string") {
+    return [{ id, songId: lineupHeadingSongId(id), heading: asText(record.heading).slice(0, LINEUP_HEADING_MAX_LENGTH) || "Section" }];
+  }
   const songId = asId(record.songId);
   return songId ? [{ id, songId }] : [];
 }
@@ -398,7 +400,11 @@ function cleanEntry(value: unknown): LineupEntry[] {
 function cleanLineup(value: unknown): Lineup[] {
   const record = asRecord(value);
   const id = asId(record.id);
-  return id ? [{ id, name: asText(record.name) || "Untitled lineup", entries: asArray(record.entries).flatMap(cleanEntry) }] : [];
+  const date = asText(record.date);
+  return id ? [{
+    id, name: asText(record.name) || "Untitled lineup", entries: asArray(record.entries).flatMap(cleanEntry),
+    ...(/^\d{4}-\d{2}-\d{2}$/.test(date) ? { date } : {}),
+  }] : [];
 }
 
 function cleanLooks(rawLooks: Record<string, unknown>, lineups: Lineup[]): LineupLooks {

@@ -1,7 +1,7 @@
 import type { Lineup, Section, Sermon, Song } from "../data";
 // Plain CJS module shared with the Electron main process.
 import { createId } from "../../../electron/lineupEntries.js";
-import { lineupItemSections, lineupItemSongId } from "../song/lineupItems.ts";
+import { isLineupHeading, lineupHeadingSongId, lineupItemSections, lineupItemSongId } from "../song/lineupItems.ts";
 import { matchSectionsByLabel } from "../song/sectionMatching.ts";
 import type { LineupFileBackground, LineupFileContents, LineupLooks } from "./lineupFile.ts";
 
@@ -33,7 +33,7 @@ export function collectLineups(
   const lineups = library.lineups.filter((lineup) => lineupIds.includes(lineup.id)).map((lineup) => {
     const lineupLooks: LineupLooks[string] = {};
     // Leaves out songs and sermons that were deleted from the library.
-    const entries = lineup.entries.filter((entry) => entry.item || songsById.has(entry.songId) || sermonsById.has(entry.songId));
+    const entries = lineup.entries.filter((entry) => entry.item || isLineupHeading(entry) || songsById.has(entry.songId) || sermonsById.has(entry.songId));
     for (const entry of entries) {
       const song = songsById.get(entry.songId);
       const sermon = sermonsById.get(entry.songId);
@@ -179,11 +179,13 @@ export function planLineupImport(
     const entries = lineup.entries.map((entry) => {
       const entryId = keepBoth ? createId("entry") : entry.id;
       lineupLooks[entryId] = contents.looks[lineup.id]?.[entry.id] ?? [];
-      const songId = entry.item ? lineupItemSongId(entryId) : summary.matchedSongIds.get(entry.songId) ?? entry.songId;
+      const songId = entry.item ? lineupItemSongId(entryId)
+        : isLineupHeading(entry) ? lineupHeadingSongId(entryId)
+          : summary.matchedSongIds.get(entry.songId) ?? entry.songId;
       return { ...entry, id: entryId, songId };
     });
     looks[lineupId] = lineupLooks;
-    return { id: lineupId, name: keepBoth ? lineup.name + " (imported)" : lineup.name, entries };
+    return { id: lineupId, name: keepBoth ? lineup.name + " (imported)" : lineup.name, entries, ...(lineup.date ? { date: lineup.date } : {}) };
   });
 
   // A new song also needs its edits saved when a deleted song left old edits under the same id.

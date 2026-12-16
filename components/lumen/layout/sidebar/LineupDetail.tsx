@@ -1,17 +1,22 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type DragEvent, type KeyboardEvent } from "react";
 import { cx } from "../../cx";
 import { InteractiveButton, InteractiveInput } from "../../ui/Interactive";
 import { ResizeHandle } from "../ResizeHandle";
 import { LineupStatusButtons } from "./LineupStatusButtons";
 import { ToolbarDropdown } from "../../ui/ToolbarDropdown";
 import { BibleTabIcon, EditIcon, ScreenBlankIcon, SermonsTabIcon } from "../../ui/icons";
-import { LINEUP_ITEM_TYPES } from "../../song/lineupItems";
+import { isLineupHeading, LINEUP_ITEM_TYPES } from "../../song/lineupItems";
+import { lineupCountLabel } from "../../lineups/lineupCounts";
+import { LineupHeadingRow } from "../../lineups/LineupHeadingRow";
+import { draftHasChanges } from "../../lineups/lineupEdits";
+import { PickedBar } from "../../lineups/PickedBar";
+import { useEntrySelection } from "../../lineups/useEntrySelection";
 import { isSermonSongId } from "../../sermons/sermons";
 import { LiveBadge } from "../../ui/LiveBadge";
 import { previewPatch, sameTarget } from "../../song/liveView";
-import type { Lineup, LineupItemType } from "../../data";
+import type { Lineup, LineupEntry, LineupItemType } from "../../data";
 import type { UseLumen } from "../../useLumen";
 
 const LINEUP_ITEM_ICONS: Record<LineupItemType, (props: { className?: string }) => React.ReactNode> = {
@@ -19,24 +24,41 @@ const LINEUP_ITEM_ICONS: Record<LineupItemType, (props: { className?: string }) 
   scripture: BibleTabIcon,
 };
 
+// The icon beside a lineup entry: its item type's, a sermon's, or none for a song.
+export function lineupEntryIcon(entry: LineupEntry) {
+  return entry.item ? LINEUP_ITEM_ICONS[entry.item.type] ?? ScreenBlankIcon : isSermonSongId(entry.songId) ? SermonsTabIcon : null;
+}
+
+// Draws a lineup entry's icon, or nothing for a song.
+export function LineupEntryIcon({ entry, className }: { entry: LineupEntry; className?: string }) {
+  if (entry.item?.type === "scripture") return <BibleTabIcon className={className} />;
+  if (entry.item) return <ScreenBlankIcon className={className} />;
+  return isSermonSongId(entry.songId) ? <SermonsTabIcon className={className} /> : null;
+}
+
 // Editable view of a lineup's entries (drag-and-drop, remove, add); a song may appear more than once.
 export function LineupDetail({
-  lumen, lineup, onBack,
+  lumen, lineup, onBack, canBuild,
 }: {
   lumen: UseLumen;
   lineup: Lineup;
   onBack: () => void;
+  // Whether the lineup builder can open here (not on phones).
+  canBuild: boolean;
 }) {
   const {
-    state, patch, allSongs, sermonSongs, findSong, lineupScope, reorderLineupSongs, addSongToLineup, addLineupItem, updateLineupItem, removeSongFromLineup,
-    renameLineup, deleteLineup, askConfirm, adjustLayoutSize, bible, isPresenting, liveTarget,
+    state, patch, allSongs, sermonSongs, findSong, lineupScope, moveLineupEntries, removeLineupEntries, addSongsToLineup, addLineupItem, updateLineupItem,
+    removeSongFromLineup, renameLineup, deleteLineup, askConfirm, adjustLayoutSize, bible, isPresenting, liveTarget, renameLineupHeading,
   } = lumen;
+  const [editingHeadingId, setEditingHeadingId] = useState<string | null>(null);
   const [renaming, setRenaming] = useState(false);
   const [nameDraft, setNameDraft] = useState(lineup.name);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [libraryQuery, setLibraryQuery] = useState("");
-  const [draggedLibrarySongId, setDraggedLibrarySongId] = useState<string | null>(null);
-  const [draggedSongIndex, setDraggedSongIndex] = useState<number | null>(null);
+  // The library songs being dragged in: every picked one when a picked one is dragged.
+  const [draggedLibrarySongIds, setDraggedLibrarySongIds] = useState<string[] | null>(null);
+  // The rows being dragged: every picked row when a picked one is dragged.
+  const [draggedEntryIds, setDraggedEntryIds] = useState<string[] | null>(null);
   const [renamingEntryId, setRenamingEntryId] = useState<string | null>(null);
   const [entryNameDraft, setEntryNameDraft] = useState("");
 
@@ -55,17 +77,31 @@ export function LineupDetail({
     const entrySong = findSong(entry.songId);
     return entrySong ? [{ entry, entryIndex, song: entrySong }] : [];
   });
-  // Counts only what the list shows, so an entry whose song was deleted isn't counted.
-  const itemCount = lineupSongs.filter(({ entry }) => entry.item).length;
-  const sermonCount = lineupSongs.filter(({ entry }) => isSermonSongId(entry.songId)).length;
-  const songCount = lineupSongs.length - itemCount - sermonCount;
-  const entryCount = lineupSongs.length;
-  const countLabel = [
-    // "0 songs" only shows when the lineup is empty.
-    ...(songCount > 0 || entryCount === 0 ? [songCount === 1 ? "1 song" : songCount + " songs"] : []),
-    ...(sermonCount > 0 ? [sermonCount === 1 ? "1 sermon" : sermonCount + " sermons"] : []),
-    ...(itemCount > 0 ? [itemCount === 1 ? "1 item" : itemCount + " items"] : []),
-  ].join(" · ");
+  const headingRows = lineup.entries.flatMap((entry, entryIndex) => (isLineupHeading(entry) ? [{ entry, entryIndex }] : []));
+  const entryCount = lineupSongs.length + headingRows.length;
+  const countLabel = lineupCountLabel(lineup.entries, (songId) => !!findSong(songId));
+  // The list in lineup order: songs and items, with the section headings between them.
+  const listRows = [...lineupSongs, ...headingRows.map((row) => ({ ...row, song: undefined }))].sort((first, second) => first.entryIndex - second.entryIndex);
+  const selection = useEntrySelection(listRows.map((row) => row.entry.id));
+  const pickedIds = selection.pickedIds;
+  const unsavedInBuilder = state.lineupDraft?.lineup.id === lineup.id && draftHasChanges(state.lineupDraft, state.lineups);
+
+  // Drag props shared by every row: a picked row drags all picked rows, and a drop lands before the row it's on.
+  const rowDragProps = (entryId: string) => ({
+    onDragStart: () => {
+      if (selection.isPicked(entryId) && pickedIds.length > 1) setDraggedEntryIds(pickedIds);
+      else setDraggedEntryIds([entryId]);
+    },
+    onDragOver: (dragEvent: DragEvent) => dragEvent.preventDefault(),
+    onDrop: (dropEvent: DragEvent) => {
+      dropEvent.stopPropagation();
+      if (draggedEntryIds) moveLineupEntries(lineup.id, draggedEntryIds, entryId);
+      else if (draggedLibrarySongIds) addSongsToLineup(lineup.id, draggedLibrarySongIds, lineup.entries.findIndex((entry) => entry.id === entryId));
+      setDraggedEntryIds(null);
+      setDraggedLibrarySongIds(null);
+    },
+    onDragEnd: () => setDraggedEntryIds(null),
+  });
 
   const addItem = (type: LineupItemType) => {
     if (type === "standby") addLineupItem(lineup.id, { type: "standby" });
@@ -76,6 +112,23 @@ export function LineupDetail({
   const filteredLibrary = libraryQuery.trim()
     ? library.filter((songEntry) => (songEntry.title + " " + songEntry.artist).toLowerCase().includes(libraryQuery.trim().toLowerCase()))
     : library;
+  const librarySelection = useEntrySelection(filteredLibrary.map((librarySong) => librarySong.id));
+  const pickedLibraryIds = librarySelection.pickedIds;
+  // A picked song carries every picked one with it.
+  const libraryGroupOf = (songId: string) => (librarySelection.isPicked(songId) && pickedLibraryIds.length > 1 ? pickedLibraryIds : [songId]);
+  const addPickedLibrary = () => {
+    addSongsToLineup(lineup.id, pickedLibraryIds);
+    librarySelection.clear();
+  };
+  const onLibraryKey = (keyEvent: KeyboardEvent<HTMLDivElement>) => {
+    const { key, ctrlKey, metaKey } = keyEvent;
+    if (key.toLowerCase() === "a" && (ctrlKey || metaKey)) librarySelection.selectAll();
+    else if (key === "Escape" && pickedLibraryIds.length > 0) librarySelection.clear();
+    else if (key === "Enter" && pickedLibraryIds.length > 0) addPickedLibrary();
+    else return;
+    keyEvent.preventDefault();
+    keyEvent.stopPropagation();
+  };
 
   const commitRename = () => {
     const trimmed = nameDraft.trim();
@@ -112,7 +165,7 @@ export function LineupDetail({
           )}
           <div className="text-[11.5px] text-faint mt-0.5">
             {countLabel}
-            {entryCount > 1 && " · drag ⠿ to reorder"}
+            {entryCount > 1 && " · drag ⠿ to reorder, Shift or Ctrl+click picks several"}
           </div>
         </div>
         <LineupStatusButtons
@@ -121,7 +174,20 @@ export function LineupDetail({
         />
       </div>
 
-      <div className="flex-none px-3 pb-2.5">
+      {canBuild && (
+        <div className="flex-none px-3 pb-2">
+          <button
+            onClick={() => patch({ lineupBuilderId: lineup.id })}
+            title="Open this lineup in the builder: your library beside the running order"
+            className="w-full h-8 border border-accent bg-accent-soft text-[12.5px] font-semibold text-text cursor-pointer hover:bg-accent hover:text-white"
+          >
+            Edit in builder{unsavedInBuilder && " · unsaved changes"}
+          </button>
+        </div>
+      )}
+
+      {/* Standby and Bible readings are added in the builder; phones have no builder, so they keep this menu. */}
+      {!canBuild && <div className="flex-none px-3 pb-2.5">
         <ToolbarDropdown label="+ Add item" title="Add a standby screen or scripture" panelClassName="w-56">
           {(close) => LINEUP_ITEM_TYPES.map(({ type, label, description }) => {
             const Icon = LINEUP_ITEM_ICONS[type];
@@ -140,37 +206,67 @@ export function LineupDetail({
             );
           })}
         </ToolbarDropdown>
-      </div>
+      </div>}
 
-      {/* Dropping anywhere in the list, including the empty state, appends the song. */}
+      {pickedIds.length > 1 && (
+        <PickedBar
+          className="mx-2.5 mb-2"
+          count={pickedIds.length}
+          hint="drag one to move them"
+          actionLabel="Remove"
+          danger
+          onAction={() => { removeLineupEntries(lineup.id, pickedIds); selection.clear(); }}
+          onClear={selection.clear}
+        />
+      )}
+
+      {/* Dropping anywhere in the list, including the empty state, appends what's dragged. */}
       <div
-        onDragOver={(dragEvent) => { if (draggedLibrarySongId) dragEvent.preventDefault(); }}
+        onDragOver={(dragEvent) => { if (draggedLibrarySongIds || draggedEntryIds) dragEvent.preventDefault(); }}
         onDrop={() => {
-          if (draggedLibrarySongId) addSongToLineup(lineup.id, draggedLibrarySongId);
-          setDraggedLibrarySongId(null);
+          if (draggedEntryIds) moveLineupEntries(lineup.id, draggedEntryIds, null);
+          else if (draggedLibrarySongIds) addSongsToLineup(lineup.id, draggedLibrarySongIds);
+          setDraggedEntryIds(null);
+          setDraggedLibrarySongIds(null);
         }}
         className="flex-1 min-h-0 overflow-y-auto p-[0_10px_8px]"
       >
-      {lineupSongs.length === 0 ? (
+      {listRows.length === 0 ? (
         <div
           className={cx(
             "flex flex-col items-center gap-2 text-center p-[24px_18px] text-muted border border-dashed",
-            draggedLibrarySongId ? "border-accent bg-accent-soft" : "border-transparent"
+            draggedLibrarySongIds ? "border-accent bg-accent-soft" : "border-transparent"
           )}
         >
           <div className="text-[13px] font-semibold text-text">Nothing in this lineup yet</div>
-          <div className="text-[12px] leading-normal">Drag songs or sermons in from the list below, or use + Add item.</div>
+          <div className="text-[12px] leading-normal">{canBuild ? "Drag songs or sermons in from the list below, or use Edit in builder for Bible readings and Standby." : "Drag songs or sermons in from the list below, or use + Add item."}</div>
         </div>
       ) : (
         <div className="flex flex-col gap-1.5">
-          {lineupSongs.map(({ entry, entryIndex, song: lineupSong }) => {
+          {listRows.map(({ entry, song: lineupSong }) => {
+            if (!lineupSong) {
+              return (
+                <LineupHeadingRow
+                  key={entry.id}
+                  text={entry.heading ?? ""}
+                  editing={editingHeadingId === entry.id}
+                  selected={selection.isPicked(entry.id) && pickedIds.length > 1}
+                  onSelect={(clickEvent) => selection.click(entry.id, clickEvent)}
+                  onEdit={() => setEditingHeadingId(entry.id)}
+                  onRename={(text) => renameLineupHeading(lineup.id, entry.id, text)}
+                  onDoneEditing={() => setEditingHeadingId(null)}
+                  onRemove={() => removeSongFromLineup(lineup.id, entry.id)}
+                  className={cx("mt-1.5", draggedEntryIds?.includes(entry.id) && "opacity-40")}
+                  dragProps={rowDragProps(entry.id)}
+                />
+              );
+            }
             const target = { kind: "song" as const, songId: lineupSong.id, lineupId: lineup.id, entryId: entry.id };
             const on = !bible && lineupScope?.lineupId === lineup.id && lineupScope.entryId === entry.id;
             const live = isPresenting && sameTarget(liveTarget, target);
-            const isDragging = draggedSongIndex === entryIndex;
-            const ItemIcon = entry.item
-              ? LINEUP_ITEM_ICONS[entry.item.type] ?? ScreenBlankIcon
-              : isSermonSongId(entry.songId) ? SermonsTabIcon : null;
+            const isDragging = !!draggedEntryIds?.includes(entry.id);
+            const picked = selection.isPicked(entry.id) && pickedIds.length > 1;
+            const ItemIcon = lineupEntryIcon(entry);
             const itemTypeLabel = entry.item ? LINEUP_ITEM_TYPES.find((option) => option.type === entry.item?.type)?.label ?? "Standby" : "";
             const isEditableItem = entry.item?.type === "scripture";
             const isStandby = entry.item?.type === "standby";
@@ -179,25 +275,17 @@ export function LineupDetail({
               <div
                 key={entry.id}
                 draggable={!isRenaming}
-                onDragStart={() => setDraggedSongIndex(entryIndex)}
-                onDragOver={(dragEvent) => dragEvent.preventDefault()}
-                onDrop={(dropEvent) => {
-                  dropEvent.stopPropagation();
-                  if (draggedSongIndex !== null) {
-                    reorderLineupSongs(lineup.id, draggedSongIndex, entryIndex);
-                  } else if (draggedLibrarySongId) {
-                    addSongToLineup(lineup.id, draggedLibrarySongId, entryIndex);
-                  }
-                  setDraggedSongIndex(null);
-                  setDraggedLibrarySongId(null);
+                {...rowDragProps(entry.id)}
+                // A click previews the entry (putting it on screen makes this lineup the running set); Shift or Ctrl+click only picks.
+                onClick={(clickEvent) => {
+                  if (selection.click(entry.id, clickEvent)) patch((previousState) => previewPatch(previousState, "lineups", target));
                 }}
-                onDragEnd={() => setDraggedSongIndex(null)}
-                // A click previews the entry; putting it on screen makes this lineup the running set.
-                onClick={() => patch((previousState) => previewPatch(previousState, "lineups", target))}
+                onMouseDown={(mouseEvent) => { if (mouseEvent.shiftKey) mouseEvent.preventDefault(); }}
                 title={[lineupSong.title, lineupSong.artist, lineupSong.key && "Key " + lineupSong.key, lineupSong.bpm].filter(Boolean).join(" · ")}
                 className={cx(
                   "flex items-center gap-2 p-[8px_10px] cursor-pointer border select-none",
-                  on ? "border-accent bg-accent-soft shadow-[0_0_0_3px_var(--accent-soft)]" : "border-border bg-panel2 shadow-none",
+                  on ? "border-accent bg-accent-soft shadow-[0_0_0_3px_var(--accent-soft)]"
+                    : picked ? "border-accent bg-accent-soft shadow-none" : "border-border bg-panel2 shadow-none",
                   isDragging && "opacity-40"
                 )}
               >
@@ -284,8 +372,8 @@ export function LineupDetail({
       <div
         onDragOver={(dragEvent) => dragEvent.preventDefault()}
         onDrop={() => {
-          if (draggedLibrarySongId) addSongToLineup(lineup.id, draggedLibrarySongId);
-          setDraggedLibrarySongId(null);
+          if (draggedLibrarySongIds) addSongsToLineup(lineup.id, draggedLibrarySongIds);
+          setDraggedLibrarySongIds(null);
         }}
         className="flex-none p-[0_10px_20px] pt-3"
       >
@@ -310,26 +398,55 @@ export function LineupDetail({
           <div className="flex flex-col gap-1.5 mt-1.5">
             <InteractiveInput
               value={libraryQuery}
-              onChange={(changeEvent) => setLibraryQuery(changeEvent.target.value)}
+              onChange={(changeEvent) => { setLibraryQuery(changeEvent.target.value); librarySelection.clear(); }}
               placeholder="Search songs and sermons"
               className="h-7.5 px-2 border border-border bg-panel2 text-[12px] outline-none"
             />
-            <div className="flex flex-col gap-1 overflow-y-auto" style={{ height: state.layoutSizes.lineupLibraryHeight }}>
+            {pickedLibraryIds.length > 1 && (
+              <PickedBar
+                count={pickedLibraryIds.length}
+                hint="+ or drag one adds them all"
+                actionLabel={"Add " + pickedLibraryIds.length}
+                onAction={addPickedLibrary}
+                onClear={librarySelection.clear}
+              />
+            )}
+            {/* A click picks a song; Shift or Ctrl+click picks several, Ctrl+A all. */}
+            <div
+              role="listbox"
+              aria-label="Songs and sermons"
+              aria-multiselectable
+              tabIndex={0}
+              onKeyDown={onLibraryKey}
+              className="flex flex-col gap-1 overflow-y-auto outline-none"
+              style={{ height: state.layoutSizes.lineupLibraryHeight }}
+            >
               {filteredLibrary.map((songEntry) => (
                 <div
                   key={songEntry.id}
+                  role="option"
+                  aria-selected={librarySelection.isPicked(songEntry.id)}
                   draggable
-                  onDragStart={() => setDraggedLibrarySongId(songEntry.id)}
-                  onDragEnd={() => setDraggedLibrarySongId(null)}
-                  className="flex items-center gap-2 p-[7px_8px] border border-border bg-panel2 cursor-grab active:cursor-grabbing"
+                  onDragStart={() => setDraggedLibrarySongIds(libraryGroupOf(songEntry.id))}
+                  onDragEnd={() => setDraggedLibrarySongIds(null)}
+                  onMouseDown={(mouseEvent) => { if (mouseEvent.shiftKey) mouseEvent.preventDefault(); }}
+                  onClick={(clickEvent) => librarySelection.click(songEntry.id, clickEvent)}
+                  className={cx(
+                    "flex items-center gap-2 p-[7px_8px] border cursor-grab active:cursor-grabbing select-none",
+                    librarySelection.isPicked(songEntry.id) ? "border-accent bg-accent-soft" : "border-border bg-panel2"
+                  )}
                 >
                   {isSermonSongId(songEntry.id) && <SermonsTabIcon className="w-3.5 h-3.5 flex-none text-accent" />}
                   <span className="flex-1 min-w-0 truncate text-[12.5px]">{songEntry.title}</span>
                   <span className="text-[11px] text-muted truncate">{songEntry.artist}</span>
                   <button
-                    onClick={() => addSongToLineup(lineup.id, songEntry.id)}
+                    onClick={(clickEvent) => {
+                      clickEvent.stopPropagation();
+                      addSongsToLineup(lineup.id, libraryGroupOf(songEntry.id));
+                      librarySelection.clear();
+                    }}
                     className="w-6 h-6 -my-1 flex-none flex items-center justify-center border-none bg-transparent p-0 cursor-pointer text-accent text-[20px] leading-none transition-colors hover:text-text"
-                    title="Add to lineup"
+                    title={librarySelection.isPicked(songEntry.id) && pickedLibraryIds.length > 1 ? "Add the " + pickedLibraryIds.length + " picked" : "Add to lineup"}
                   >
                     +
                   </button>

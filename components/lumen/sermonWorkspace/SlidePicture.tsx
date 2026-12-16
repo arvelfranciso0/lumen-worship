@@ -24,11 +24,12 @@ export const isPageOf = (allLooks: LookOption[]) => (lookId: string) => {
 
 // How sermon slides are drawn: black or white by theme, the default lyric style, and text that contrasts with it.
 export function useSermonDisplay(lumen: UseLumen): SlideDisplay {
-  const { sermonDefaultLook, defaultSongStyle, defaultLyricFamily, sermonTextColor, allLooks } = lumen;
+  const { sermonDefaultLook, defaultSongStyle, defaultLyricFamily, sermonTextColor, allLooks, outputAspectRatio } = lumen;
   return useMemo(() => ({
     defaultLook: sermonDefaultLook, lyricStyle: defaultSongStyle.lyricStyle, fontClassName: defaultLyricFamily,
-    scale: defaultSongStyle.scale, textColor: sermonTextColor, adaptTextToTheme: true, canPresent: true, isPage: isPageOf(allLooks),
-  }), [sermonDefaultLook, defaultSongStyle, defaultLyricFamily, sermonTextColor, allLooks]);
+    scale: defaultSongStyle.scale, aspectRatio: outputAspectRatio, textColor: sermonTextColor, adaptTextToTheme: true, canPresent: true,
+    isPage: isPageOf(allLooks),
+  }), [sermonDefaultLook, defaultSongStyle, defaultLyricFamily, sermonTextColor, allLooks, outputAspectRatio]);
 }
 
 // The slide as drawn, with text swapped to contrast with the theme's default background where the display asks for it.

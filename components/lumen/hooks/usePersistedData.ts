@@ -11,7 +11,6 @@ import { withNewRemotePermissions } from "../electron-bridges/electronRemote";
 import { resolveTourSeenOnHydrate, type LumenState } from "../lumenState";
 import { migrateOutputDisplayId } from "../screens/presentPlan";
 import { unusedSlideDesignIds } from "../sermons/slideMedia";
-import { speedPctToDurationMs } from "./useSlideTransition";
 import type { PatchFn } from "./useUndoRedoHistory";
 
 // Loads persisted data on mount and keeps it saved back on every relevant state change.
@@ -69,10 +68,6 @@ export function usePersistedData(state: LumenState, patch: PatchFn<LumenState>, 
         ...(data.prefs.outputDisplayIds === undefined ? { outputDisplayIds: migrateOutputDisplayId(data.prefs.outputDisplayId) } : {}),
         // Migrates the legacy hasSeenOnboarding flag into per-mode tourSeen, once.
         ...(data.prefs.tourSeen ? {} : { tourSeen: resolveTourSeenOnHydrate(data.prefs.hasSeenOnboarding ?? false) }),
-        // Converts a legacy percentage-based transition speed into a duration.
-        ...(data.prefs.transitionDurationMs === undefined && data.prefs.transitionSpeedPct !== undefined
-          ? { transitionDurationMs: speedPctToDurationMs(data.prefs.transitionSpeedPct) }
-          : {}),
         // Lands on the most recently imported translation at Genesis 1.
         ...(downloadedTranslations.length > 0
           ? { trans: downloadedTranslations[0].code, book: "Genesis", chapter: 1, idx: 0 }
@@ -104,15 +99,14 @@ export function usePersistedData(state: LumenState, patch: PatchFn<LumenState>, 
     const savePrefs = () => {
       pendingPrefsSaveRef.current = null;
       getRepository().setPrefs({
-        favs: state.favs, look: state.look, bibleLookId: state.bibleLookId, bibleDesign: state.bibleDesign, scale: state.scale, theme: state.theme,
+        favs: state.favs, look: state.look, bibleLookId: state.bibleLookId, logoLookId: state.logoLookId, bibleDesign: state.bibleDesign, scale: state.scale, theme: state.theme,
         font: state.font, setEntries: state.setEntries, setName: state.setName,
         layoutSizes: state.layoutSizes, layoutVisibility: state.layoutVisibility, lyricStyle: state.lyricStyle,
         // outputEnabled is not persisted; only the chosen monitors are saved.
         bibleHighlights: state.bibleHighlights, outputDisplayIds: state.outputDisplayIds, audienceLayers: state.audienceLayers, audienceName: state.audienceName,
         autoUpdateEnabled: state.autoUpdateEnabled, betaUpdatesEnabled: state.betaUpdatesEnabled, hasSeenOnboarding: state.hasSeenOnboarding,
         remotePermissions: state.remotePermissions, remotePermissionsVersion: 2,
-        performanceMode: state.performanceMode, showChords: state.showChords, stageScreens: state.stageScreens, uiScale: state.uiScale, transitionType: state.transitionType,
-        transitionDurationMs: state.transitionDurationMs,
+        performanceMode: state.performanceMode, showChords: state.showChords, stageScreens: state.stageScreens, uiScale: state.uiScale,
         operatorNotes: state.operatorNotes, tourSeen: state.tourSeen,
         deletedLookIds: state.deletedLookIds, backgroundFraming: state.backgroundFraming, backgroundDim: state.backgroundDim,
         lineupSongLooks: state.lineupSongLooks,
@@ -123,10 +117,10 @@ export function usePersistedData(state: LumenState, patch: PatchFn<LumenState>, 
     return () => clearTimeout(persistTimeout);
   }, [
     prefsLoaded, patch,
-    state.favs, state.look, state.bibleLookId, state.bibleDesign, state.scale, state.theme, state.font, state.setEntries, state.setName,
+    state.favs, state.look, state.bibleLookId, state.logoLookId, state.bibleDesign, state.scale, state.theme, state.font, state.setEntries, state.setName,
     state.layoutSizes, state.layoutVisibility, state.lyricStyle, state.bibleHighlights,
     state.outputDisplayIds, state.audienceLayers, state.audienceName, state.autoUpdateEnabled, state.betaUpdatesEnabled, state.hasSeenOnboarding, state.remotePermissions,
-    state.performanceMode, state.showChords, state.stageScreens, state.uiScale, state.transitionType, state.transitionDurationMs,
+    state.performanceMode, state.showChords, state.stageScreens, state.uiScale,
     state.operatorNotes, state.tourSeen, state.deletedLookIds, state.backgroundFraming, state.backgroundDim, state.lineupSongLooks,
   ]);
 

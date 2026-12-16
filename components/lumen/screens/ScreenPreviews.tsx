@@ -26,8 +26,8 @@ export function AudiencePreview({ lumen, children, showIdle = false, seeThrough 
 }) {
   const { cur, state, hidden, lyricFamily } = lumen;
   const outputAspectRatio = aspectRatio ?? lumen.outputAspectRatio;
-  const curLook = liveLookOf(lumen);
-  const layers = state.audienceLayers;
+  const curLook = lumen.audienceLook;
+  const layers = lumen.audienceLayers;
   if (!lumen.isPresenting && !showIdle) {
     return (
       <div

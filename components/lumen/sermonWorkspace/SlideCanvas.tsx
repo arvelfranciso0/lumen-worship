@@ -6,15 +6,16 @@ import type { CharStyle, SlideTextBox } from "../data";
 import { LookBackground } from "../presentation/LookBackground";
 import { SlideStage } from "../presentation/SlideStage";
 import { SlideTextBoxes, SlideTextBoxView } from "../presentation/SlideTextBoxes";
+import { useShrinkToFit } from "../presentation/useShrinkToFit";
 import { shapeTextPadding, SlideShapeLayer, VERTICAL_ALIGNMENT } from "../presentation/SlideShapeLayer";
 import {
   clearTableCells, fitTableRows, insertTableRow, mergeTableCells, resizeTrack, tableMinSize, tableTrackMinimum, trackShares,
 } from "../sermons/slideTables";
 import { hasShape, isLineShape } from "../sermons/slideShapes";
-import { useSlideTransition } from "../hooks/useSlideTransition";
+import { DEFAULT_TRANSITION, useSlideTransition } from "../hooks/useSlideTransition";
 import { moveElement } from "../stage/stageLayout";
 import { boxOnDefaultBackground, PLAIN_TEXT_AREA, resizeBoxFrom, type BoxEdges } from "../sermons/slideDesign";
-import { fitForLines, lyricStyleOn, STAGE_FONT_SIZE_RATIO } from "../presentation/stage";
+import { lyricStyleOn } from "../presentation/stage";
 import { snapBox, type GapArrow, type GuideLine, type GuideRect } from "../sermons/slideGuides";
 import { boundsOf, groupIdOf, groupMemberIds, scaleIntoBounds, selectedGroupId } from "../sermons/slideGroups";
 import { stepLabels } from "./animationParts";
@@ -29,7 +30,7 @@ import {
   columnContentWidths, rowContentHeights, TableEditor, tableCellAtPoint, TableEraserLines, TablePen, TableTrackHandles,
 } from "./SlideTableEditor";
 import { shownSection, slideLookOf } from "./SlidePicture";
-import type { SermonEditor } from "./useSermonEditor";
+import { plainFontSizeOf, type SermonEditor } from "./useSermonEditor";
 import { VideoBoxPlayer } from "./VideoBoxPlayer";
 import type { UseLumen } from "../useLumen";
 
@@ -153,6 +154,8 @@ function BoxTextEditor({ box, range, pendingStyle, onChange, onRange, onDone, on
   const base = boxCharStyle(box);
   const shadowless = hasShape(box);
   const value = useMemo(() => ({ text: box.text, runs: box.runs, paragraphs: box.paragraphs }), [box.text, box.runs, box.paragraphs]);
+  const frameRef = useRef<HTMLDivElement>(null);
+  useShrinkToFit(frameRef, editableRef, box);
 
   useLayoutEffect(() => {
     const element = editableRef.current;
@@ -184,6 +187,7 @@ function BoxTextEditor({ box, range, pendingStyle, onChange, onRange, onDone, on
 
   return (
     <div
+      ref={frameRef}
       onPointerDown={caretFromEmptySpace}
       className={cx("absolute inset-0 flex flex-col leading-[1.15] cursor-text", fontClassOfStyle(base))}
       style={{ ...boxTextCss(base, shadowless), ...shapeTextPadding(box), justifyContent: VERTICAL_ALIGNMENT[box.verticalAlign ?? "middle"] }}
@@ -242,13 +246,13 @@ export function SlideCanvas({ lumen, editor, showStepBadges }: { lumen: UseLumen
     section, designed, boxes, selectedBoxId, selectedBoxIds, selectedBoxes, editingBoxId, preview, timeline, animations,
     painterSourceId, transitionRun, info,
   } = editor;
-  const { state, outputAspectRatio } = lumen;
+  const { outputAspectRatio } = lumen;
   const { display } = editor;
   const lyricFamily = display.fontClassName;
   const slideRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<Drag | null>(null);
   const labels = useMemo(() => stepLabels(timeline), [timeline]);
-  const transition = section?.transition ?? { type: state.transitionType, durationMs: state.transitionDurationMs };
+  const transition = section?.transition ?? DEFAULT_TRANSITION;
   const transitionStyle = useSlideTransition(transition.type, transition.durationMs, false);
   const [menu, setMenu] = useState<CanvasMenu | null>(null);
   const [guides, setGuides] = useState<{ lines: GuideLine[]; gaps: GapArrow[] } | null>(null);
@@ -259,10 +263,7 @@ export function SlideCanvas({ lumen, editor, showStepBadges }: { lumen: UseLumen
   const plainDragRef = useRef<PlainDrag | null>(null);
   // When the plain text was last pressed, to tell a double press.
   const lastPlainPressRef = useRef(0);
-  // Plain lyrics' size in slide-height units, so a box made from them looks the same.
-  const plainFontSize = section
-    ? round2(STAGE_FONT_SIZE_RATIO * display.scale * fitForLines(section.lines) * outputAspectRatio)
-    : undefined;
+  const plainFontSize = section ? plainFontSizeOf(section, display) : undefined;
 
   // Esc puts the pen or Eraser away.
   const toolOn = !!editor.tableTool;

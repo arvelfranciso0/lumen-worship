@@ -7,11 +7,18 @@ import { ImportIcon, NewLineupIcon } from "../../ui/icons";
 import { LineupStatusButtons } from "./LineupStatusButtons";
 import type { Lineup } from "../../data";
 import type { UseLumen } from "../../useLumen";
+import { dateOfIso, serviceNameOf } from "../../lineups/lineupNames";
+
+// The date of a lineup whose name isn't already that date ("Thu, Dec 24"), else nothing.
+function dateNote(lineup: Lineup): string {
+  if (!lineup.date || lineup.name.startsWith(serviceNameOf(lineup.date))) return "";
+  return dateOfIso(lineup.date)?.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) ?? "";
+}
 
 // Lineup list view: create, import, export, delete, or open a lineup's detail.
 export function LineupList({ lumen }: { lumen: UseLumen }) {
-  const { state, patch, findSong, deleteLineup, askConfirm, openLineupImport } = lumen;
-  // Entries whose song was deleted aren't shown in the lineup, so they aren't counted either.
+  const { state, patch, findSong, deleteLineup, askConfirm, openLineupImport, startNewLineup } = lumen;
+  // Entries whose song was deleted, and headings, aren't counted.
   const shownCount = (lineup: Lineup) => lineup.entries.filter((entry) => findSong(entry.songId)).length;
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -44,7 +51,7 @@ export function LineupList({ lumen }: { lumen: UseLumen }) {
           </InteractiveButton>
           <InteractiveButton
             data-tour="lineup-new"
-            onClick={() => patch({ lineupModalOpen: true, editingLineupId: null })}
+            onClick={startNewLineup}
             title="New lineup"
             aria-label="New lineup"
             className="w-7 h-7 flex items-center justify-center border-none bg-transparent p-0 cursor-pointer text-accent transition-colors hover:text-text"
@@ -72,7 +79,7 @@ export function LineupList({ lumen }: { lumen: UseLumen }) {
                   {lineup.name}
                 </div>
                 <div className="text-[12px] text-muted mt-0.5">
-                  {shownCount(lineup) === 1 ? "1 song" : shownCount(lineup) + " songs"}
+                  {[dateNote(lineup), shownCount(lineup) === 1 ? "1 song" : shownCount(lineup) + " songs"].filter(Boolean).join(" · ")}
                 </div>
               </div>
               <LineupStatusButtons

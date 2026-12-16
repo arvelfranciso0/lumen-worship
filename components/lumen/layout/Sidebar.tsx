@@ -138,7 +138,7 @@ export function Sidebar({ lumen, breakpoint }: { lumen: UseLumen; breakpoint: Br
           {lineupsMode && !viewingLineup && <LineupList lumen={lumen} />}
 
           {lineupsMode && viewingLineup && (
-            <LineupDetail lumen={lumen} lineup={viewingLineup} onBack={() => patch({ viewingLineupId: null })} />
+            <LineupDetail lumen={lumen} lineup={viewingLineup} onBack={() => patch({ viewingLineupId: null })} canBuild={breakpoint !== "mobile"} />
           )}
         </>
       )}

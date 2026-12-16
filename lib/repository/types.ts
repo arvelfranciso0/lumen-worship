@@ -1,4 +1,5 @@
 import type { AudienceLayers } from "@/components/lumen/electron-bridges/electronDisplay";
+import type { TransitionType } from "@/components/lumen/hooks/useSlideTransition";
 import type { StageScreen } from "@/components/lumen/stage/stageLayout";
 import type { BackgroundFraming } from "@/components/lumen/presentation/backgroundFraming";
 import type { BibleDesign } from "@/components/lumen/bible/bibleDesign";
@@ -10,6 +11,7 @@ export type PersistedPrefs = Partial<{
   look: string;
   // Background behind Bible verses; null is the default (black, or white in the light theme).
   bibleLookId: string | null;
+  logoLookId: string | null;
   // Font, size, color, alignment, reference and verse numbers of every Bible verse; cleaned on load.
   bibleDesign: BibleDesign;
   scale: number;
@@ -40,8 +42,8 @@ export type PersistedPrefs = Partial<{
   showChords: boolean;
   stageScreens: StageScreen[];
   uiScale: number;
-  transitionType: "cut" | "fade" | "slide" | "zoom" | "push";
-  // Superseded by transitionDurationMs; read once on load to migrate, never written.
+  // The old app-wide transition; no longer read or written, every slide without its own uses Fade.
+  transitionType: TransitionType;
   transitionSpeedPct: number;
   transitionDurationMs: number;
   operatorNotes: string;

@@ -63,6 +63,15 @@ name no song and show no slide, and the Screens tab's audience preview says Not 
 background framing editor). While a slide's video plays, the phones' screen picture refreshes every second
 (`VIDEO_CAPTURE_EVERY_MS` in `remoteServer.js`) instead of settling; a phone downloads it only while it's shown (`loadScreenPicture`), once for both views. The sermon editor's End Show appears only while that sermon is on screen. The live column shows "On screen: …"
 with Show slides (`showLive`); lists mark what's on screen with `ui/LiveBadge.tsx` while presenting.
+The live column's Screen controls (`presentation/ScreenControls.tsx`, actions in `screenClears.ts`, keys B, G, Shift+B, L) are
+Clear text (`blank`), Clear background (`clearBackground`, words on black), Black and Logo (`logo`, the background `logoLookId`
+shown with no words; persisted pref), plus Show all; none but `logoLookId` is saved. `useLumen` resolves them once into
+`audienceLook`, `audienceLayers` and `hidden` (Blank, Black or the logo), which the output payload, `LiveOutputBox`,
+`AudiencePreview`, `PresentationOverlay` and stage screens use; the saved `state.audienceLayers` stays the output's setup.
+Before Present the output box shows the selected slide faded as Ready. While presenting it has a red frame, names what's cleared,
+and its header shows the time and how long the show has run (`ServiceClock`, `state.presentStartedAt`). With a lineup running,
+`ServiceQueue` lists its next items; a click opens that item's preview in the Lineups tab. The Screens list (`StageScreensStrip`)
+shows a thumbnail only for screens that are showing and one line for the rest.
 
 ### Persistence: repository pattern, two backends
 
@@ -193,6 +202,8 @@ that phones on the same Wi-Fi reach by scanning a QR code made in the sidebar's 
   command (the `slides` permission and screen control, like Next), which the laptop runs with `sendLiveVideoCommand`; the first
   audience window's report reaches phones straight from the main process as the `video` event (`pushVideoStatus`), every 2 s or on a change (`videoStatusNews`); the phone moves the time along in between.
   The pen's full-screen view shows the same bars inside its picture, where a tap works them instead of drawing a dot.
+- The phone's bottom controls fold down to a Show controls bar (`setControlsHidden` in `remote.js`, remembered in the phone's
+  localStorage).
 - Commands are carried out by `hooks/useRemoteControl.ts` with the same `go()`/`patch()` calls the
   UI uses. Pairings live only in memory, so restarting Lumen disconnects every phone.
 
@@ -228,7 +239,8 @@ for boxes ≥ 6.5, body for the rest), Effects and Background Styles (12 generat
 not `pickableLooks`). `Look.light` marks a light background so text on it turns dark. The Font Color, shape and table galleries show the
 slide's scheme (`editor.themeColors`, `editor.shapeColors`, `quickStylesFor`, `tableStylesFor`).
 Typing lyrics merges into the slides with `mergeLyricsIntoSlides`, keeping designs of matching slides. Nothing saves until
-Save, which calls `saveEditedSlides` (edit) or `addSong` (new). Both editors' Save sits at the right of the tab row (`workspace/EditorActions.tsx`);
+Save (or Ctrl+S), which calls `saveEditedSlides` (edit) or `addSong` (new) and keeps the workspace open (a new song carries on as
+that song being edited); Save shows Saved with nothing changed, Discard (`form.revert`) goes back to the last save, and Close leaves. Both editors' Save sits at the right of the tab row (`workspace/EditorActions.tsx`);
 neither has Undo/Redo buttons of its own: while one is open, the header's Undo/Redo and Ctrl+Z act on its draft (`workspace/undoTarget.ts`;
 the sermon editor falls back to the app's history when its draft has none).
 A song's own design is `Song.style` (`SongStyle`: font, lyricStyle, scale, lookId), stored only in `songMetaOverrides`
@@ -312,8 +324,9 @@ deleted when a sermon save or delete leaves them unused, unless undo, redo or th
 wait for the startup sweep (`sermons/slideMedia.ts`, `deleteUnusedSlidePages`). `Sermon.slideFit` (Fit by default, Fill, Stretch) sets
 how its pages fill a screen of another shape; `allLooks` copies it onto each page as `slideFit` for `LookBackground`. `Section.videoPlayback` makes a
 slide's video play once or loop and with sound; only the audience output plays sound, and only its
-first window when several monitors are used. `Section.transition` overrides the global transition for that slide
-(`liveTransition` in `useLumen`). The Design tab's Darken sets `Section.backgroundDim` on the selected slides; every renderer
+first window when several monitors are used. A slide without its own `Section.transition` (every Bible verse, and songs and sermons by default) cuts with no transition
+(`DEFAULT_TRANSITION`, `liveTransition` in `useLumen`); there is no app-wide setting. Transition types are listed once in `TRANSITION_TYPES` (`hooks/useSlideTransition.ts`); each has a
+`lumenTrans*` entrance and a looping `lumenPreview*` picker animation in `app/globals.css`, and labels in `TRANSITIONS` (`presentation/transitions.ts`). The Design tab's Darken sets `Section.backgroundDim` on the selected slides; every renderer
 gets the slide's background through `slideBackgroundOf`/`withSlideDim` (`presentation/slideBackground.ts`), and a slide without
 it keeps the older per-background `state.backgroundDim`, which nothing sets anymore.
 A box can also be a shape (`shape`, `fill`, `outline*`, `effect`, flips; catalog and Quick Styles in `sermons/slideShapes.ts`, drawn by
@@ -343,7 +356,8 @@ Home → Font (`ribbon/FontGroup.tsx`) and Paragraph (`ribbon/ParagraphGroup.tsx
 keys (`runBoxShortcut`, including U, J and Space to clear) go through `editor.formatCharacters`/`toggleFormat`/
 `formatParagraphs`/`alignText`/`changeTextCase`: the selected text; with the caret inside a word, that word; between words,
 the next letters typed (`pendingStyle`); and with no text being typed in, the whole of every selected box (in a table, the
-cells picked or typed in). Formatting all of a box's text changes the box's own fields and drops runs that now match.
+cells picked or typed in). With several slides picked in the slide list and nothing picked on the slide (`slidesTargeted`),
+they go to all the text on every picked slide as one edit (`changeSelectedSlides`; plain lyrics become boxes at their drawn size, `plainFontSizeOf`). Formatting all of a box's text changes the box's own fields and drops runs that now match.
 `editor.charFormat`/`paragraphFormat` are what the ribbon shows. Columns and Text Direction are box fields (`textFlowCss`).
 There is no SmartArt.
 The table on the canvas is `sermonWorkspace/SlideTableEditor.tsx`. A table can't be squeezed past its longest words
@@ -372,7 +386,8 @@ inside that video's bottom edge for 2.5 s, each video's on its own, and a click 
 `audienceVideoFrames`; PowerPoint's slide-show controls); an output window's own commands reach the
 other output windows through the main process, and keys pressed on it still drive the show, not the bar.
 `SlideTextBox.rotation` turns any box, by the rotate handle above the selected box in both editors.
-`Section.textBoxes` (drawn by `presentation/SlideTextBoxes.tsx`) replaces `lines` on screen; `lines` still mirror the box
+`Section.textBoxes` (drawn by `presentation/SlideTextBoxes.tsx`) replaces `lines` on screen; a box's text that doesn't fit shrinks
+until it does, never past its own size (`presentation/useShrinkToFit.ts`, also on the box being typed in); `lines` still mirror the box
 text (`linesFromTextBoxes`) for stage screens, search and phones. New slides come from `SLIDE_LAYOUTS` (empty boxes show
 their `placeholder` in the editor only) dressed like PowerPoint's slide master (`sermons/slideMaster.ts`: the background and
 scheme most slides share, not imported pages, and the title and body color and font of the largest boxes; the New Slide menu's
@@ -401,6 +416,27 @@ checked into the repo (only dropped into `public/bible/*.xml` when adding a new 
 result into the existing `manifest.json` by translation `code`, so converting one new file doesn't
 wipe previously-converted translations. `BOOKS` in that script is the only source of book names —
 the XML format numbers books 1–66 but never names them.
+
+### Lineups
+
+New lineup (`startNewLineup`) creates an empty lineup named after the coming Sunday (`lineups/lineupNames.ts`) at once. On desktop and
+tablet it opens the lineup builder (`lineups/LineupBuilder.tsx`, `state.lineupBuilderId`, not saved), which `LumenApp` shows in place
+of the sidebar and slides while the Lineups tab is open: the library on the left (`LineupLibraryPane`: Songs, Sermons, Bible readings,
+whose verses are picked like rows and added with `pickedScripture`, all when none are picked, and Items) and the numbered running order on the right. A click adds after the last picked row (the end with none), dragging places it.
+Rows are picked like files (`lineups/useEntrySelection.ts`, shared with the sidebar): Shift+click or Shift+↑/↓ for a range, Ctrl+click for
+one more, Ctrl+A for all; dragging a picked row moves them all, Alt+↑/↓ moves them one place and Delete removes them (pure edits in
+`lineups/lineupEdits.ts`). An empty lineup can start from a copy of another (`copiedEntries`), with Undo. The builder edits a draft
+(`state.lineupDraft`, memory only, `lineups/useLineupDraft.ts` with its own undo, the header's Undo/Redo and Ctrl+Z): only Save or Ctrl+S
+writes it (`saveLineup`), Discard drops it, Done asks before dropping changes, Esc does nothing while there are some, and closing Lumen asks.
+The sidebar's `LineupDetail` saves at once (it's used during the service) and picks rows the same way, with Remove for the picked rows.
+The song and sermon libraries (builder and sidebar) pick the same way too; + or dragging a picked one adds them all, in order
+(`insertEntries`, `addSongsToLineup`), and `lineups/PickedBar.tsx` is the shared "N picked" bar.
+A lineup has a service date (`Lineup.date`, SQLite column `service_date`; new ones get the coming Sunday, and a name that was the old
+date's follows a new one, `withDate`); the library marks each song "used 2 weeks ago" from the other lineups' past dates
+(`lastUsedDates`, `usedAgoLabel` in `lineups/lineupNames.ts`), amber within `RECENT_USE_DAYS`. The sidebar's `LineupDetail` stays the place to preview and play entries, with Edit in builder; phones
+get only that, and only they keep its + Add item menu (Standby, Scripture). Section headings ("Worship") are their own entries (`LineupEntry.heading`, songId `heading:<id>`, `isLineupHeading`)
+with no slides, so `findSong` finds nothing and Next passes over them; phones, counts and the stage's Next skip them, and lineup
+files carry them.
 
 ### Layout panels & resizing
 

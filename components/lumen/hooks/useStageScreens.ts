@@ -17,10 +17,12 @@ type StageScreensInput = {
   findSong: (songId: string) => Song | undefined;
   // False before Present: no song or verse is named; messages and the countdown still show.
   presenting: boolean;
+  // Blank, Black or the logo: the words are off the audience screen.
+  wordsHidden: boolean;
 };
 
 // Keeps stage screens' layouts and live content in sync, on this computer and over Wi-Fi; Electron only.
-export function useStageScreens({ state, current, next, song, bible, reference, findSong, presenting }: StageScreensInput) {
+export function useStageScreens({ state, current, next, song, bible, reference, findSong, presenting, wordsHidden }: StageScreensInput) {
   const [stageWindows, setStageWindows] = useState<StageWindowInfo[]>([]);
 
   useEffect(() => {
@@ -41,7 +43,7 @@ export function useStageScreens({ state, current, next, song, bible, reference, 
     ? nextEntryTitle(state.setEntries, state.liveEntryId, (songId) => findSong(songId)?.title)
     : "";
 
-  const hidden = !presenting || state.blank || state.black;
+  const hidden = !presenting || wordsHidden;
   // "John 3:16" for the verse on screen (its slide label is "v16"), else the chapter.
   const bibleReference = current?.label.startsWith("v") ? reference + ":" + current.label.slice(1) : reference;
   const contentKind = bible ? "bible" : isSermonSongId(song.id) ? "sermon" : "song";

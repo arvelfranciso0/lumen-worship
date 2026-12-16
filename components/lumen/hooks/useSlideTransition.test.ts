@@ -2,7 +2,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import {
   clampTransitionDurationMs, DEFAULT_TRANSITION_MS, MAX_TRANSITION_MS, MIN_TRANSITION_MS,
-  speedPctToDurationMs, useSlideTransition,
+  useSlideTransition,
 } from "./useSlideTransition.ts";
 
 describe("clampTransitionDurationMs", () => {
@@ -22,19 +22,6 @@ describe("clampTransitionDurationMs", () => {
   // The number input hands over NaN whenever the field is cleared mid-edit.
   test("falls back to the default for a non-finite value", () => {
     assert.equal(clampTransitionDurationMs(Number.NaN), DEFAULT_TRANSITION_MS);
-  });
-});
-
-describe("speedPctToDurationMs", () => {
-  // The old scale: 0% was the slowest at 600ms, 100% the fastest at 150ms.
-  test("migrates the old percentage scale end to end", () => {
-    assert.equal(speedPctToDurationMs(0), 600);
-    assert.equal(speedPctToDurationMs(100), 150);
-  });
-
-  test("migrates the old default (50%) to the same duration it produced", () => {
-    assert.equal(speedPctToDurationMs(50), 375);
-    assert.equal(speedPctToDurationMs(50), DEFAULT_TRANSITION_MS);
   });
 });
 

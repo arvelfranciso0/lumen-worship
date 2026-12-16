@@ -22,7 +22,7 @@ const SettingsModal = dynamic(() => import("./modals/SettingsModal").then((mod) 
 const SongEditorModal = dynamic(() => import("./modals/SongEditorModal").then((mod) => mod.SongEditorModal), { ssr: false });
 const SongWorkspace = dynamic(() => import("./songWorkspace/SongWorkspace").then((mod) => mod.SongWorkspace), { ssr: false });
 const SermonWorkspace = dynamic(() => import("./sermonWorkspace/SermonWorkspace").then((mod) => mod.SermonWorkspace), { ssr: false });
-const LineupModal = dynamic(() => import("./modals/LineupModal").then((mod) => mod.LineupModal), { ssr: false });
+const LineupBuilder = dynamic(() => import("./lineups/LineupBuilder").then((mod) => mod.LineupBuilder), { ssr: false });
 const PresentationOverlay = dynamic(() => import("./presentation/PresentationOverlay").then((mod) => mod.PresentationOverlay), { ssr: false });
 const TourOverlay = dynamic(() => import("./tour/TourOverlay").then((mod) => mod.TourOverlay), { ssr: false });
 const LineupItemDialog = dynamic(() => import("./modals/LineupItemDialog").then((mod) => mod.LineupItemDialog), { ssr: false });
@@ -60,7 +60,11 @@ export function LumenApp(props: LumenProps) {
   // On desktop the Media tab's backgrounds fill the sidebar and slides area.
   const showMediaPanel = isDesktop && !showSongWorkspace && mediaTabOpen
     && !(screensTabOpen && getElectronDisplay()) && !(phonesTabOpen && getElectronRemote());
-  const showWorkspace = showSermonWorkspace || showSongWorkspace || showMediaPanel;
+  // The lineup builder fills the same space on the Lineups tab while a lineup is open in it.
+  const builderLineup = lumen.state.lineups.find((lineup) => lineup.id === lumen.state.lineupBuilderId);
+  const showLineupBuilder = !isMobile && !showSongWorkspace && !!builderLineup && sidebarTab === "lineups"
+    && !mediaTabOpen && !screensTabOpen && !phonesTabOpen;
+  const showWorkspace = showSermonWorkspace || showSongWorkspace || showMediaPanel || showLineupBuilder;
 
   // Sidebar display mode by breakpoint: inline sibling, overlay drawer, or full body.
   const showInlineSidebar = isDesktop && sidebarShown && !showWorkspace;
@@ -108,7 +112,8 @@ export function LumenApp(props: LumenProps) {
         <main className="flex-1 flex flex-col min-w-0 min-h-0 bg-panel">
           {showSongWorkspace ? <SongWorkspace lumen={lumen} />
             : showSermonWorkspace ? <SermonWorkspace lumen={lumen} />
-              : showMediaPanel ? <BackgroundsPanel lumen={lumen} wide /> : <MainPanel lumen={lumen} />}
+              : showMediaPanel ? <BackgroundsPanel lumen={lumen} wide />
+                : showLineupBuilder && builderLineup ? <LineupBuilder lumen={lumen} lineup={builderLineup} /> : <MainPanel lumen={lumen} />}
         </main>
       )}
     </>
@@ -149,7 +154,6 @@ export function LumenApp(props: LumenProps) {
         {isMobile && <MobileTabBar lumen={lumen} />}
         {lumen.state.settingsOpen && <SettingsModal lumen={lumen} />}
         {isMobile && lumen.state.songEditorOpen && <SongEditorModal lumen={lumen} />}
-        {lumen.state.lineupModalOpen && <LineupModal lumen={lumen} />}
         {lumen.state.presenting && <PresentationOverlay lumen={lumen} />}
         {/* Stays mounted so it can decide on its own when to auto-start. */}
         <TourOverlay lumen={lumen} />
