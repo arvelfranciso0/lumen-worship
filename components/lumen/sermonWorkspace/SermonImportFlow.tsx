@@ -62,8 +62,11 @@ export function useSermonImportFlow(lumen: UseLumen) {
         }}
       />
       {showDialog && pending && (
-        <div className="fixed inset-0 z-160 bg-[rgba(6,6,8,.6)] backdrop-blur-[4px] flex items-center justify-center p-6" onKeyDown={(keyEvent) => keyEvent.stopPropagation()}>
-          <div role="dialog" aria-label="Import sermon" className="w-full max-w-[440px] border border-border2 bg-panel shadow-app p-5 flex flex-col gap-3 animate-[fadeUp_.18s_ease_both]">
+        <div className="fixed inset-0 z-160 bg-[rgba(6,6,8,.6)] backdrop-blur-[4px] flex items-center justify-center p-6" onKeyDown={(keyEvent) => {
+          keyEvent.stopPropagation();
+          if (keyEvent.key === "Escape" && !busy) setPending(null);
+        }}>
+          <div role="dialog" aria-modal="true" aria-label="Import sermon" className="w-full max-w-[440px] border border-border2 bg-panel shadow-app p-5 flex flex-col gap-3 animate-[fadeUp_.18s_ease_both]">
             <div className="text-[15px] font-semibold">Import sermon</div>
             {"error" in pending ? (
               <>
@@ -81,8 +84,8 @@ export function useSermonImportFlow(lumen: UseLumen) {
                 </div>
                 <div className="flex justify-end gap-2">
                   <button onClick={() => setPending(null)} className={BUTTON_CLASS + " border border-border bg-panel text-muted hover:text-text"}>Cancel</button>
-                  <button onClick={() => finish(pending.fileName, pending.contents, "copy")} className={BUTTON_CLASS + " border border-border bg-panel2 text-text hover:bg-raise"}>Keep both</button>
-                  <button autoFocus onClick={() => finish(pending.fileName, pending.contents, "replace")} className={BUTTON_CLASS + " border-none bg-accent text-white font-semibold"}>Replace</button>
+                  <button autoFocus onClick={() => finish(pending.fileName, pending.contents, "copy")} className={BUTTON_CLASS + " border border-border bg-panel2 text-text hover:bg-raise"}>Keep both</button>
+                  <button onClick={() => finish(pending.fileName, pending.contents, "replace")} className={BUTTON_CLASS + " border-none bg-accent text-white font-semibold"}>Replace</button>
                 </div>
               </>
             )}

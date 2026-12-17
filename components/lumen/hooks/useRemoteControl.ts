@@ -14,6 +14,7 @@ import {
 import type { PatchFn } from "./useUndoRedoHistory";
 import { sendLiveVideoCommand } from "./useLiveVideo";
 import { slideHasVideo } from "../presentation/audienceVideos";
+import { isSermonSongId } from "../sermons/sermons";
 
 type RemoteControlInput = {
   state: LumenState;
@@ -161,7 +162,7 @@ function runRemoteCommand(remoteCommand: RemoteCommand, current: RemoteControlIn
     case "playLineupEntry": {
       const lineup: Lineup | undefined = current.state.lineups.find((candidate) => candidate.id === remoteCommand.args.lineupId);
       const entry = lineup?.entries.find((candidate) => candidate.id === remoteCommand.args.entryId);
-      if (!lineup || !entry || !current.findSong(entry.songId)) return;
+      if (!lineup || !entry || !current.findSong(entry.songId) || !phoneMaySee(entry.songId, current)) return;
       patch({
         mode: "lineups", songId: entry.songId, liveEntryId: entry.id, liveLineupId: lineup.id,
         idx: startSlide(remoteCommand.args.slideIndex, entry.songId, current),
@@ -189,6 +190,11 @@ function runRemoteCommand(remoteCommand: RemoteCommand, current: RemoteControlIn
       return;
     }
   }
+}
+
+// Phones see no sermon but the one on screen, in lineups too.
+function phoneMaySee(songId: string, current: RemoteControlInput): boolean {
+  return !isSermonSongId(songId) || songId === current.song.id;
 }
 
 // The last other Bible version a phone browsed, read from disk once.
@@ -225,7 +231,7 @@ function answerRemoteQuery(query: RemoteQuery, current: RemoteControlInput): unk
     case "sermons":
       return buildRemoteSermonList(current.state.sermons.filter((sermon) => sermon.id === current.song.id));
     case "lineups":
-      return buildRemoteLineupList(current.state.lineups, current.findSong);
+      return buildRemoteLineupList(current.state.lineups, current.findSong, (songId) => phoneMaySee(songId, current));
     case "songSlides": {
       // Library songs only; sermons and lineup items are read through their own tabs.
       const { songId } = query.params;
@@ -235,7 +241,7 @@ function answerRemoteQuery(query: RemoteQuery, current: RemoteControlInput): unk
     case "lineupEntrySlides": {
       const lineup = current.state.lineups.find((candidate) => candidate.id === query.params.lineupId);
       const entry = lineup?.entries.find((candidate) => candidate.id === query.params.entryId);
-      const sections = entry ? sectionsOf(entry.songId, current) : null;
+      const sections = entry && phoneMaySee(entry.songId, current) ? sectionsOf(entry.songId, current) : null;
       return sections ? buildRemoteItemSlides(sections) : null;
     }
     case "bibleBooks": {

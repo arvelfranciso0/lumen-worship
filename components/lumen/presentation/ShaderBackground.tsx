@@ -68,6 +68,14 @@ function ShaderCanvas({ source, tint, fallback, className, style }: Omit<ShaderB
     };
   }, [source, tint]);
 
+  // Gives the graphics context back on unmount instead of waiting for it to be collected.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    return () => {
+      canvas?.getContext("webgl")?.getExtension("WEBGL_lose_context")?.loseContext();
+    };
+  }, []);
+
   // The fallback shows through until the first frame is drawn, and if the drawing stops.
   return <canvas ref={canvasRef} className={className} style={{ background: fallback, ...style }} />;
 }

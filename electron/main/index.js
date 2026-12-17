@@ -10,6 +10,7 @@ const { registerIpcHandlers } = require("./ipcHandlers.js");
 const { createRemoteServer } = require("./remoteServer.js");
 const { createStageWindowManager } = require("./stageWindow.js");
 const { createScreenStream } = require("./screenStream.js");
+const { guardNavigation } = require("./navigationGuard.js");
 
 let db;
 let operatorWindow;
@@ -60,6 +61,7 @@ async function createWindow() {
       sandbox: false,
     },
   });
+  guardNavigation(operatorWindow.webContents);
   operatorWindow.loadURL(await resolveAppUrl());
   operatorWindow.on("closed", () => {
     operatorWindow = null;

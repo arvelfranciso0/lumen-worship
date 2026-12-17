@@ -118,11 +118,13 @@ export function buildRemoteSermonList(sermons: Sermon[]) {
   return sortSermons(sermons).map((sermon) => ({ id: sermon.id, title: sermon.title || "Untitled sermon", subtitle: sermonSubtitle(sermon) }));
 }
 
-export function buildRemoteLineupList(lineups: Lineup[], findSong: (songId: string) => Song | undefined) {
+export function buildRemoteLineupList(
+  lineups: Lineup[], findSong: (songId: string) => Song | undefined, maySee: (songId: string) => boolean = () => true,
+) {
   return lineups.map((lineup) => ({
     id: lineup.id,
     name: lineup.name,
-    entries: lineup.entries.filter((entry) => typeof entry.heading !== "string").map((entry) => ({
+    entries: lineup.entries.filter((entry) => typeof entry.heading !== "string" && maySee(entry.songId)).map((entry) => ({
       id: entry.id,
       title: findSong(entry.songId)?.title ?? "Missing song",
       kind: entry.item?.type ?? "song",

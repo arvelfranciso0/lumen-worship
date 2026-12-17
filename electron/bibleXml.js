@@ -79,6 +79,36 @@ function normalizeBibleLanguage(rawLanguage, translationName) {
   return firstWord(translationName) || firstWord(rawLanguage) || "Unknown";
 }
 
+// Each block from an opening tag to the first closing tag after it, scanning the text once.
+function* tagBlocks(text, openPattern, closeTag) {
+  const opener = new RegExp(openPattern.source, "g");
+  let match;
+  while ((match = opener.exec(text)) !== null) {
+    const bodyStart = match.index + match[0].length;
+    const closeAt = text.indexOf(closeTag, bodyStart);
+    if (closeAt < 0) return;
+    yield { match, body: text.slice(bodyStart, closeAt) };
+    opener.lastIndex = closeAt + closeTag.length;
+  }
+}
+
+// Each verse tag in a chapter: self-closing ones have no text.
+function* verseTags(chapterBody) {
+  const opener = /<verse\s+number="(\d+)"([^>]*)>/g;
+  let match;
+  while ((match = opener.exec(chapterBody)) !== null) {
+    if (match[2].endsWith("/")) {
+      yield { number: Number(match[1]), text: null };
+      continue;
+    }
+    const bodyStart = match.index + match[0].length;
+    const closeAt = chapterBody.indexOf("</verse>", bodyStart);
+    if (closeAt < 0) return;
+    yield { number: Number(match[1]), text: chapterBody.slice(bodyStart, closeAt) };
+    opener.lastIndex = closeAt + "</verse>".length;
+  }
+}
+
 function parseBibleXml(xml, fallbackCode) {
   const rootTag = xml.match(/<bible\b[^>]*>/)?.[0] || "<bible>";
   const attrs = parseAttrs(rootTag);
@@ -97,21 +127,17 @@ function parseBibleXml(xml, fallbackCode) {
 
   const bookNames = bookNamesForLanguage(language);
   const books = [];
-  for (const bookMatch of xml.matchAll(/<book\s+number="(\d+)"[^>]*>([\s\S]*?)<\/book>/g)) {
+  for (const { match: bookMatch, body: bookBody } of tagBlocks(xml, /<book\s+number="(\d+)"[^>]*>/, "</book>")) {
     const number = Number(bookMatch[1]);
-    const bookBody = bookMatch[2];
     const chapters = [];
 
-    for (const chapterMatch of bookBody.matchAll(/<chapter\s+number="(\d+)"[^>]*>([\s\S]*?)<\/chapter>/g)) {
+    for (const { match: chapterMatch, body: chapterBody } of tagBlocks(bookBody, /<chapter\s+number="(\d+)"[^>]*>/, "</chapter>")) {
       const chapterNumber = Number(chapterMatch[1]);
-      const chapterBody = chapterMatch[2];
       const verses = [];
 
-      // Matches both self-closing and open/close verse tag forms.
-      const versePattern = /<verse\s+number="(\d+)"[^>]*\/>|<verse\s+number="(\d+)"[^>]*>([\s\S]*?)<\/verse>/g;
-      for (const verseMatch of chapterBody.matchAll(versePattern)) {
-        const number = Number(verseMatch[1] ?? verseMatch[2]);
-        const text = verseMatch[1] !== undefined ? "" : decodeEntities(verseMatch[3]).trim();
+      for (const verseTag of verseTags(chapterBody)) {
+        const number = verseTag.number;
+        const text = verseTag.text === null ? "" : decodeEntities(verseTag.text).trim();
         if (text) {
           verses.push({ number, text });
           continue;

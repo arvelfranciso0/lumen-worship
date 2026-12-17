@@ -4,6 +4,7 @@ const path = require("node:path");
 const { BrowserWindow, screen } = require("electron");
 const { forwardPresentationKey } = require("./presentationKeys");
 const { cleanVideoCommand, cleanVideoStatus } = require("./videoControl");
+const { guardNavigation } = require("./navigationGuard");
 
 // Width of the audience-screen pictures sent to phone presenter views.
 const SCREEN_PICTURE_WIDTH = 960;
@@ -89,12 +90,12 @@ function createOutputWindowManager({ getOperatorWindow, resolveAppUrl, onOutputC
         preload: path.join(__dirname, "..", "preload", "output.js"),
         contextIsolation: true,
         nodeIntegration: false,
-        // Kept consistent with the operator window's sandbox setting.
-        sandbox: false,
+        sandbox: true,
         // Keeps videos and timers running when the window is behind others or never focused.
         backgroundThrottling: false,
       },
     });
+    guardNavigation(win.webContents);
     outputWindows.set(display.id, win);
     updateOutputAudio();
     win.webContents.on("did-fail-load", (_event, errorCode, errorDescription) => {

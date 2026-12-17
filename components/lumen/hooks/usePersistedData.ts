@@ -6,6 +6,7 @@ import { cleanUserTemplates } from "../song/userTemplates";
 import { cleanUserSermonTemplates } from "../sermons/userSermonTemplates";
 import { useEffect, useRef, useState } from "react";
 import { getRepository } from "@/lib/repository";
+import type { PersistedPrefs } from "@/lib/repository/types";
 import { normalizeBibleLanguage } from "../../../electron/bibleXml.js";
 import { DEFAULT_LAYOUT_SIZES } from "../data";
 import { generateVideoPoster } from "../media/backgroundMedia";
@@ -21,6 +22,8 @@ export function usePersistedData(state: LumenState, patch: PatchFn<LumenState>, 
   const [prefsLoaded, setPrefsLoaded] = useState(false);
   // The preference save still waiting on its delay, so closing the window can run it at once.
   const pendingPrefsSaveRef = useRef<(() => void) | null>(null);
+  // The prefs as last saved, so a save writes only what changed since.
+  const savedPrefsRef = useRef<Record<string, unknown> | null>(null);
 
   useEffect(() => {
     const saveNow = () => pendingPrefsSaveRef.current?.();
@@ -104,7 +107,7 @@ export function usePersistedData(state: LumenState, patch: PatchFn<LumenState>, 
     if (!prefsLoaded) return;
     const savePrefs = () => {
       pendingPrefsSaveRef.current = null;
-      getRepository().setPrefs({
+      const prefs: PersistedPrefs = {
         favs: state.favs, look: state.look, bibleLookId: state.bibleLookId, logoLookId: state.logoLookId, bibleDesign: state.bibleDesign, scale: state.scale, theme: state.theme,
         userSongTemplates: state.userSongTemplates, userSermonTemplates: state.userSermonTemplates, font: state.font, setEntries: state.setEntries, setName: state.setName,
         layoutSizes: state.layoutSizes, layoutVisibility: state.layoutVisibility, lyricStyle: state.lyricStyle,
@@ -116,7 +119,11 @@ export function usePersistedData(state: LumenState, patch: PatchFn<LumenState>, 
         operatorNotes: state.operatorNotes, tourSeen: state.tourSeen,
         deletedLookIds: state.deletedLookIds, backgroundFraming: state.backgroundFraming, backgroundDim: state.backgroundDim,
         lineupSongLooks: state.lineupSongLooks,
-      });
+      };
+      const saved = savedPrefsRef.current;
+      const changed = Object.fromEntries(Object.entries(prefs).filter(([key, value]) => !saved || !Object.is(saved[key], value)));
+      savedPrefsRef.current = prefs;
+      if (Object.keys(changed).length > 0) getRepository().setPrefs(changed);
     };
     pendingPrefsSaveRef.current = savePrefs;
     const persistTimeout = setTimeout(savePrefs, 400);

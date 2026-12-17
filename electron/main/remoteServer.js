@@ -43,6 +43,12 @@ const MAX_SONGS_PER_MINUTE = 10;
 const MAX_SUBMISSIONS_SHOWN = 20;
 const HEARTBEAT_MS = 15000;
 const QUERY_TIMEOUT_MS = 5000;
+// Lists a phone may be waiting for at once.
+const MAX_QUERIES_IN_FLIGHT = 6;
+// Sockets the Wi-Fi server keeps open: every phone's and stage screen's streams, with room to spare.
+const MAX_CONNECTIONS = 320;
+const HEADERS_TIMEOUT_MS = 10000;
+const REQUEST_TIMEOUT_MS = 30000;
 const MAX_PAIRINGS = 20;
 const MAX_CLIENTS_PER_PAIRING = 3;
 
@@ -127,6 +133,8 @@ function createRemoteServer({
   let heartbeatTimer = null;
   let nextRequestId = 1;
   const pendingQueries = new Map();
+  // Queries each pairing is waiting on, by pairing id.
+  const queriesInFlight = new Map();
   // submissionId → song a phone sent, waiting for the operator to accept or reject.
   const inbox = new Map();
   // pairingId → { id, key, label, permissions, sessionToken, deviceName, clients, qrDataUrl, qrForUrl }
@@ -148,6 +156,8 @@ function createRemoteServer({
   // The latest picture of the audience screen for presenter views; stale when nobody was watching as it changed.
   let screenShot = { version: 0, image: null };
   let screenStale = true;
+  // Pairings watching the screen as live video, which need no pictures meanwhile.
+  const streamingPairings = new Set();
   let screenTimer = null;
   let captureRun = 0;
 
@@ -310,6 +320,7 @@ function createRemoteServer({
     }
     pairing.clients.clear();
     stopStream(pairing.id);
+    streamingPairings.delete(pairing.id);
   }
 
   function accessPayload(pairing) {
@@ -337,6 +348,15 @@ function createRemoteServer({
     if (!pairing) return { error: "invalid", status: 401 };
     if (!pairing.sessionToken || !secretsMatch(token, pairing.sessionToken)) return { error: "session", status: 401 };
     return { pairing };
+  }
+
+  // Checks the key and token sent as headers before a large body is read, so strangers can't make Lumen read it.
+  function refuseUnpaired(request, response) {
+    const auth = authenticate(request.headers["x-lumen-key"], request.headers["x-lumen-token"]);
+    if (!auth.error) return false;
+    request.resume();
+    sendJson(response, auth.status, { error: auth.error });
+    return true;
   }
 
   function queryOperator(kind, params) {
@@ -521,10 +541,17 @@ function createRemoteServer({
     if (verdict === "forbidden") return sendJson(response, 403, { error: "forbidden" });
     const params = cleanQueryParams(body.kind, body.params);
     if (!params) return sendJson(response, 400, { error: "bad-arguments" });
+    const pairingId = auth.pairing.id;
+    const waiting = queriesInFlight.get(pairingId) ?? 0;
+    if (waiting >= MAX_QUERIES_IN_FLIGHT) return sendJson(response, 429, { error: "too-many" });
+    queriesInFlight.set(pairingId, waiting + 1);
     try {
       sendJson(response, 200, { result: await queryOperator(body.kind, params) });
     } catch {
       sendJson(response, 504, { error: "timeout" });
+    } finally {
+      const left = (queriesInFlight.get(pairingId) ?? 1) - 1;
+      if (left > 0) queriesInFlight.set(pairingId, left); else queriesInFlight.delete(pairingId);
     }
   }
 
@@ -545,6 +572,7 @@ function createRemoteServer({
 
   // Puts a phone's song in the operator's Inbox; it is only added to the library once accepted.
   async function handleSubmitSong(request, response) {
+    if (refuseUnpaired(request, response)) return;
     const body = await readJsonBody(request, MAX_SONG_BODY_BYTES);
     if (!body) return sendJson(response, 400, { error: "bad-request" });
     const auth = authenticate(body.key, body.token);
@@ -725,6 +753,9 @@ function createRemoteServer({
   function listenOn(candidatePort) {
     return new Promise((resolve, reject) => {
       const candidate = http.createServer(handleRequest);
+      candidate.maxConnections = MAX_CONNECTIONS;
+      candidate.headersTimeout = HEADERS_TIMEOUT_MS;
+      candidate.requestTimeout = REQUEST_TIMEOUT_MS;
       candidate.once("error", reject);
       candidate.listen(candidatePort, "0.0.0.0", () => resolve(candidate));
     });
@@ -927,9 +958,19 @@ function createRemoteServer({
     });
   }
 
-  function hasPhoneClients() {
-    for (const pairing of pairings.values()) if (pairing.clients.size > 0) return true;
+  // True when some phone still looks at pictures of the screen rather than its live video.
+  function phonesNeedPictures() {
+    for (const pairing of pairings.values()) if (pairing.clients.size > 0 && !streamingPairings.has(pairing.id)) return true;
     return false;
+  }
+
+  // Drops the last picture once no sermon is presented, so phones can't keep fetching it.
+  function forgetScreen() {
+    if (!screenShot.image) return;
+    screenShot = { version: screenShot.version + 1, image: null };
+    for (const pairing of pairings.values()) {
+      for (const client of pairing.clients) writeEvent(client, "screen", screenPayload());
+    }
   }
 
   function screenPayload() {
@@ -952,7 +993,8 @@ function createRemoteServer({
   function refreshScreen() {
     clearTimeout(screenTimer);
     captureRun += 1;
-    if (!hasPhoneClients() || !lastState?.isSermon) {
+    if (!lastState?.isSermon || lastState.presenting === false) forgetScreen();
+    if (!phonesNeedPictures() || !lastState?.isSermon) {
       screenStale = true;
       return;
     }
@@ -963,14 +1005,19 @@ function createRemoteServer({
     const captureStep = async () => {
       const changed = await captureScreen();
       if (run !== captureRun) return;
-      if (videoPlaying() && hasPhoneClients()) {
+      if (!phonesNeedPictures()) {
+        screenStale = true;
+        return;
+      }
+      if (videoPlaying()) {
         screenTimer = setTimeout(captureStep, VIDEO_CAPTURE_EVERY_MS);
         return;
       }
       unchangedCount = changed ? 0 : unchangedCount + 1;
       const elapsed = Date.now() - startedAt;
       if (elapsed >= MAX_CAPTURE_RUN_MS || (elapsed >= MIN_CAPTURE_RUN_MS && unchangedCount >= 2)) return;
-      screenTimer = setTimeout(captureStep, CAPTURE_EVERY_MS);
+      // A screen still changing after the transitions have had time to end is moving on its own, so it's taken less often.
+      screenTimer = setTimeout(captureStep, elapsed >= MIN_CAPTURE_RUN_MS ? VIDEO_CAPTURE_EVERY_MS : CAPTURE_EVERY_MS);
     };
     screenTimer = setTimeout(captureStep, FIRST_CAPTURE_MS);
   }
@@ -985,13 +1032,17 @@ function createRemoteServer({
 
   // A phone asks for the audience screen as live video (a WebRTC offer), or says it stopped watching.
   async function handleStream(request, response) {
+    if (refuseUnpaired(request, response)) return;
     const body = await readJsonBody(request, MAX_STREAM_BODY_BYTES);
     if (!body) return sendJson(response, 400, { error: "bad-request" });
     const auth = authenticate(body.key, body.token);
     if (auth.error) return sendJson(response, auth.status, { error: auth.error });
     if (body.stop === true) {
       stopStream(auth.pairing.id);
-      return sendJson(response, 200, { ok: true });
+      sendJson(response, 200, { ok: true });
+      // That phone is back on pictures, which were not taken while it watched the video.
+      if (streamingPairings.delete(auth.pairing.id)) refreshScreen();
+      return;
     }
     const offer = cleanSdp(body.offer);
     if (!offer) return sendJson(response, 400, { error: "bad-arguments" });
@@ -1004,11 +1055,13 @@ function createRemoteServer({
       return sendJson(response, 401, { error: "session" });
     }
     if (!answer) return sendJson(response, 503, { error: "no-stream" });
+    streamingPairings.add(auth.pairing.id);
     sendJson(response, 200, { answer: withLanAddress(answer, request.socket.localAddress) });
   }
 
   // A phone's pen drawing for the slide on screen; drawing changes the screen, so it needs control of it.
   async function handleInk(request, response) {
+    if (refuseUnpaired(request, response)) return;
     const body = await readJsonBody(request, MAX_INK_BODY_BYTES);
     if (!body) return sendJson(response, 400, { error: "bad-request" });
     const auth = authenticate(body.key, body.token);

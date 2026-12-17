@@ -43,6 +43,9 @@ function LineupItemForm({ lumen, dialog }: { lumen: UseLumen; dialog: DialogStat
       className="fixed inset-0 z-140 bg-[rgba(6,6,8,.6)] backdrop-blur-[6px] flex items-center justify-center"
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Lineup item"
         onClick={(clickEvent) => clickEvent.stopPropagation()}
         className="w-105 max-w-[92vw] flex flex-col border border-border2 bg-panel shadow-app overflow-hidden animate-[fadeUp_.18s_ease_both]"
       >

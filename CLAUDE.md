@@ -187,7 +187,8 @@ that phones on the same Wi-Fi reach by scanning a QR code made in the sidebar's 
   whole drawing to `POST /remote/ink` (`cleanInk`: 0–10000 coordinates, set colors), which needs screen control and the slide on
   screen (`slideKey`, from `liveSlideKey`), and the output draws it with `presentation/InkLayer.tsx`. A new slide clears it.
   The live state carries `revealStep`, so animation steps reach the phone; after a change the server keeps taking pictures every 300 ms
-  until two in a row match (1.5–8 s), so transitions and animations end up in the picture.
+  until two in a row match (1.5–8 s, every second after the first 1.5 s), so transitions and animations end up in the picture. No pictures are
+  taken while every connected phone watches the live video (`streamingPairings`), and the last one is dropped once no sermon is presented.
   While it's presented, live video replaces that picture on the phone (WebRTC, no STUN): the phone posts an offer to
   `POST /remote/stream` (`startScreenStream` in `remote.js`) and `main/screenStream.js` has a hidden window (`electron/screenStream/`,
   preload `preload/screenStream.js`) capture the first audience window (`getMediaSourceId` with `chromeMediaSource: "tab"`) and answer,
@@ -480,6 +481,10 @@ in `state.layoutSizes` and persist through the same `prefs` mechanism described 
 - Square corners everywhere: no `rounded-*` classes or `border-radius` on boxes, buttons, inputs, menus, cards or
   screen pictures, in the app and in the phone and stage pages. Only true circles stay round (`rounded-full` /
   `50%` on status dots, switch knobs, round handles, swatches and round icon buttons).
+
+- The app's keyboard shortcuts (`useKeyboardShortcuts`, `useSermonShortcuts`, the lineup builder's Ctrl+S) do nothing while a dialog or
+  menu is open (`ui/overlayOpen.ts`), except keys replayed from an output or stage window. Give a new dialog `role="dialog"` (or
+  `alertdialog`) and `aria-modal="true"`, a menu `role="menu"`, and any other popover `data-key-overlay`.
 
 - Color pickers use `ui/ColorInput.tsx`, never a bare `<input type="color">`: the native picker fires on every step of a
   drag, and ColorInput passes the color on at most every 120 ms. `useUndoRedoHistory` makes changes to the same keys less than

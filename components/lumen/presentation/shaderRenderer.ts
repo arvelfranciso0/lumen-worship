@@ -87,7 +87,17 @@ const STILL_QUALITY = 0.86;
 
 type StillRequest = { key: string; source: ShaderSource; tint: MotionTint };
 
-// Still frames by look id: a JPEG data URL, or "" when this computer can't draw them.
+// A JPEG data URL as a short object URL, so each tile's style holds an address rather than the whole picture.
+function objectUrlOf(dataUrl: string): string {
+  const [header, base64] = dataUrl.split(",");
+  const mimeType = header.match(/^data:([^;]+)/)?.[1] ?? "image/jpeg";
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let byteIndex = 0; byteIndex < binary.length; byteIndex += 1) bytes[byteIndex] = binary.charCodeAt(byteIndex);
+  return URL.createObjectURL(new Blob([bytes], { type: mimeType }));
+}
+
+// Still frames by look id: an object URL of a JPEG, or "" when this computer can't draw them.
 const stills = new Map<string, string>();
 const queue: StillRequest[] = [];
 const listeners = new Set<() => void>();
@@ -118,7 +128,7 @@ function drawNextStill() {
         drawer.programs.set(request.source, program);
       }
       program.draw(SHADER_START_SECONDS, STILL_WIDTH, STILL_HEIGHT, request.tint);
-      still = drawer.canvas.toDataURL("image/jpeg", STILL_QUALITY);
+      still = objectUrlOf(drawer.canvas.toDataURL("image/jpeg", STILL_QUALITY));
     } catch (error) {
       console.error("[backgrounds] could not draw a still frame:", error);
     }

@@ -8,6 +8,13 @@ const MIME_TYPES: Record<string, string> = {
   mp4: "video/mp4", m4v: "video/mp4", webm: "video/webm",
 };
 
+// How much a zip may unpack to, so a crafted file can't use up all the memory.
+const MAX_ZIP_ENTRY_BYTES = 512 * 1024 * 1024;
+const MAX_ZIP_TOTAL_BYTES = 1536 * 1024 * 1024;
+const MAX_ZIP_PAGES = 500;
+
+class ZipTooLargeError extends Error {}
+
 export const SLIDE_IMPORT_ACCEPT = ".zip,image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm";
 
 function extensionOf(fileName: string): string {
@@ -36,8 +43,19 @@ function pageOf(name: string, data: Blob | Uint8Array, typeHint = ""): ImportedP
 
 // Reads the images and videos inside a zip, skipping folders and macOS metadata.
 export function pagesInZip(zipBytes: Uint8Array): ImportedPage[] {
+  let totalBytes = 0;
+  let pageCount = 0;
   const entries = unzipSync(zipBytes, {
-    filter: (entry) => !entry.name.endsWith("/") && !entry.name.startsWith("__MACOSX/") && !baseNameOf(entry.name).startsWith("."),
+    filter: (entry) => {
+      if (entry.name.endsWith("/") || entry.name.startsWith("__MACOSX/") || baseNameOf(entry.name).startsWith(".")) return false;
+      if (!mimeTypeOfName(entry.name)) return false;
+      totalBytes += entry.originalSize;
+      pageCount += 1;
+      if (entry.originalSize > MAX_ZIP_ENTRY_BYTES || totalBytes > MAX_ZIP_TOTAL_BYTES || pageCount > MAX_ZIP_PAGES) {
+        throw new ZipTooLargeError("This zip is too large to import. Download fewer pages at a time from Canva.");
+      }
+      return true;
+    },
   });
   return Object.entries(entries).flatMap(([name, bytes]) => {
     const page = pageOf(name, bytes);
@@ -52,7 +70,8 @@ export async function readImportedPages(files: File[]): Promise<ImportedPage[]> 
     if (extensionOf(file.name) === "zip" || file.type === "application/zip" || file.type === "application/x-zip-compressed") {
       try {
         pages.push(...pagesInZip(new Uint8Array(await file.arrayBuffer())));
-      } catch {
+      } catch (error) {
+        if (error instanceof ZipTooLargeError) throw new Error("“" + file.name + "”: " + error.message);
         throw new Error("“" + file.name + "” couldn't be opened. Download it again from Canva and try once more.");
       }
       continue;

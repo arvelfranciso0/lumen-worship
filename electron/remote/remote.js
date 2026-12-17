@@ -125,6 +125,10 @@
 
   function setConnection(status) {
     elements.connectionDot.className = "dot" + (status === "online" ? " online" : status === "connecting" ? " connecting" : "");
+    // Once the live screen has been shown, losing the stream locks the controls until it's back.
+    const reconnecting = status === "connecting" && !!session.liveState;
+    document.body.classList.toggle("reconnecting", reconnecting);
+    elements.reconnectingBanner.hidden = !reconnecting;
   }
 
   const can = (permission) => session.permissions.includes(permission);
@@ -134,7 +138,11 @@
   async function postJson(path, body) {
     const response = await fetch(path, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "X-Lumen-Key": pairingKey || "",
+        ...(session.token ? { "X-Lumen-Token": session.token } : {}),
+      },
       body: JSON.stringify({ key: pairingKey, token: session.token, ...body }),
     });
     let payload = null;
@@ -463,6 +471,7 @@
       const { status, payload } = await postJson("/remote/query", { kind, params: params || {} });
       if (status === 401) { handleSessionLost(payload && payload.error); return null; }
       if (status === 423) { showToast("Paused by the operator"); return null; }
+      if (status === 429) { showToast("Still loading — try again in a moment"); return null; }
       if (status !== 200) { showToast("Couldn't load that"); return null; }
       return payload.result;
     } catch {
@@ -503,11 +512,15 @@
   }
 
   async function logout() {
+    // Keeps the token until Lumen has let the QR code go, so this phone can still reconnect.
     try {
       const { status } = await postJson("/remote/logout", {});
       // The operator paused this phone; it stays connected until they resume or disconnect it.
       if (status === 423) return showToast("Paused by the operator");
-    } catch { /* the server may already be gone */ }
+      if (status >= 500) return showToast("Couldn't log out. Try again.");
+    } catch {
+      return showToast("Can't reach Lumen. Try again.");
+    }
     closeEvents();
     storeToken(null);
     session.token = null;

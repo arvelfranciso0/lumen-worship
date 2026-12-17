@@ -57,7 +57,7 @@ export function useSongActions(
       favs: withoutKey(previousState.favs, songId),
       // If the deleted song was active, loads the first built-in song with none of its slides showing.
       ...(previousState.songId === songId
-        ? { songId: SONGS[0].id, idx: PAST_START_INDEX, liveEntryId: null, liveLineupId: null }
+        ? { songId: SONGS[0].id, idx: PAST_START_INDEX, mode: "songs" as const, liveEntryId: null, liveLineupId: null }
         : {}),
     }));
   }, [patch]);

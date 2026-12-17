@@ -1,37 +1,48 @@
 ## What's new
 
-### Preview before going live
-- **Browsing never changes the screen**: clicking a song, lineup item or Bible chapter opens a preview. Pick the slide to start with, then press **Enter** or click **Go live** to put it on screen.
-- **Nothing shows until you present**: before you press **Present** (F5), the screen stays empty. Clicking slides and pressing Next only moves your selection, and Present starts from the slide you selected.
-- **See what's on screen**: the live column shows "On screen" with the song or verse that's showing, and the lists mark it with a **Live** badge.
+### Lineups
+- **Lineup builder**: plan a service with your songs, sermons, Bible readings and items on the left and the numbered running order on the right. Press **Save** (Ctrl+S) when you're ready, or **Discard** your changes.
+- **Service dates**: each lineup has a date, and the song library shows when a song was last used ("used 2 weeks ago").
+- **Section headings**: group the running order with headings like "Worship" or "Word".
+- **Pick several at once**: use Shift+click, Ctrl+click or Ctrl+A to move, add or remove many rows together.
+- **Copy a lineup**: start a new lineup from a copy of another.
 
-### Sermons
-- **A new Sermons tab**: make sermon slides in an editor that works like PowerPoint, with text boxes, shapes, tables, pictures, videos, Bible verses and speaker notes.
-- **Templates and themes**: start from a blank sermon or one of about 67 templates, and change the theme, colors and fonts on the **Design** tab.
-- **Transitions and animations**: make words appear on Next, line by line or word by word. Fill-in blanks show their word on Next.
-- **Bring in Canva or PowerPoint**: import pages as slides, and export a sermon to a `.lumensermon` file to open on another computer.
-- **Into the service**: add a sermon to a lineup from **Slide Show → Add to Lineup**. While a sermon is on screen, the live column shows the speaker notes of this slide and the next one.
+### During the service
+- **Screen controls**: **Clear text**, **Clear background**, **Black** and **Logo** sit in the live column (keys B, G, Shift+B and L).
+- **Ready before you present**: the output box shows the slide that will go up first, and turns red once you're presenting.
+- **Service clock and Up next**: see how long the service has run, and the next items in the running lineup.
+- **Cut by default**: slides now change with a plain cut, and there are ten more transitions to choose from.
 
-### Songs
-- **Song templates**: new songs start from a template with a moving background and a matching font and style.
-- **A design for each song**: a song can have its own theme, font and background for each slide, plus transitions and animations, in the new song editor.
-- **Darken on the Design tab**: **Darken** now sits on the **Design** tab and darkens only the slides you select.
+### Bible
+- **Style your verses**: the new **Text** menu on the Bible tab sets the font, size, case, color, outline, alignment and line spacing.
+- **The reference your way**: show it at the top or bottom, or hide it, with full or short book names and the translation shown or hidden.
+- **Verse numbers and long verses**: show a small number before each verse. Long verses shrink to fit the screen.
 
-### Screens
-- **Countdown**: start a countdown for the service from the **Screens** tab and show it on your stage screens.
-- **Livestream for OBS**: one Browser Source shows song and Bible words as a lower third over the camera, and the real sermon slide in a frame beside it. It can also switch OBS scenes when a sermon starts or ends.
+### Templates and backgrounds
+- **Your own templates**: save a song's or a sermon's design as a template, then rename it, export it to share, or import templates other people made.
+- **Templates in Media**: the Media tab has a Templates view, so you can start a new song or sermon from one.
+- **Color packs**: templates that come in several colors share one card, with a dot for each color.
+- **Six new moving backgrounds**: Lightfall, Horizon Glow, Light Columns, Light Tunnel, Cloud Glory and Radiant Cross, each with a song template. Three busy ones were replaced by calmer Still Water, Nebula and Neon Glow.
 
-### Phone remote
-- **Preview on the phone**: tapping a song, lineup item or verse shows its slides. Pick where to start, then tap **Show**.
-- **Presenter view for sermons**: while a sermon is on screen, the phone shows a live picture of the screen, the slide number and a timer. It can also show the speaker notes and offer a pen for drawing on the screen, if you allow them when you make the QR code.
-- **Video controls**: a slide with a video gets a play bar on the phone.
+### Editors
+- **Save without closing**: the song editor stays open after **Save**, and **Discard** goes back to the last save.
+- **Edit many slides at once**: formatting, background, transition and video playback apply to every slide you select.
+- **Text that fits**: text boxes shrink their words to fit. **Split Slide** keeps the slide's design.
 
-### Videos
-- **Videos on slides**: put videos on sermon slides and choose whether each one plays once or loops, with or without sound.
-- **Play bar while presenting**: play, pause and skip through a video from the live column, or from the congregation's screen.
+### Screens and phones
+- **Wide screens**: slides keep their shape on wide LED walls and screens that aren't 16:9.
+- **Phone remote**: fold the show controls away to see more of the screen.
 
-### A cleaner look
-- **Square corners**: buttons, boxes, menus and slide pictures now have square corners throughout Lumen, on the phone remote and on stage screens.
-- **Number boxes**: number boxes now have their own up and down arrows.
+### Fixed
+- **Keys behind dialogs**: while a dialog or menu is open, the arrow keys, Space, Enter and B, G or L no longer change the slide on screen.
+- **Phone remote**: logging out with no connection no longer gets the phone stuck. A banner now shows while the phone reconnects, and small buttons are easier to tap.
+- **Stage screens**: a stage screen that loses Lumen dims and stops its countdown instead of showing old words.
+- **Lineups**: Ctrl+S saves the lineup builder wherever you are, and a name typed just before saving is kept.
+- **Importing**:
+  - A .txt of lyrics no longer clears the song's artist, key and other details.
+  - Esc closes the Import sermon window.
+  - Large or broken files are refused safely.
+- **Color picker and number boxes**: dragging a color no longer slows Lumen down, and you can clear a number box and type a new number.
+- **Security and speed**: the phone connection and file imports are better protected, and searching, dragging a background into place and the phone's screen picture all use less work.
 
 Phones that were connected before you updated need to reload the remote page.

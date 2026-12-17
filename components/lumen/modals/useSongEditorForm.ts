@@ -147,12 +147,20 @@ export function useSongEditorForm(lumen: UseLumen, { keepOpen = false } = {}) {
   const onFile = (file: File | undefined) => {
     if (!file) return;
     const reader = new FileReader();
+    // Fills in only what the file names, so a file of lyrics alone keeps the song's details.
     reader.onload = () => {
       const parsed = extractMetadataHeader(String(reader.result || ""));
-      setTitle(parsed.title); setArtist(parsed.artist); setKey(parsed.key); setBpm(parsed.bpm);
-      setCat(parsed.cat); setTagsText(parsed.tags.join(", ")); setCcli(parsed.ccli); setLyricsText(parsed.body);
+      if (parsed.title) setTitle(parsed.title);
+      if (parsed.artist) setArtist(parsed.artist);
+      if (parsed.key) setKey(parsed.key);
+      if (parsed.bpm) setBpm(parsed.bpm);
+      if (parsed.cat) setCat(parsed.cat);
+      if (parsed.tags.length) setTagsText(parsed.tags.join(", "));
+      if (parsed.ccli) setCcli(parsed.ccli);
+      if (parsed.body.trim()) setLyricsText(parsed.body);
       setError("");
     };
+    reader.onerror = () => setError(file.name + " couldn't be read.");
     reader.readAsText(file);
   };
 

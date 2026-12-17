@@ -18,7 +18,17 @@ const MIME_TYPES = {
 function startStaticServer(rootDir) {
   return new Promise((resolve, reject) => {
     const server = http.createServer((req, res) => {
-      const urlPath = decodeURIComponent((req.url || "/").split("?")[0]);
+      let urlPath;
+      try {
+        urlPath = decodeURIComponent((req.url || "/").split("?")[0]);
+      } catch {
+        urlPath = null;
+      }
+      if (urlPath === null || urlPath.includes("\0")) {
+        res.writeHead(400);
+        res.end();
+        return;
+      }
       const filePath = path.join(rootDir, urlPath === "/" ? "index.html" : urlPath);
       // Rejects paths outside rootDir.
       if (filePath !== rootDir && !filePath.startsWith(rootDir + path.sep)) {

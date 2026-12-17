@@ -17,6 +17,7 @@ import { LineupHeadingRow } from "./LineupHeadingRow";
 import { LineupLibraryPane, type LineupAdder } from "./LineupLibraryPane";
 import { useEntrySelection } from "./useEntrySelection";
 import { useLineupDraft } from "./useLineupDraft";
+import { overlayIsOpen } from "../ui/overlayOpen";
 
 type RowDragProps = Pick<HTMLAttributes<HTMLDivElement>, "onDragStart" | "onDragOver" | "onDrop" | "onDragEnd">;
 type Dragged = { kind: "entries"; entryIds: string[] } | { kind: "library"; add: LineupAdder } | null;
@@ -50,6 +51,7 @@ export function LineupBuilder({ lumen, lineup: savedLineup }: { lumen: UseLumen;
     const onKey = (keyEvent: globalThis.KeyboardEvent) => {
       if (!(keyEvent.ctrlKey || keyEvent.metaKey) || keyEvent.altKey || keyEvent.key.toLowerCase() !== "s") return;
       keyEvent.preventDefault();
+      if (overlayIsOpen()) return;
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
       saveLineupDraft(savedId);
     };

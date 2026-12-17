@@ -1,7 +1,7 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { cx } from "../cx";
-import { InteractiveButton } from "../ui/Interactive";
 import { useBackdropClose } from "../hooks/useBackdropClose";
 import type { UseLumen } from "../useLumen";
 
@@ -11,6 +11,20 @@ export function ConfirmDialog({ lumen }: { lumen: UseLumen }) {
   const dialog = state.confirmDialog;
   const close = () => closeConfirm();
   const backdropProps = useBackdropClose(close);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  const isOpen = !!dialog;
+  const danger = !!dialog?.danger;
+
+  // Focuses Cancel for a deletion and Confirm otherwise, then gives the focus back on close.
+  useEffect(() => {
+    if (!isOpen) return;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    (danger ? cancelRef : confirmRef).current?.focus({ preventScroll: true });
+    return () => {
+      if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+    };
+  }, [isOpen, danger]);
 
   if (!dialog) return null;
 
@@ -36,13 +50,15 @@ export function ConfirmDialog({ lumen }: { lumen: UseLumen }) {
           {dialog.body && <div className="text-[12.5px] text-muted mt-1.5 leading-[1.5]">{dialog.body}</div>}
         </div>
         <div className="flex justify-end gap-2.25 p-[14px_20px] border-t border-border bg-panel2">
-          <InteractiveButton
+          <button
+            ref={cancelRef}
             onClick={close}
             className="h-9 px-3.5 border border-border bg-panel text-[13px] text-muted cursor-pointer hover:text-text"
           >
             Cancel
-          </InteractiveButton>
+          </button>
           <button
+            ref={confirmRef}
             onClick={confirm}
             className={cx(
               "h-9 px-4 border-none text-[13px] font-semibold cursor-pointer text-white",

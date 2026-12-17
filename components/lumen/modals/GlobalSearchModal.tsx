@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { cx } from "../cx";
 import { InteractiveInput } from "../ui/Interactive";
 import { parseVerseResultId, searchAll, type SearchResult } from "../search/globalSearch";
@@ -20,11 +20,13 @@ export function GlobalSearchModal({ lumen }: { lumen: UseLumen }) {
   const close = () => patch({ globalSearchOpen: false });
   const backdropProps = useBackdropClose(close);
 
+  // Typing stays quick: the results catch up with the query a moment later.
+  const searchedQuery = useDeferredValue(state.globalSearchQuery);
   const results = useMemo(
-    () => searchAll(state.globalSearchQuery, {
+    () => searchAll(searchedQuery, {
       songs: lineupLibrary.songs, sermons: state.sermons, bibleBooks, lineups: state.lineups, looks: pickableLooks,
     }),
-    [state.globalSearchQuery, lineupLibrary.songs, state.sermons, bibleBooks, state.lineups, pickableLooks]
+    [searchedQuery, lineupLibrary.songs, state.sermons, bibleBooks, state.lineups, pickableLooks]
   );
   // The result the arrow keys are on; a new query starts again at the first.
   const [highlight, setHighlight] = useState({ query: "", index: 0 });
@@ -78,6 +80,9 @@ export function GlobalSearchModal({ lumen }: { lumen: UseLumen }) {
       className="fixed inset-0 z-140 bg-[rgba(6,6,8,.6)] backdrop-blur-[6px] flex items-start justify-center pt-[12vh]"
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Search"
         onClick={(e) => e.stopPropagation()}
         className="w-130 max-w-[92vw] max-h-[60vh] flex flex-col border border-border2 bg-panel shadow-app overflow-hidden animate-[fadeUp_.18s_ease_both]"
       >

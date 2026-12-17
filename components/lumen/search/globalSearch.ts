@@ -22,6 +22,29 @@ const MAX_RESULTS_PER_KIND = 5;
 const MIN_VERSE_TEXT_QUERY = 3;
 const SEPARATOR = "|";
 
+// Lowercased verse texts and normalized lyric lines, worked out once per Bible and song rather than on every keystroke.
+const loweredVerseCache = new WeakMap<BibleBook[], string[][][]>();
+const normalizedLyricCache = new WeakMap<Song, { lines: string[]; normalized: string[] }>();
+
+function loweredVersesOf(bibleBooks: BibleBook[]): string[][][] {
+  let lowered = loweredVerseCache.get(bibleBooks);
+  if (!lowered) {
+    lowered = bibleBooks.map((book) => book.chapters.map((chapter) => chapter.verses.map((verse) => verse.text.toLowerCase())));
+    loweredVerseCache.set(bibleBooks, lowered);
+  }
+  return lowered;
+}
+
+function lyricLinesOf(song: Song): { lines: string[]; normalized: string[] } {
+  let cached = normalizedLyricCache.get(song);
+  if (!cached) {
+    const lines = song.sections.flatMap((section) => section.lines);
+    cached = { lines, normalized: lines.map(normalizeSearchText) };
+    normalizedLyricCache.set(song, cached);
+  }
+  return cached;
+}
+
 // A verse result's id: the book, chapter and verse position needed to open it.
 export function verseResultId(book: string, chapter: number, verseIndex: number): string {
   return [book, chapter, verseIndex].join(SEPARATOR);
@@ -43,10 +66,11 @@ function searchVerses(query: string, loweredQuery: string, bibleBooks: BibleBook
     results.push({ kind: "bible-verse", id: verseResultId(target.book, target.chapter, target.verseIndex), title: target.label, subtitle: verse?.text });
   }
   if (loweredQuery.length < MIN_VERSE_TEXT_QUERY) return results;
-  for (const book of bibleBooks) {
-    for (const chapter of book.chapters) {
+  const loweredVerses = loweredVersesOf(bibleBooks);
+  for (const [bookIndex, book] of bibleBooks.entries()) {
+    for (const [chapterIndex, chapter] of book.chapters.entries()) {
       for (const [verseIndex, verse] of chapter.verses.entries()) {
-        if (!verse.text.toLowerCase().includes(loweredQuery)) continue;
+        if (!loweredVerses[bookIndex][chapterIndex][verseIndex].includes(loweredQuery)) continue;
         results.push({
           kind: "bible-verse", id: verseResultId(book.name, chapter.number, verseIndex),
           title: book.name + " " + chapter.number + ":" + verse.number, subtitle: verse.text,
@@ -68,8 +92,9 @@ export function searchAll(query: string, index: SearchIndex): SearchResult[] {
   for (const song of index.songs) {
     const haystack = [song.title, song.artist, song.tags.join(" "), song.ccli || ""].join(" ").toLowerCase();
     // A song found by its words names the line, like the library's search does.
-    const lyricLine = haystack.includes(q) ? null
-      : song.sections.flatMap((section) => section.lines).find((line) => normalizeSearchText(line).includes(lyricQuery));
+    const lyrics = haystack.includes(q) ? null : lyricLinesOf(song);
+    const lyricIndex = lyrics ? lyrics.normalized.findIndex((line) => line.includes(lyricQuery)) : -1;
+    const lyricLine = lyrics && lyricIndex >= 0 ? lyrics.lines[lyricIndex] : null;
     if (haystack.includes(q) || lyricLine) {
       results.push({ kind: "song", id: song.id, title: song.title, subtitle: lyricLine ? "“" + lyricLine.trim() + "”" : song.artist });
     }
