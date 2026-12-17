@@ -267,8 +267,8 @@ main { flex: 1; display: flex; flex-direction: column; min-height: 0; }
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 26px;
-  margin: -6px 0 -2px;
+  height: 44px;
+  margin: -15px 0 -11px;
   padding: 0;
   border: none;
   background: transparent;
@@ -284,7 +284,7 @@ main { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .controls.collapsed .controls-chevron { transform: rotate(180deg); }
 .toggle-button {
   flex: 1;
-  height: 36px;
+  height: 44px;
   font-size: 14px;
   border: 1px solid var(--border);
   background: var(--panel2);
@@ -314,6 +314,15 @@ main { flex: 1; display: flex; flex-direction: column; min-height: 0; }
   font-weight: 600;
   text-align: center;
 }
+.reconnecting-banner {
+  padding: 10px 16px;
+  background: var(--warn);
+  color: #111;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+}
+body.reconnecting .controls button { opacity: 0.4; pointer-events: none; }
 body.paused .controls button,
 body.paused .panel .row,
 body.paused .panel .cell,
@@ -399,11 +408,13 @@ body.paused .song-form button { opacity: 0.4; pointer-events: none; }
 .control-button:disabled { opacity: 0.5; }
 .up-next { margin-bottom: 16px; padding: 12px; border: 1px solid var(--accent); background: var(--accent-soft); }
 .up-next .group-title { margin-top: 0; }
-.row .row-actions { display: flex; gap: 6px; flex: none; }
+.row .row-actions { display: flex; gap: 12px; flex: none; }
 .row-action {
+  min-height: 44px;
+  min-width: 64px;
   border: 1px solid var(--border);
   background: var(--panel2);
-  padding: 6px 11px;
+  padding: 6px 12px;
   font-size: 13px;
   font-weight: 600;
 }
@@ -537,8 +548,8 @@ body.paused .stop-button { opacity: 0.4; pointer-events: none; }
 .notes-head .slide-label { margin-bottom: 0; }
 .notes-sizes { display: flex; gap: 6px; }
 .notes-size {
-  min-width: 40px;
-  height: 32px;
+  min-width: 44px;
+  height: 44px;
   border: 1px solid var(--border);
   background: var(--panel2);
   font-size: 13px;

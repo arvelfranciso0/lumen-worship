@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 import { getRepository } from "@/lib/repository";
 import { LOOKS } from "../data";
 import { downscaleImage, generateVideoPoster, MAX_BACKGROUND_IMAGE_DIMENSION } from "../media/backgroundMedia";
@@ -18,6 +18,8 @@ function withoutLook<TValue>(valuesById: Record<string, TValue>, lookId: string)
 
 // Uploading and deleting custom image/video backgrounds.
 export function useBackgroundLibrary(patch: PatchFn<LumenState>) {
+  // The dragged position waiting for the next frame, so a drag updates the screens once per frame.
+  const framingFrameRef = useRef<{ frameId: number; draft: { lookId: string; framing: BackgroundFraming } } | null>(null);
   const addBackground = useCallback(async (file: File) => {
     const backgroundId = "bg-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     const mediaType: "image" | "video" = file.type.startsWith("video/") ? "video" : "image";
@@ -91,6 +93,8 @@ export function useBackgroundLibrary(patch: PatchFn<LumenState>) {
   // Saves one background's size and position as one undo step; the default framing is stored as nothing.
   const setBackgroundFraming = useCallback((lookId: string, framing: BackgroundFraming) => {
     const clamped = clampFraming(framing);
+    if (framingFrameRef.current) cancelAnimationFrame(framingFrameRef.current.frameId);
+    framingFrameRef.current = null;
     patch((previousState) => ({
       backgroundFramingDraft: null,
       backgroundFraming: hasManualPosition(clamped)
@@ -101,7 +105,17 @@ export function useBackgroundLibrary(patch: PatchFn<LumenState>) {
 
   // Shows a position on every screen while dragging, without saving it or adding undo steps.
   const previewBackgroundFraming = useCallback((lookId: string, framing: BackgroundFraming) => {
-    patch({ backgroundFramingDraft: { lookId, framing: clampFraming(framing) } });
+    const draft = { lookId, framing: clampFraming(framing) };
+    if (framingFrameRef.current) {
+      framingFrameRef.current.draft = draft;
+      return;
+    }
+    const frameId = requestAnimationFrame(() => {
+      const pending = framingFrameRef.current;
+      framingFrameRef.current = null;
+      if (pending) patch({ backgroundFramingDraft: pending.draft });
+    });
+    framingFrameRef.current = { frameId, draft };
   }, [patch]);
 
   return { addBackground, addSlideDesign, deleteBackground, setBackgroundFraming, previewBackgroundFraming };

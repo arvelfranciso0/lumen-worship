@@ -48,6 +48,7 @@ export function ToolbarDropdown({
         <>
           <div onClick={close} className="fixed inset-0 z-90" />
           <div
+            data-key-overlay
             className={cx(
               "absolute top-[calc(100%+8px)] left-0 z-100 border border-border2 bg-panel shadow-app p-1.5 flex flex-col gap-0.5",
               panelClassName

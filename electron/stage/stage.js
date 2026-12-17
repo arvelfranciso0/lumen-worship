@@ -28,6 +28,23 @@
   let source = null;
   let reconnectTimer = null;
   let stopped = false;
+  // How long the stream may be gone before the page stops claiming to follow the service.
+  const STALE_AFTER_MS = 5000;
+  let staleTimer = null;
+
+  function markLive() {
+    clearTimeout(staleTimer);
+    staleTimer = null;
+    document.body.classList.remove("stale");
+  }
+
+  function markLostSoon() {
+    if (staleTimer || document.body.classList.contains("stale")) return;
+    staleTimer = setTimeout(() => {
+      staleTimer = null;
+      document.body.classList.add("stale");
+    }, STALE_AFTER_MS);
+  }
   // Lumen's clock minus this device's, so the countdown is right even if this device's clock is off.
   let clockOffset = 0;
 
@@ -294,7 +311,7 @@
 
   // Redraws the countdown several times a second while it runs; refits only when its length changes.
   function updateTimer() {
-    if (!layout || !state || !state.timer || state.timer.endsAt === null) return;
+    if (!layout || !state || !state.timer || state.timer.endsAt === null || document.body.classList.contains("stale")) return;
     const timerElement = layout.elements.find((element) => element.kind === "timer");
     const node = canvas.querySelector('[data-kind="timer"]');
     if (!timerElement || !node) return;
@@ -328,7 +345,7 @@
     if (source) source.close();
     const query = "id=" + encodeURIComponent(screenId || "") + "&key=" + encodeURIComponent(screenKey || "");
     source = new EventSource("/stage/events?" + query);
-    source.addEventListener("open", () => showStatus(""));
+    source.addEventListener("open", () => { showStatus(""); markLive(); });
     source.addEventListener("layout", (event) => {
       layout = JSON.parse(event.data);
       document.title = layout.name + " · Lumen";
@@ -336,6 +353,7 @@
     });
     source.addEventListener("state", (event) => {
       state = JSON.parse(event.data);
+      markLive();
       if (typeof state.serverNow === "number") clockOffset = state.serverNow - Date.now();
       scheduleRender();
     });
@@ -356,6 +374,7 @@
         return;
       }
       showStatus("Lumen stopped sharing. Waiting for it to come back…");
+      markLostSoon();
     });
     source.addEventListener("error", () => {
       if (stopped) return;
@@ -365,6 +384,7 @@
         scheduleRender();
       }
       showStatus("Can't reach Lumen. Retrying…");
+      markLostSoon();
       if (source.readyState === EventSource.CLOSED) checkLinkThenReconnect();
     });
   }

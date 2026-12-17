@@ -7,7 +7,11 @@ const { parseBibleXml } = require("../bibleXml.js");
 const { SCHEMA, migrateSchema } = require("./schema.js");
 const { migratePersistedLineups } = require("../lineupEntries.js");
 const { rowToSong, rowToLineup, rowToBackground, rowToDownloadedBibleTranslation, rowToSermon } = require("./mappers.js");
-const { resolveWithinDir, sanitizeFileNameSegment } = require("../fsSecurity.js");
+const { resolveWithinDir, translationFileStem } = require("../fsSecurity.js");
+
+// What an uploaded background's id and file extension may contain.
+const SAFE_BACKGROUND_ID = /^[a-z0-9][a-z0-9-]{0,199}$/i;
+const SAFE_EXTENSION = /^[a-z0-9+-][a-z0-9.+-]{0,31}$/i;
 
 function createDb(dbPath) {
   const db = new DatabaseSync(dbPath);
@@ -134,9 +138,13 @@ function createDb(dbPath) {
 
     // Writes the uploaded media file asynchronously.
     async addBackground({ id, name, mediaType, mimeType, data, forSlide }) {
-      const extension = mimeType.split("/")[1] || "bin";
+      if (!SAFE_BACKGROUND_ID.test(String(id))) throw new Error("invalid background id");
+      const extension = String(mimeType).split("/")[1] || "bin";
+      if (!SAFE_EXTENSION.test(extension)) throw new Error("invalid background type");
       const fileName = id + "." + extension;
-      await fs.promises.writeFile(path.join(backgroundsDir, fileName), Buffer.from(data));
+      const filePath = resolveWithinDir(backgroundsDir, fileName);
+      if (!filePath) throw new Error("resolved path escapes its containing directory: " + fileName);
+      await fs.promises.writeFile(filePath, Buffer.from(data));
       db.prepare(
         `INSERT INTO backgrounds (id, name, media_type, mime_type, file_name, for_slide) VALUES (?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
@@ -147,8 +155,9 @@ function createDb(dbPath) {
 
     deleteBackground(id) {
       const row = db.prepare("SELECT file_name FROM backgrounds WHERE id = ?").get(id);
-      if (row) {
-        try { fs.unlinkSync(path.join(backgroundsDir, row.file_name)); } catch { /* already gone */ }
+      const filePath = row && resolveWithinDir(backgroundsDir, row.file_name);
+      if (filePath) {
+        try { fs.unlinkSync(filePath); } catch { /* already gone */ }
       }
       db.prepare("DELETE FROM backgrounds WHERE id = ?").run(id);
     },
@@ -162,7 +171,7 @@ function createDb(dbPath) {
         ? Buffer.from(JSON.stringify(parseBibleXml(Buffer.from(data).toString("utf-8"))))
         : Buffer.from(data);
       const storedFormat = safeFormat === "xml" ? "json" : safeFormat;
-      const fileName = sanitizeFileNameSegment(code) + "." + storedFormat;
+      const fileName = translationFileStem(code) + "." + storedFormat;
       const filePath = resolveWithinDir(bibleTranslationsDir, fileName);
       // Throws if the resolved path escapes bibleTranslationsDir.
       if (!filePath) throw new Error("resolved path escapes its containing directory: " + fileName);

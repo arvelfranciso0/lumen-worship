@@ -208,10 +208,17 @@ function createStageHub({ pageHeaders, sendJson, writeEvent, onClientsChanged, m
   // Sends an overlay's pages on this computer its full slide, unless they already have this one; others only get words.
   function sendSlide(entry, client) {
     if (entry.screen.kind !== "overlay" || (client && !client.stageLocal)) return;
-    const payload = JSON.stringify(slidePayload(entry.screen, lastState, lastOutput, mediaOrigin()));
+    const targets = (client ? [client] : [...entry.clients]).filter((target) => target.stageLocal);
+    // With no page here to show it, the slide isn't worked out; the next page to open gets it then.
+    if (targets.length === 0) {
+      entry.lastSlide = null;
+      return;
+    }
+    const slide = slidePayload(entry.screen, lastState, lastOutput, mediaOrigin());
+    const payload = JSON.stringify(slide);
     if (!client && payload === entry.lastSlide) return;
     entry.lastSlide = payload;
-    for (const target of client ? [client] : entry.clients) if (target.stageLocal) writeEvent(target, "slide", JSON.parse(payload));
+    for (const target of targets) writeEvent(target, "slide", slide);
   }
 
   function sendUpdate(entry, client) {

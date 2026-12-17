@@ -19,6 +19,8 @@ body.idle { cursor: none; }
   justify-content: center;
 }
 
+body.stale #canvas { opacity: 0.3; transition: opacity 0.4s; }
+
 #canvas {
   position: relative;
   width: min(100vw, calc(100vh * 16 / 9));

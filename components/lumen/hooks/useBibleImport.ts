@@ -9,6 +9,22 @@ import type { LumenState } from "../lumenState";
 import { PAST_START_INDEX } from "../song/navigation";
 import type { PatchFn } from "./useUndoRedoHistory";
 
+// Largest translation file accepted; whole Bibles are a few megabytes.
+const MAX_BIBLE_FILE_BYTES = 64 * 1024 * 1024;
+
+const isWholeNumber = (value: unknown) => typeof value === "number" && Number.isInteger(value);
+
+// True when parsed data has the meta, books, chapters and verses a translation needs.
+function isBibleTranslation(parsed: unknown): parsed is BibleTranslation {
+  const translation = parsed as BibleTranslation | null;
+  if (!translation || typeof translation !== "object" || !translation.meta || typeof translation.meta !== "object") return false;
+  if (typeof translation.meta.code !== "string" || !translation.meta.code.trim() || typeof translation.meta.name !== "string" || !translation.meta.name.trim()) return false;
+  if (!Array.isArray(translation.books) || translation.books.length === 0) return false;
+  return translation.books.every((book) => !!book && isWholeNumber(book.number) && typeof book.name === "string"
+    && Array.isArray(book.chapters) && book.chapters.every((chapter) => !!chapter && isWholeNumber(chapter.number)
+      && Array.isArray(chapter.verses) && chapter.verses.every((verse) => !!verse && isWholeNumber(verse.number) && typeof verse.text === "string")));
+}
+
 export type BibleCacheActions = {
   cacheTranslation: (code: string, data: BibleTranslation, activeCodeForEviction: string) => void;
   clearLoadFailed: (code: string) => void;
@@ -24,18 +40,20 @@ export function useBibleImport(patch: PatchFn<LumenState>, activeTranslationCode
   // Imports a Bible translation file (JSON or XML, detected by content) downloaded from BIBLE_DOWNLOADS_URL.
   const importBibleTranslation = useCallback(async (file: File) => {
     setBibleImportError(null);
-    const text = await file.text();
-    let parsed: BibleTranslation;
-    let format: "json" | "xml";
-    try {
-      parsed = JSON.parse(text);
-      format = "json";
-    } catch {
-      // Falls back to file.name for files with no code/id of their own.
-      parsed = parseBibleXml(text, file.name) as BibleTranslation;
-      format = "xml";
+    if (file.size > MAX_BIBLE_FILE_BYTES) {
+      setBibleImportError(file.name + " is too large to be a Bible translation file.");
+      return;
     }
-    if (!parsed?.meta?.code || !parsed?.meta?.name || !Array.isArray(parsed?.books) || parsed.books.length === 0) {
+    const text = await file.text();
+    let parsed: unknown;
+    // XML is told apart by its first character, so it's parsed once and never tried as JSON.
+    if (text.trimStart().startsWith("<")) {
+      // Falls back to file.name for files with no code/id of their own.
+      parsed = parseBibleXml(text, file.name);
+    } else {
+      try { parsed = JSON.parse(text); } catch { parsed = null; }
+    }
+    if (!isBibleTranslation(parsed)) {
       setBibleImportError(file.name + " doesn't look like a Bible translation file.");
       return;
     }
@@ -44,8 +62,9 @@ export function useBibleImport(patch: PatchFn<LumenState>, activeTranslationCode
     const language = normalizeBibleLanguage(parsed.meta.language, name);
     const license = parsed.meta.license || "";
     const link = parsed.meta.link ?? null;
-    const data = await file.arrayBuffer();
-    getRepository().addBibleTranslation({ code, language, name, license, link, data, format });
+    // Stored as the parsed JSON, so loading it later never parses XML again.
+    const data = new TextEncoder().encode(JSON.stringify(parsed)).buffer as ArrayBuffer;
+    getRepository().addBibleTranslation({ code, language, name, license, link, data, format: "json" });
     patch((previousState) => {
       // The first import lands on a real translation; later imports leave the live position alone.
       const isFirstImport = previousState.downloadedTranslations.length === 0;

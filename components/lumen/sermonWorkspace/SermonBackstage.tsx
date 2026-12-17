@@ -158,7 +158,7 @@ export function SermonBackstage({ lumen, sermonDocument }: { lumen: UseLumen; se
       data-sermon-backstage
       className={cx("flex min-h-0 bg-bg", sermonDocument ? "absolute inset-0 z-40" : "flex-1")}
       onKeyDown={(keyEvent) => {
-        if (keyEvent.key === "Escape" && sermonDocument && !document.querySelector("[role=dialog]")) { keyEvent.stopPropagation(); sermonDocument.onBack(); }
+        if (keyEvent.key === "Escape" && sermonDocument && !document.querySelector("[role=dialog],[role=alertdialog],[aria-modal=true]")) { keyEvent.stopPropagation(); sermonDocument.onBack(); }
       }}
     >
       <nav aria-label="File" className="w-52 flex-none flex flex-col gap-0.5 p-2 bg-panel border-r border-border overflow-y-auto">

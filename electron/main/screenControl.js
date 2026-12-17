@@ -6,6 +6,8 @@ const DEFAULT_IDLE_RELEASE_MS = 5 * 60 * 1000;
 // How long an unanswered take-over request keeps other phones from asking.
 const REQUEST_HOLD_MS = 30 * 1000;
 const MAX_UP_NEXT = 20;
+// One phone's share of Up next, so it can't fill the list for the others.
+const MAX_UP_NEXT_PER_PHONE = 5;
 
 // Commands a phone may queue in Up next instead of sending them live.
 const QUEUEABLE_COMMANDS = new Set(["playSong", "playSermon", "playLineupEntry", "playVerse"]);
@@ -100,6 +102,7 @@ function createScreenControl({ idleReleaseMs = DEFAULT_IDLE_RELEASE_MS, now = Da
   function enqueue(pairingId, command, args, description) {
     if (!QUEUEABLE_COMMANDS.has(command)) return null;
     if (upNext.length >= MAX_UP_NEXT) return null;
+    if (upNext.filter((entry) => entry.pairingId === pairingId).length >= MAX_UP_NEXT_PER_PHONE) return null;
     const item = { id: crypto.randomBytes(6).toString("hex"), pairingId, command, args, description, queuedAt: now() };
     upNext.push(item);
     return item;

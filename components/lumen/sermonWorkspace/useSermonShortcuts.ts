@@ -8,13 +8,14 @@ import {
 import type { SermonEditor } from "./useSermonEditor";
 import type { SlideImport } from "./useSlideImport";
 import type { UseLumen } from "../useLumen";
+import { overlayIsOpen } from "../ui/overlayOpen";
 
 const TEXT_FIELD_TAGS = /^(INPUT|TEXTAREA|SELECT)$/;
 const BACKSTAGE_SELECTOR = "[data-sermon-backstage]";
 
 // Where Ctrl+X/C/V act: the slide list, the slide, or nowhere when text is being typed or a dialog is open.
 function clipboardPlaceOf(root: HTMLElement | null): ClipboardPlace | null {
-  if (!root || document.querySelector("[role=dialog]") || root.querySelector(BACKSTAGE_SELECTOR)) return null;
+  if (!root || overlayIsOpen() || root.querySelector(BACKSTAGE_SELECTOR)) return null;
   const active = document.activeElement as HTMLElement | null;
   if (active && (active.isContentEditable || TEXT_FIELD_TAGS.test(active.tagName))) return null;
   if (active?.closest("[data-sermon-slides]")) return "slides";
@@ -61,7 +62,7 @@ export function useSermonShortcuts(
 
     // Runs before the app's own keys, so F5 presents this sermon rather than whatever is loaded.
     const onKeyDown = (keyEvent: KeyboardEvent) => {
-      if (document.querySelector("[role=dialog]") || rootRef.current?.querySelector(BACKSTAGE_SELECTOR)) return;
+      if (overlayIsOpen() || rootRef.current?.querySelector(BACKSTAGE_SELECTOR)) return;
       const { lumen: currentLumen, editor: current, history: ownHistory } = latestRef.current;
       const isCommand = keyEvent.ctrlKey || keyEvent.metaKey;
       const active = document.activeElement as HTMLElement | null;

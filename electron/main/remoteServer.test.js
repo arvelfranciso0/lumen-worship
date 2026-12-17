@@ -135,8 +135,12 @@ async function startWithPhone(permissions, extra = {}) {
   const pairing = await server.createPairing({ label: "Pastor", permissions });
   const key = pairing.url ? new URL(pairing.url).hash.slice(1) : null;
   const base = "http://127.0.0.1:" + status.port;
-  const post = async (path, body) => {
-    const response = await fetch(base + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  // Sends the key and token as headers too, as the phone page does.
+  const post = async (path, body, { withHeaders = true } = {}) => {
+    const headers = { "Content-Type": "application/json" };
+    if (withHeaders && body.key) headers["X-Lumen-Key"] = body.key;
+    if (withHeaders && body.token) headers["X-Lumen-Token"] = body.token;
+    const response = await fetch(base + path, { method: "POST", headers, body: JSON.stringify(body) });
     return { status: response.status, body: await response.json() };
   };
   const operatorEvent = { sender: operatorWindow.webContents };
@@ -159,6 +163,20 @@ test("a phone with Draw puts its pen on the slide on screen, and the drawing goe
     assert.equal(badColor.status, 400);
     phone.server.pushState(phone.operatorEvent, { slideKey: "songs|sermon-a|1", current: null, next: null });
     assert.deepEqual(phone.inks.at(-1), { slideKey: "songs|sermon-a|0", strokes: [] });
+  } finally {
+    await phone.server.shutdown();
+  }
+});
+
+test("a large post without the pairing's key and token in its headers is refused before its body is read", async (context) => {
+  const phone = await startWithPhone(["slides", "screen", "draw"]);
+  try {
+    if (!phone.key) return context.skip("no network address to pair on");
+    const { token } = (await phone.post("/remote/claim", { key: phone.key })).body;
+    phone.server.pushState(phone.operatorEvent, { slideKey: "k", current: null, next: null });
+    const refused = await phone.post("/remote/ink", { key: phone.key, token, ink: { slideKey: "k", strokes: [] } }, { withHeaders: false });
+    assert.equal(refused.status, 401);
+    assert.equal(phone.inks.length, 0);
   } finally {
     await phone.server.shutdown();
   }
