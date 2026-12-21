@@ -8,6 +8,7 @@ import { BACKGROUND_VIDEO_ID, holdPaused, isHeldPaused, registerAudienceVideo } 
 import type { MediaSchedule } from "../sermons/slideAnimation";
 import { SlideSoundContext } from "./slideImages";
 import { motionPartsOf } from "../media/motionBackgrounds";
+import { MotionSvgBackground } from "./MotionSvgBackground";
 import { ShaderBackground } from "./ShaderBackground";
 
 type LookBackgroundProps = {
@@ -16,6 +17,8 @@ type LookBackgroundProps = {
   // True for any non-audience-facing surface; renders a video look's poster
   // frame instead of a live decode there.
   preview?: boolean;
+  // Holds moving and looping backgrounds on one frame on a live screen (Performance mode); a slide's own video still plays.
+  still?: boolean;
   className?: string;
   // A slide's own video settings; without them a video loops silently like any background.
   playback?: VideoPlayback;
@@ -64,7 +67,7 @@ function FramedLook({ look, className, ...mediaProps }: MediaProps) {
   );
 }
 
-function LookMedia({ look, preview, className, style, playback, audible, restartKey }: MediaProps) {
+function LookMedia({ look, preview, still = false, className, style, playback, audible, restartKey }: MediaProps) {
   const soundAllowed = useContext(SlideSoundContext);
   if (isCustomBackground(look)) {
     if (look.mediaType === "video") {
@@ -83,6 +86,7 @@ function LookMedia({ look, preview, className, style, playback, audible, restart
           </div>
         );
       }
+      if (still && !playback) return <HeldVideo src={look.url} style={style} className={className} />;
       return (
         <BackgroundVideo
           key={playback ? restartKey : undefined}
@@ -100,15 +104,18 @@ function LookMedia({ look, preview, className, style, playback, audible, restart
   }
 
   const motion = motionPartsOf(look.id);
+  if (motion && !motion.design.shader && !preview && !still) {
+    return <MotionSvgBackground design={motion.design} tint={motion.tint} className={className} style={style} />;
+  }
   if (motion?.design.shader) {
     return (
       <ShaderBackground
         lookId={look.id} source={motion.design.shader} tint={motion.tint} fallback={look.css}
-        preview={preview} className={className} style={style}
+        preview={preview} still={still} className={className} style={style}
       />
     );
   }
-  return <div className={className} style={{ background: preview && look.still ? look.still : look.css, ...style }} />;
+  return <div className={className} style={{ background: (preview || still) && look.still ? look.still : look.css, ...style }} />;
 }
 
 // An uploaded picture; plain black takes its place when its file can't be loaded.
@@ -118,6 +125,22 @@ function BackgroundImage({ src, style, className }: { src: string; style?: CSSPr
   return (
     // eslint-disable-next-line @next/next/no-img-element -- runtime blob/custom-protocol URL, not a static asset next/image can optimize
     <img src={src} alt="" style={style} className={className} onError={() => setFailed(true)} />
+  );
+}
+
+// How far into a video its held frame is, past any fade from black at the start.
+const HELD_FRAME_SHARE = 1 / 3;
+
+// A looping background held on one sharp frame.
+function HeldVideo({ src, style, className }: { src: string; style?: CSSProperties; className?: string }) {
+  return (
+    <video
+      src={src} muted playsInline preload="auto" style={style} className={className}
+      onLoadedMetadata={(loadEvent) => {
+        const video = loadEvent.currentTarget;
+        if (Number.isFinite(video.duration)) video.currentTime = video.duration * HELD_FRAME_SHARE;
+      }}
+    />
   );
 }
 

@@ -117,7 +117,7 @@ export function AudienceSlide({ outputState, ink = null, screenHeight = 1080, se
     <div className={cx("fixed inset-0 overflow-hidden", !seeThrough && "bg-black")}>
       {seeThrough ? null : layers?.background === false
         ? <div className="absolute inset-0 bg-black" />
-        : <LookBackground look={look} black={black} playback={videoPlayback} audible restartKey={slideKey} />}
+        : <LookBackground look={look} black={black} still={performanceMode} playback={videoPlayback} audible restartKey={slideKey} />}
       {showTextBoxes && (
         <SlideImagesContext.Provider value={imageUrls ?? NO_IMAGES}>
           <SlideVideoContext.Provider value>

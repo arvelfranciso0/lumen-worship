@@ -31,7 +31,3 @@ export function subtractHighlightRange(ranges: HighlightRange[], start: number, 
 export function addHighlightRange(ranges: HighlightRange[], newRange: HighlightRange): HighlightRange[] {
   return [...subtractHighlightRange(ranges, newRange.start, newRange.end), newRange].sort((a, b) => a.start - b.start);
 }
-
-export function bibleHighlightKey(translation: string, book: string, chapter: number, verseNumber: number): string {
-  return translation + "|" + book + "|" + chapter + "|" + verseNumber;
-}

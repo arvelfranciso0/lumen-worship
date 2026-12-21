@@ -17,7 +17,7 @@ export function useAppUpdater(autoUpdateEnabled: boolean, betaUpdatesEnabled: bo
   }, []);
 
   const installUpdate = useCallback(() => {
-    getElectronUpdater()?.installUpdate();
+    getElectronUpdater()?.installUpdate().catch(() => {});
   }, []);
 
   const downloadUpdate = useCallback(() => {

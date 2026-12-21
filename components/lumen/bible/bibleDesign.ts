@@ -1,4 +1,4 @@
-import { bookAbbreviation, LYRIC_FONTS, type HighlightRange, type LyricFontId, type LyricStyle, type TextAlign } from "../data";
+import { bookAbbreviation, LYRIC_FONTS, type LyricFontId, type LyricStyle, type TextAlign } from "../data";
 import type { Slide } from "../lumenState";
 import { CASE_CHANGES, changeCase, type CaseChange } from "../sermons/richText";
 import { STAGE_LINE_HEIGHT, type SlideTextLayout } from "../presentation/stage";
@@ -99,14 +99,14 @@ export function bibleTextLayout(design: BibleDesign, verseLabel: string, compare
   };
 }
 
-// A verse's text in the design's case; the length never changes, so highlights stay on the same words.
+// A verse's text in the design's case.
 function casedText(design: BibleDesign, text: string): string {
   return design.textCase === "none" ? text : changeCase(text, 0, text.length, design.textCase);
 }
 
 // One verse as a slide, alone or beside the compared translation's wording.
 export function bibleVerseSlide({
-  design, book, chapter, verseIndex, verseLabel, text, compareText, language, translationLabel, compareLabel, highlights,
+  design, book, chapter, verseIndex, verseLabel, text, compareText, language, translationLabel, compareLabel,
 }: {
   design: BibleDesign;
   book: string;
@@ -119,15 +119,12 @@ export function bibleVerseSlide({
   language?: string;
   translationLabel: string;
   compareLabel?: string;
-  highlights: HighlightRange[];
 }): Slide {
   const comparing = !!compareText && !!compareLabel;
   const translationLabels = comparing ? [translationLabel, compareLabel] : [translationLabel];
   return {
     label: "v" + verseLabel,
     lines: comparing ? [casedText(design, text), casedText(design, compareText)] : [casedText(design, text)],
-    // The compared translation has no highlight store; highlights are keyed by the primary reference.
-    lineHighlights: comparing ? [highlights, []] : [highlights],
     slideNumber: verseIndex + 1,
     caption: bibleCaption(design, book, chapter, verseLabel, language, translationLabels),
     ...(comparing ? { compare: { verseNumber: verseLabel } } : {}),

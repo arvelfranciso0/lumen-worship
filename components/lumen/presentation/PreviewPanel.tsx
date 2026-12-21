@@ -22,7 +22,7 @@ import { ServiceClock } from "./ServiceClock";
 import { LookBackground } from "./LookBackground";
 import { SlideStage } from "./SlideStage";
 import { lyricStyleOn } from "./stage";
-import { PresentButton } from "./PresentButton";
+import { EndSermonButton, PresentButton } from "./PresentButton";
 import { PhoneRemotesList } from "./PhoneRemotesList";
 import { OperatorNotes } from "./OperatorNotes";
 import { SlideNotes } from "./SlideNotes";
@@ -194,12 +194,15 @@ export function PreviewPanel({ lumen, breakpoint }: { lumen: UseLumen; breakpoin
         <ScreenControls
           lumen={lumen}
           presentButton={
-            <PresentButton
-              isPresenting={isPresenting}
-              startPresenting={editorTarget?.present ?? lumen.presentSelection}
-              presentTitle={editorTarget?.title}
-              stopPresenting={stopPresenting}
-            />
+            <div className="flex gap-1.5">
+              {lumen.canEndSermon && <EndSermonButton onEnd={lumen.endSermon} />}
+              <PresentButton
+                isPresenting={isPresenting}
+                startPresenting={editorTarget?.present ?? lumen.presentSelection}
+                presentTitle={editorTarget?.title}
+                stopPresenting={stopPresenting}
+              />
+            </div>
           }
         />
 

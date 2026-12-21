@@ -13,6 +13,7 @@ import {
 } from "../remote/remoteSnapshot";
 import type { PatchFn } from "./useUndoRedoHistory";
 import { sendLiveVideoCommand } from "./useLiveVideo";
+import { goLivePatch } from "../song/liveView";
 import { slideHasVideo } from "../presentation/audienceVideos";
 import { isSermonSongId } from "../sermons/sermons";
 
@@ -25,6 +26,7 @@ type RemoteControlInput = {
   idx: number;
   nxt: Slide | undefined;
   allSongs: Song[];
+  songSearchText: Map<string, string>;
   findSong: (songId: string) => Song | undefined;
   bibleBooks: BibleBook[];
   revealStep: number;
@@ -156,7 +158,8 @@ function runRemoteCommand(remoteCommand: RemoteCommand, current: RemoteControlIn
       const { sermonId } = remoteCommand.args;
       // Phones only see the sermon on screen, so only it can be played.
       if (sermonId !== current.song.id || !current.state.sermons.some((candidate) => candidate.id === sermonId)) return;
-      patch({ mode: "songs", songId: sermonId, liveEntryId: null, liveLineupId: null, idx: startSlide(remoteCommand.args.slideIndex, sermonId, current) });
+      const slideIndex = startSlide(remoteCommand.args.slideIndex, sermonId, current);
+      patch((previousState) => goLivePatch(previousState, { kind: "song", songId: sermonId }, slideIndex));
       return;
     }
     case "playLineupEntry": {
@@ -166,7 +169,7 @@ function runRemoteCommand(remoteCommand: RemoteCommand, current: RemoteControlIn
       patch({
         mode: "lineups", songId: entry.songId, liveEntryId: entry.id, liveLineupId: lineup.id,
         idx: startSlide(remoteCommand.args.slideIndex, entry.songId, current),
-        activeLineupId: lineup.id, setEntries: lineup.entries, setName: lineup.name,
+        activeLineupId: lineup.id, setEntries: lineup.entries, setName: lineup.name, pausedService: null,
       });
       return;
     }
@@ -227,7 +230,7 @@ function otherTranslation(code: string | undefined, current: RemoteControlInput)
 function answerRemoteQuery(query: RemoteQuery, current: RemoteControlInput): unknown {
   switch (query.kind) {
     case "songs":
-      return buildRemoteSongList(current.allSongs);
+      return buildRemoteSongList(current.allSongs, current.songSearchText);
     case "sermons":
       return buildRemoteSermonList(current.state.sermons.filter((sermon) => sermon.id === current.song.id));
     case "lineups":

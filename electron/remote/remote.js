@@ -923,10 +923,15 @@
     renderSongs();
   }
 
+  // Same as normalizeSearchText in the app's songSearch.ts, which made each song's searchText.
+  function normalizeSearchText(text) {
+    return text.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\s+/g, " ").trim();
+  }
+
   function renderSongs() {
     if (!session.songs) return;
-    const query = session.songQuery.trim().toLowerCase();
-    const matches = session.songs.filter((song) => !query || (song.title + " " + song.artist).toLowerCase().includes(query));
+    const query = normalizeSearchText(session.songQuery);
+    const matches = session.songs.filter((song) => !query || song.searchText.includes(query));
     const liveSongId = session.liveState && session.liveState.mode === "songs" ? session.liveState.liveSongId : null;
     elements.songList.replaceChildren(...(matches.length ? matches.map((song) => createRow({
       title: song.title,

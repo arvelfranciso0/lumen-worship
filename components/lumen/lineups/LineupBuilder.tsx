@@ -12,7 +12,10 @@ import type { UseLumen } from "../useLumen";
 import { EditorSaveButton, EditorSecondaryButton } from "../workspace/EditorActions";
 import { useRegisterUndoTarget } from "../workspace/undoTarget";
 import { lineupCountLabel } from "./lineupCounts";
-import { copiedEntries, headingEntry, insertEntries, moveEntries, removeEntries, renameHeading, withDate } from "./lineupEdits";
+import { makeForLineupPatch, type BuilderReturn } from "./builderReturn";
+import { lineupEntryMenu } from "./lineupEntryMenu";
+import { ContextMenu, menuPositionOf, type MenuPosition } from "../sermonWorkspace/ContextMenu";
+import { copiedEntries, copiesOf, headingEntry, insertCopies, insertEntries, moveEntries, nudgeTarget, removeEntries, renameHeading, withDate } from "./lineupEdits";
 import { LineupHeadingRow } from "./LineupHeadingRow";
 import { LineupLibraryPane, type LineupAdder } from "./LineupLibraryPane";
 import { useEntrySelection } from "./useEntrySelection";
@@ -43,6 +46,16 @@ export function LineupBuilder({ lumen, lineup: savedLineup }: { lumen: UseLumen;
   const [nameDraft, setNameDraft] = useState<string | null>(null);
   const [copyMade, setCopyMade] = useState<CopyMade | null>(null);
   const orderListRef = useRef<HTMLDivElement>(null);
+  const [menu, setMenu] = useState<{ entryIds: string[]; position: MenuPosition } | null>(null);
+  // The song or sermon just made for this lineup, when coming back from its editor.
+  const [cameBack] = useState(() => (state.builderReturn?.lineupId === savedLineup.id ? state.builderReturn : null));
+  useEffect(() => {
+    if (!cameBack) return;
+    patch({ builderReturn: null });
+    // The keys act on the running order, so Ctrl+Z takes the new one out again.
+    orderListRef.current?.focus({ preventScroll: true });
+    orderListRef.current?.querySelector("[role=option][aria-selected=true]")?.scrollIntoView({ block: "nearest" });
+  }, [cameBack, patch]);
   useRegisterUndoTarget({ undo: draft.undo, redo: draft.redo, canUndo: draft.canUndo, canRedo: draft.canRedo });
   // Ctrl+S saves wherever the focus is while the builder is open; a field being typed in commits first.
   const { saveLineupDraft } = lumen;
@@ -67,7 +80,7 @@ export function LineupBuilder({ lumen, lineup: savedLineup }: { lumen: UseLumen;
     const song = songOf(entry);
     return song ? [{ entry, entryIndex, song }] : [];
   });
-  const selection = useEntrySelection(rows.map((row) => row.entry.id));
+  const selection = useEntrySelection(rows.map((row) => row.entry.id), cameBack?.entryId);
   const pickedRows = rows.filter((row) => selection.isPicked(row.entry.id));
   const positionOf = (entryId: string) => rows.findIndex((row) => row.entry.id === entryId);
   // New things go right after the last picked row, or at the end.
@@ -86,6 +99,10 @@ export function LineupBuilder({ lumen, lineup: savedLineup }: { lumen: UseLumen;
     const entryId = adder(atIndex);
     if (entryId) selection.selectOnly(entryId);
   };
+  // Leaves for the editor; the new song or sermon goes where a click would add it now.
+  const makeNew = (kind: BuilderReturn["kind"], title: string) => patch(makeForLineupPatch({
+    kind, title, lineupId: lineup.id, beforeEntryId: lineup.entries[insertIndex]?.id ?? null,
+  }));
   const addHeading: LineupAdder = (atIndex) => {
     const entryId = insert([headingEntry("New section")], atIndex);
     if (entryId) setEditingHeadingId(entryId);
@@ -141,20 +158,41 @@ export function LineupBuilder({ lumen, lineup: savedLineup }: { lumen: UseLumen;
     }
   };
 
-  // Moves the picked rows one place up or down, together.
-  const nudgePicked = (direction: 1 | -1) => {
-    const ids = pickedRows.map((row) => row.entry.id);
-    if (ids.length === 0) return;
-    if (direction < 0) {
-      const above = rows[positionOf(ids[0]) - 1];
-      if (above) draft.edit((current) => moveEntries(current, ids, above.entry.id));
-      return;
-    }
-    const bottom = positionOf(ids[ids.length - 1]);
-    if (!rows[bottom + 1]) return;
-    const after = rows.slice(bottom + 2).find((row) => !selection.isPicked(row.entry.id));
-    draft.edit((current) => moveEntries(current, ids, after?.entry.id ?? null));
+  // Moving rows one place up or down, together; undefined when they can't go that way.
+  const nudge = (entryIds: string[], direction: 1 | -1) => {
+    const beforeEntryId = nudgeTarget(rows.map((row) => row.entry.id), entryIds, direction);
+    return beforeEntryId === undefined ? undefined : () => draft.edit((current) => moveEntries(current, entryIds, beforeEntryId));
   };
+
+  const duplicate = (entryIds: string[]) => {
+    const copies = copiesOf(lineup, entryIds, { ...state.lineupSongLooks[lineup.id], ...state.lineupDraft?.looks });
+    draft.changeSnapshot((snapshot) => ({
+      lineup: insertCopies(snapshot.lineup, copies.entries, entryIds), looks: { ...snapshot.looks, ...copies.looks },
+    }));
+    const lastCopy = copies.entries.at(-1);
+    if (lastCopy) selection.selectOnly(lastCopy.id);
+  };
+
+  // Right-clicking a picked row is for every picked row; any other row is picked first.
+  const openMenu = (entryId: string) => (mouseEvent: MouseEvent) => {
+    mouseEvent.preventDefault();
+    const entryIds = selection.isPicked(entryId) ? pickedRows.map((row) => row.entry.id) : [entryId];
+    if (!selection.isPicked(entryId)) selection.selectOnly(entryId);
+    setMenu({ entryIds, position: menuPositionOf(mouseEvent) });
+  };
+  const menuEntries = (entryIds: string[]) => lineupEntryMenu(
+    rows.filter((row) => entryIds.includes(row.entry.id)).map((row) => row.entry),
+    {
+      edit: rows.some((row) => row.entry.id === entryIds[0] && isLineupHeading(row.entry))
+        ? { label: "Rename heading", run: () => setEditingHeadingId(entryIds[0]) } : undefined,
+      duplicate: () => duplicate(entryIds),
+      moveUp: nudge(entryIds, -1),
+      moveDown: nudge(entryIds, 1),
+      addHeadingAbove: () => add(addHeading, lineup.entries.findIndex((entry) => entry.id === entryIds[0])),
+      remove: () => removeRows(entryIds),
+      hasKeys: true,
+    },
+  );
 
   // Up/Down pick a row (Shift adds to the pick), Alt+Up/Down move the picked rows, Delete removes them,
   // Ctrl+A picks every row, Enter renames a heading and Esc drops the pick.
@@ -162,7 +200,7 @@ export function LineupBuilder({ lumen, lineup: savedLineup }: { lumen: UseLumen;
     if (keyEvent.target !== keyEvent.currentTarget || rows.length === 0) return;
     const { key, altKey, shiftKey, ctrlKey, metaKey } = keyEvent;
     if ((key === "ArrowDown" || key === "ArrowUp") && altKey) {
-      nudgePicked(key === "ArrowDown" ? 1 : -1);
+      nudge(pickedRows.map((row) => row.entry.id), key === "ArrowDown" ? 1 : -1)?.();
     } else if (key === "ArrowDown" || key === "ArrowUp") {
       selection.step(key === "ArrowDown" ? 1 : -1, shiftKey);
     } else if ((key === "Delete" || key === "Backspace") && pickedRows.length > 0) {
@@ -277,10 +315,12 @@ export function LineupBuilder({ lumen, lineup: savedLineup }: { lumen: UseLumen;
         <LineupLibraryPane
           lumen={lumen}
           lineup={lineup}
+          firstTab={cameBack?.kind === "sermon" ? "sermons" : "songs"}
           onInsert={insert}
           onAdd={(adder) => add(adder)}
           onDragAdder={(adder) => setDragged(adder ? { kind: "library", add: adder } : null)}
           onAddHeading={addHeading}
+          onMakeNew={makeNew}
         />
 
         <div className="flex-1 flex flex-col min-w-0 min-h-0">
@@ -346,6 +386,7 @@ export function LineupBuilder({ lumen, lineup: savedLineup }: { lumen: UseLumen;
                           selected={selection.isPicked(entry.id)}
                           asOption
                           onSelect={(clickEvent) => selection.click(entry.id, clickEvent)}
+                          onContextMenu={openMenu(entry.id)}
                           onEdit={() => setEditingHeadingId(entry.id)}
                           onRename={(text) => draft.edit((current) => renameHeading(current, entry.id, text))}
                           onDoneEditing={() => { setEditingHeadingId(null); orderListRef.current?.focus(); }}
@@ -367,6 +408,7 @@ export function LineupBuilder({ lumen, lineup: savedLineup }: { lumen: UseLumen;
                         dragging={isDragging(entry.id)}
                         live={isPresenting && !!song && sameTarget(liveTarget, { kind: "song", songId: song.id, lineupId: lineup.id, entryId: entry.id })}
                         onSelect={(clickEvent) => selection.click(entry.id, clickEvent)}
+                        onContextMenu={openMenu(entry.id)}
                         onRemove={() => removeRows([entry.id])}
                         dragProps={rowDragProps(row)}
                       />
@@ -380,12 +422,15 @@ export function LineupBuilder({ lumen, lineup: savedLineup }: { lumen: UseLumen;
           </div>
         </div>
       </div>
+      {menu && (
+        <ContextMenu position={menu.position} entries={menuEntries(menu.entryIds)} label="Lineup item actions" onClose={() => setMenu(null)} />
+      )}
     </div>
   );
 }
 
 function OrderEntryRow({
-  number, entry, song, selected, dragging, live, onSelect, onRemove, dragProps,
+  number, entry, song, selected, dragging, live, onSelect, onContextMenu, onRemove, dragProps,
 }: {
   number: number;
   entry: LineupEntry;
@@ -394,6 +439,7 @@ function OrderEntryRow({
   dragging: boolean;
   live: boolean;
   onSelect: (clickEvent: MouseEvent) => void;
+  onContextMenu: (mouseEvent: MouseEvent) => void;
   onRemove: () => void;
   dragProps: RowDragProps;
 }) {
@@ -405,6 +451,7 @@ function OrderEntryRow({
       role="option"
       aria-selected={selected}
       onClick={onSelect}
+      onContextMenu={onContextMenu}
       onMouseDown={(mouseEvent) => { if (mouseEvent.shiftKey) mouseEvent.preventDefault(); }}
       className={cx(
         "group flex items-center gap-2.5 p-[9px_10px] border cursor-pointer select-none",

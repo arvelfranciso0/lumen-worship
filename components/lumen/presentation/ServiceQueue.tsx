@@ -3,19 +3,23 @@
 import { cx } from "../cx";
 import { lineupEntryIcon } from "../layout/sidebar/LineupDetail";
 import { lineupItemTitle } from "../song/lineupItems";
-import { previewPatch } from "../song/liveView";
+import { previewPatch, sermonOnScreen, servicePlaceOf } from "../song/liveView";
 import type { UseLumen } from "../useLumen";
 
 // How many of the set's next items are listed.
 const SHOWN_ITEMS = 5;
 
-// The running lineup's next items; a click opens one's preview in the Lineups tab, as clicking it there does.
+// The running lineup's next items, also while a sermon from outside it is on screen; a click opens one's preview in the Lineups tab, as clicking it there does.
 export function ServiceQueue({ lumen }: { lumen: UseLumen }) {
   const { state, patch, findSong, isPresenting } = lumen;
-  const lineupId = state.liveLineupId;
-  if (!isPresenting || state.mode !== "lineups" || !lineupId) return null;
-  const liveIndex = state.setEntries.findIndex((entry) => entry.id === state.liveEntryId);
-  const upcoming = state.setEntries.slice(liveIndex + 1).flatMap((entry) => {
+  const place = state.mode === "lineups" || sermonOnScreen(state) ? servicePlaceOf(state) : null;
+  const lineup = place && state.lineups.find((candidate) => candidate.id === place.lineupId);
+  if (!isPresenting || !place || !lineup) return null;
+  const lineupId = lineup.id;
+  const placeIndex = lineup.entries.findIndex((entry) => entry.id === place.entryId);
+  // An item still waiting before its first slide hasn't been shown, so it's the next one.
+  const waiting = state.mode === "lineups" && state.idx < 0;
+  const upcoming = lineup.entries.slice(waiting ? placeIndex : placeIndex + 1).flatMap((entry) => {
     const title = entry.item ? lineupItemTitle(entry.item) : findSong(entry.songId)?.title;
     return title ? [{ entry, title }] : [];
   });
@@ -26,7 +30,7 @@ export function ServiceQueue({ lumen }: { lumen: UseLumen }) {
     <div className="flex-none flex flex-col gap-1.5 pt-2.5 border-t border-border">
       <div className="flex items-baseline gap-2">
         <span className="text-[10.5px] font-semibold tracking-[.06em] uppercase text-faint">Up next in the service</span>
-        <span className="ml-auto text-[10.5px] text-faint truncate">{state.setName}</span>
+        <span className="ml-auto text-[10.5px] text-faint truncate">{lineup.name}</span>
       </div>
       {shown.length === 0 ? (
         <span className="text-[11.5px] text-muted">This is the last item in the set.</span>

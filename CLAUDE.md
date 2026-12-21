@@ -61,7 +61,10 @@ show. Phones still use the live `go()`, but before Present they see "Not present
 state, `notPresentingState`) with Prev/Next/Blank/Black off, and their Show only sets what Present will start; stage screens
 name no song and show no slide, and the Screens tab's audience preview says Not presenting (`AudiencePreview`, except in the
 background framing editor). While a slide's video plays, the phones' screen picture refreshes every second
-(`VIDEO_CAPTURE_EVERY_MS` in `remoteServer.js`) instead of settling; a phone downloads it only while it's shown (`loadScreenPicture`), once for both views. The sermon editor's End Show appears only while that sermon is on screen. The live column shows "On screen: …"
+(`VIDEO_CAPTURE_EVERY_MS` in `remoteServer.js`) instead of settling; a phone downloads it only while it's shown (`loadScreenPicture`), once for both views. The sermon editor's End Show appears only while that sermon is on screen. A sermon put on screen while a
+lineup is running keeps the lineup's place (`servicePlaceOf` in `song/liveView.ts`: the live entry, or `state.pausedService`), so End Show becomes End Sermon,
+also beside Stop in the live column (`canEndSermon`, `endSermon`): the show keeps running and waits, with no words, before the lineup's next item
+(`endSermonPatch`, idx `PAST_START_INDEX`) until Next. Stop and Esc always end the whole show. The live column shows "On screen: …"
 with Show slides (`showLive`); lists mark what's on screen with `ui/LiveBadge.tsx` while presenting.
 The live column's Screen controls (`presentation/ScreenControls.tsx`, actions in `screenClears.ts`, keys B, G, Shift+B, L) are
 Clear text (`blank`), Clear background (`clearBackground`, words on black), Black and Logo (`logo`, the background `logoLookId`
@@ -106,6 +109,12 @@ worth knowing before touching this:
   support (`main/byteRange.js`); videos need it to seek and loop. Output and stage windows set
   `backgroundThrottling: false` and native window occlusion is turned off, so an unfocused output keeps playing;
   `BackgroundVideo` in `presentation/LookBackground.tsx` also restarts a looping video that stops on its own.
+- Updates (`main/updater.js`) download while Lumen is open and install with no wizard after it closes. `hooks/useUpdateRestart.ts` offers
+  Restart now / Later once per version, never while presenting, typing or behind a dialog; Later installs on the next normal close.
+  Restart now closes the operator window first and runs `quitAndInstall(true, true)` on `will-quit`, because the installer force-closes a
+  running app; keeping Lumen open at the unsaved-changes question (`useCloseGuard`) cancels it.
+  Opening Lumen while it still installs (`main/installingMessage.js`, a marker file plus the running installer) shows a message from a separate
+  PowerShell process, since the installer closes anything started from Lumen's folder; it opens Lumen once the installer ends.
 
 ### Tailwind v4 — CSS-first config, and a cascade-layer gotcha
 
@@ -259,7 +268,10 @@ A lyric outline comes from `lyricOutlineStyle` (same file): sized in em and draw
 Its text boxes swap only on the default background (`boxesOnDefaultBackground`, `SlideDisplay.boxTextColor`).
 Moving backgrounds (`media/motionBackgrounds.ts`) are built-in looks drawn as animated SVG data URLs (SMIL), one per design
 and tint (`motion-<design>-<tint>`); `Look.still` is the same picture without animation, which `LookBackground` shows
-wherever `preview` is set, so only the live screens move. Only each design's own tint is in `pickableLooks`.
+wherever `preview` is set, so only the live screens move. There `MotionSvgBackground` steps the SVG by hand and `ShaderBackground` draws
+at about 30 frames a second (`presentation/motionFrames.ts`), because a CSS-background SVG redraws at the screen's full refresh rate and starves
+a wireless screen share. The operator's `LiveOutputBox` shows the still frame of a moving or looping background (a slide's own video still plays),
+and Performance mode (`still` on `LookBackground`) holds them on one frame on the audience screen too. Only each design's own tint is in `pickableLooks`.
 Designs with a `shader` (`media/shaderDesigns.ts`: GLSL fragment shaders sharing one header) are drawn by WebGL instead
 (`presentation/ShaderBackground.tsx`, `shaderRenderer.ts`): live screens run a canvas capped at the design's `maxPixels`, and every
 preview shows a still frame drawn once on one shared WebGL canvas and cached; their `css` is a plain gradient shown until then.
@@ -275,6 +287,7 @@ box the same size (`designFromPlain` with a font size, `PLAIN_TEXT_AREA`). `useL
 Song ▾); the app's tab bar stays above the song workspace and asks before discarding unsaved changes
 (`songWorkspace/songEditorLeave.ts`); closing the window asks too, and waits for a running import (`hooks/useCloseGuard.ts`, `hooks/closeHold.ts`).
 Global search (`search/globalSearch.ts`) covers songs (by title, artist, tags, CCLI or any lyric line, which the result then quotes), sermons, Bible verses, lineups and backgrounds; its background results open the Media tab.
+The Songs tab, the lineup builder, the sidebar's lineup library and phones find songs by lyrics too (`songSearchText` in `useLumen`).
 Sermon slides use `defaultSongStyle` / `defaultLyricFamily`. Bible verses use `state.bibleDesign` (persisted pref, `bible/bibleDesign.ts`),
 set from the Bible toolbar's Text ▾ (`layout/BibleDesignDropdown.tsx`): font, size, Change Case (the editors' `changeCase`, applied to the
 verse text by `bibleVerseSlide`), color, outline, alignment, line spacing, the reference's
@@ -462,6 +475,12 @@ also go into its draft (`draftFollowing` in `useLineupActions`), so saving the d
 The sidebar's `LineupDetail` saves at once (it's used during the service) and picks rows the same way, with Remove for the picked rows.
 The song and sermon libraries (builder and sidebar) pick the same way too; + or dragging a picked one adds them all, in order
 (`insertEntries`, `addSongsToLineup`), and `lineups/PickedBar.tsx` is the shared "N picked" bar.
+The builder's + New song / + New sermon (and + New song “…” when a search finds nothing, which fills in the name) leave for the normal editor
+(`state.builderReturn`, memory only, logic in `lineups/builderReturn.ts`), with a ← Back to “<lineup>” bar above it (`BuilderReturnBar`). Saving the song, or
+picking or importing the sermon, puts it into the draft once as one undo step, where the builder was adding (`addMadeToLineup`); coming back picks its row.
+Leaving another way before it's made drops the trip (`tripIsOver`), so later songs aren't added.
+Right-clicking a row in the sidebar's `LineupDetail` or the builder opens one shared menu (`lineups/lineupEntryMenu.ts`), for every picked row when it's picked:
+Duplicate (with its slide backgrounds), Move up/down, Add heading above, Remove; the sidebar adds Present from here / Go live and Edit or Rename.
 A lineup has a service date (`Lineup.date`, SQLite column `service_date`; new ones get the coming Sunday, and a name that was the old
 date's follows a new one, `withDate`); the library marks each song "used 2 weeks ago" from the other lineups' past dates
 (`lastUsedDates`, `usedAgoLabel` in `lineups/lineupNames.ts`), amber within `RECENT_USE_DAYS`. The sidebar's `LineupDetail` stays the place to preview and play entries, with Edit in builder; phones

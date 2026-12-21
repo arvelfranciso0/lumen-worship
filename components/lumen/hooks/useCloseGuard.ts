@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { hasElectronApi } from "@/lib/repository/electron";
+import { getElectronUpdater } from "../electron-bridges/electronUpdater";
 import { songEditorHasUnsavedChanges } from "../songWorkspace/songEditorLeave";
 import { openSermonEditorHasUnsavedChanges } from "../sermonWorkspace/useSermonEdits";
 import { unsavedSermonIds } from "../sermons/sermonEdits";
@@ -14,10 +15,19 @@ export function useCloseGuard(lumen: UseLumen) {
   const { askConfirm } = lumen;
   const closeAllowedRef = useRef(false);
   const closeWaitingRef = useRef(false);
+  const closeAskedRef = useRef(false);
   const stateRef = useRef(lumen.state);
   useEffect(() => {
     stateRef.current = lumen.state;
   });
+
+  // Keeping Lumen open, however the question was closed, also drops a restart for an update.
+  const { confirmDialog } = lumen.state;
+  useEffect(() => {
+    if (confirmDialog || !closeAskedRef.current) return;
+    closeAskedRef.current = false;
+    if (!closeAllowedRef.current) getElectronUpdater()?.cancelInstall().catch(() => {});
+  }, [confirmDialog]);
 
   useEffect(() => {
     const onBeforeUnload = (unloadEvent: BeforeUnloadEvent) => {
@@ -39,6 +49,7 @@ export function useCloseGuard(lumen: UseLumen) {
       unloadEvent.returnValue = true;
       if (!hasElectronApi()) return;
       const what = unsavedSong ? "this song" : unsavedSermon ? "your sermon changes" : "your lineup changes";
+      closeAskedRef.current = true;
       askConfirm({
         title: "Close without saving " + what + "?",
         body: "You haven't saved " + what + ". Closing Lumen throws them away; press Cancel to keep editing, then Save.",

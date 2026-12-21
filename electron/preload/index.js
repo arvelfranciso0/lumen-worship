@@ -83,6 +83,7 @@ contextBridge.exposeInMainWorld("electronUpdater", {
     return () => ipcRenderer.removeListener("update:status", handler);
   },
   installUpdate: () => ipcRenderer.invoke("update:install"),
+  cancelInstall: () => ipcRenderer.invoke("update:cancelInstall"),
   setAutoUpdateEnabled: (enabled) => ipcRenderer.invoke("update:setAutoUpdateEnabled", enabled),
   setBetaUpdatesEnabled: (enabled) => ipcRenderer.invoke("update:setBetaUpdatesEnabled", enabled),
   downloadUpdate: () => ipcRenderer.invoke("update:download"),

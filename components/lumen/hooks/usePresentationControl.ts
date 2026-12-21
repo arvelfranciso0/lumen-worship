@@ -21,8 +21,8 @@ export function usePresentationControl(
     if (isPresenting) return;
     if (getElectronDisplay() && !audienceReady) { onNoAudience?.(); return; }
     patch((previousState) => (secondaryDisplayAvailable || getElectronDisplay()
-      ? (previousState.outputEnabled ? {} : { outputEnabled: true, presentStartedAt: Date.now() })
-      : { presenting: true, presentStartedAt: Date.now() }));
+      ? (previousState.outputEnabled ? {} : { outputEnabled: true, presentStartedAt: Date.now(), pausedService: null })
+      : { presenting: true, presentStartedAt: Date.now(), pausedService: null }));
     onLive?.();
   }, [isPresenting, patch, secondaryDisplayAvailable, onLive, audienceReady, onNoAudience]);
 

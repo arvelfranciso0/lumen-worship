@@ -1,7 +1,8 @@
+import type { BuilderReturn } from "./lineups/builderReturn";
 import type { SermonEdits } from "./sermons/sermonEdits";
 import {
   DEFAULT_LAYOUT_SIZES, DEFAULT_LAYOUT_VISIBILITY, DEFAULT_LYRIC_FONT, DEFAULT_LYRIC_STYLE, DEFAULT_TRANSLATION,
-  type BibleHighlights, type CustomBackground, type DownloadedBibleTranslation, type HighlightRange,
+  type CustomBackground, type DownloadedBibleTranslation, type HighlightRange,
   type LayoutSizes, type LayoutVisibility, type Lineup, type LineupEntry, type LiveHighlightSelection, type LyricFontId,
   type LyricStyle, type Section, type Sermon, type SlideAnimation, type SongStyle, type SlideTextBox, type SlideTransition, type Song, type TourMode, type VideoPlayback, type TourSeenFlags,
 } from "./data";
@@ -37,6 +38,9 @@ export type ConfirmDialogState = {
   body?: string;
   danger?: boolean;
   confirmLabel?: string;
+  cancelLabel?: string;
+  // Focuses Cancel, for a dialog that opens on its own and could catch a stray key.
+  focusCancel?: boolean;
   onConfirm: () => void;
 };
 
@@ -93,6 +97,8 @@ export type LumenState = {
   liveEntryId: string | null;
   // The lineup the live song was picked from; scopes its backgrounds regardless of which tab is browsed.
   liveLineupId: string | null;
+  // Where the running lineup stopped for a sermon that isn't being shown from it, so End Sermon can carry on there. Not persisted.
+  pausedService: ServicePlace | null;
   setName: string;
   activeLineupId: string | null;
   songOverrides: Record<string, Section[]>;
@@ -105,6 +111,8 @@ export type LumenState = {
   lineupBuilderId: string | null;
   // The builder's unsaved edits to that lineup, written only on Save; memory only.
   lineupDraft: LineupDraft | null;
+  // Set while making a song or sermon for the lineup in the builder; memory only.
+  builderReturn: BuilderReturn | null;
   // Which lineup's detail view (Sidebar's LineupDetail) is currently open; not persisted.
   viewingLineupId: string | null;
   layoutSizes: LayoutSizes;
@@ -112,7 +120,6 @@ export type LumenState = {
   customBackgrounds: CustomBackground[];
   downloadedTranslations: DownloadedBibleTranslation[];
   lyricStyle: LyricStyle;
-  bibleHighlights: BibleHighlights;
   // Whether the second-monitor audience output window should be open right now. Not persisted.
   outputEnabled: boolean;
   // Monitors the audience output shows on, all with the same slide; null until chosen (picks a second monitor). Persisted.
@@ -222,6 +229,9 @@ export type LumenState = {
   backgroundFramingDraft: { lookId: string; framing: BackgroundFraming } | null;
 };
 
+// One entry of one lineup.
+export type ServicePlace = { lineupId: string; entryId: string };
+
 export type Slide = {
   label: string; lines: string[]; lineHighlights?: HighlightRange[][]; slideNumber: number; caption: string;
   // Song mode only: per-slide background override and operator note, carried from Section.
@@ -241,7 +251,7 @@ export const UNDO_STACK_CAP = 50;
 // State keys tracked for undo/redo — content edits only, not navigation/UI state or uploaded files.
 export const HISTORY_TRACKED_KEYS: (keyof LumenState)[] = [
   "songOverrides", "songMetaOverrides", "setEntries", "setName", "lyricStyle",
-  "bibleHighlights", "favs", "lineups", "lineupSongLooks",
+  "favs", "lineups", "lineupSongLooks",
   "customSongs", "sermons", "font", "scale",
   "backgroundFraming", "backgroundDim", "bibleDesign",
 ];
@@ -253,16 +263,15 @@ export const INITIAL_STATE: LumenState = {
   clearBackground: false, logo: false, logoLookId: null, userSongTemplates: [], userSermonTemplates: [], presentStartedAt: null, reveal: { key: "", step: 0 },
   settingsOpen: false, font: DEFAULT_LYRIC_FONT, theme: null,
   mode: "songs", book: "Genesis", chapter: 1, trans: DEFAULT_TRANSLATION,
-  setEntries: ["s1", "s3", "s4", "s6"].map((songId) => ({ id: "entry-" + songId, songId })), liveEntryId: null, liveLineupId: null,
+  setEntries: ["s1", "s3", "s4", "s6"].map((songId) => ({ id: "entry-" + songId, songId })), liveEntryId: null, liveLineupId: null, pausedService: null,
   setName: "Set 1", activeLineupId: null,
   songOverrides: {}, lyricsEditorOpen: false,
   customSongs: [], uploadOpen: false,
-  lineups: [], sermons: [], lineupBuilderId: null, lineupDraft: null, viewingLineupId: null,
+  lineups: [], sermons: [], lineupBuilderId: null, lineupDraft: null, builderReturn: null, viewingLineupId: null,
   layoutSizes: DEFAULT_LAYOUT_SIZES, layoutVisibility: DEFAULT_LAYOUT_VISIBILITY,
   customBackgrounds: [],
   downloadedTranslations: [],
   lyricStyle: DEFAULT_LYRIC_STYLE,
-  bibleHighlights: {},
   outputEnabled: false, outputDisplayIds: null, audienceLayers: { text: true, background: true, caption: true }, audienceName: "",
   autoUpdateEnabled: false, betaUpdatesEnabled: false, remotePermissions: DEFAULT_REMOTE_PERMISSIONS,
   hasSeenOnboarding: false,

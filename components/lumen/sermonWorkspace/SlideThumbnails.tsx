@@ -8,6 +8,7 @@ import { passesToApp } from "./SlideCanvas";
 import { SlidePicture } from "./SlidePicture";
 import { addSlideWithLayout, moveSelectedSlides, slideMenuEntries } from "./slideCommands";
 import type { SermonEditor } from "./useSermonEditor";
+import { isSongLive } from "../song/liveView";
 import type { UseLumen } from "../useLumen";
 import { SlideRail, SlideRailItem } from "../workspace/SlideRail";
 
@@ -27,7 +28,7 @@ export function SlideThumbnails({ lumen, editor, header, onDropFiles }: {
   // Where a dragged slide or file would land: before this index.
   const [dropAt, setDropAt] = useState<number | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const isLive = lumen.isPresenting && state.mode === "songs" && state.songId === editor.documentId;
+  const isLive = isSongLive(state, editor.documentId);
 
   useEffect(() => {
     listRef.current?.querySelector<HTMLElement>("[data-selected-slide]")?.scrollIntoView({ block: "nearest" });

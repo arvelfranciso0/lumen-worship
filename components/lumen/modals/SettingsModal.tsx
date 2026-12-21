@@ -65,7 +65,7 @@ export function SettingsModal({ lumen }: { lumen: UseLumen }) {
 
   const updateStatusLabel =
     !state.autoUpdateEnabled ? "Won't check for updates automatically"
-    : updateStatus.status === "downloaded" ? "Update " + updateStatus.version + " ready — restart to install"
+    : updateStatus.status === "downloaded" ? "Update " + updateStatus.version + " ready. It installs when you close or restart Lumen"
     : updateStatus.status === "downloading" ? "Downloading update… " + Math.round(updateStatus.percent) + "%"
     : updateStatus.status === "available" && updateStatus.isBeta ? "Beta " + updateStatus.version + " available — download it from Updates"
     : updateStatus.status === "available" ? "Update " + updateStatus.version + " available"
@@ -195,7 +195,7 @@ export function SettingsModal({ lumen }: { lumen: UseLumen }) {
 
             {sectionId === "performance" && (
               <SettingCard>
-                <SettingRow title="Performance mode" description="Forces slide transitions to Cut, for slower machines.">
+                <SettingRow title="Performance mode" description="Holds moving and looping backgrounds still and cuts between slides. Turn it on if the screen lags, such as on a slower computer or when sharing to a TV over Wi-Fi.">
                   <Toggle
                     on={state.performanceMode}
                     onToggle={() => patch((previousState) => ({ performanceMode: !previousState.performanceMode }))}

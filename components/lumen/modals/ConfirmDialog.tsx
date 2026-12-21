@@ -14,17 +14,17 @@ export function ConfirmDialog({ lumen }: { lumen: UseLumen }) {
   const cancelRef = useRef<HTMLButtonElement>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
   const isOpen = !!dialog;
-  const danger = !!dialog?.danger;
+  const cancelFirst = !!(dialog?.danger || dialog?.focusCancel);
 
-  // Focuses Cancel for a deletion and Confirm otherwise, then gives the focus back on close.
+  // Focuses Cancel for a deletion or when asked to, and Confirm otherwise, then gives the focus back on close.
   useEffect(() => {
     if (!isOpen) return;
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    (danger ? cancelRef : confirmRef).current?.focus({ preventScroll: true });
+    (cancelFirst ? cancelRef : confirmRef).current?.focus({ preventScroll: true });
     return () => {
       if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
     };
-  }, [isOpen, danger]);
+  }, [isOpen, cancelFirst]);
 
   if (!dialog) return null;
 
@@ -55,7 +55,7 @@ export function ConfirmDialog({ lumen }: { lumen: UseLumen }) {
             onClick={close}
             className="h-9 px-3.5 border border-border bg-panel text-[13px] text-muted cursor-pointer hover:text-text"
           >
-            Cancel
+            {dialog.cancelLabel || "Cancel"}
           </button>
           <button
             ref={confirmRef}

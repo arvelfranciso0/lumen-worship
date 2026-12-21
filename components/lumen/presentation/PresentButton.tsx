@@ -4,6 +4,21 @@ import { cx } from "../cx";
 import { InteractiveButton } from "../ui/Interactive";
 import { PresentIcon, StopIcon } from "../ui/icons";
 
+export const END_SERMON_TITLE = "Take the sermon off and go back to the lineup; the screen waits without words until Next";
+
+// Ends only the sermon and carries on with the lineup it's part of; the show keeps running.
+export function EndSermonButton({ onEnd }: { onEnd: () => void }) {
+  return (
+    <InteractiveButton
+      onClick={onEnd}
+      title={END_SERMON_TITLE}
+      className="h-9 w-full flex items-center justify-center border border-accent bg-accent text-white p-0 cursor-pointer text-[12.5px] font-semibold transition-colors hover:brightness-110"
+    >
+      End Sermon
+    </InteractiveButton>
+  );
+}
+
 // Present (F5) before the show, Stop (Esc) during it.
 export function PresentButton({
   isPresenting, startPresenting, stopPresenting, presentTitle = "Present (F5)",

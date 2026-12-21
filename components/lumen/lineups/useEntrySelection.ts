@@ -9,8 +9,11 @@ const NO_SELECTION: Selection = { entryIds: [], anchorId: null, focusId: null };
 
 // Picking lineup rows like files: a click picks one, Ctrl+click adds or drops one, Shift+click picks a range.
 // orderedIds are the rows as shown; picked ids come back in that order.
-export function useEntrySelection(orderedIds: string[]) {
-  const [selection, setSelection] = useState<Selection>(NO_SELECTION);
+// firstPickedId is the row picked to begin with, if any.
+export function useEntrySelection(orderedIds: string[], firstPickedId: string | null = null) {
+  const [selection, setSelection] = useState<Selection>(
+    firstPickedId ? { entryIds: [firstPickedId], anchorId: firstPickedId, focusId: firstPickedId } : NO_SELECTION
+  );
   const positionOf = (entryId: string | null) => (entryId ? orderedIds.indexOf(entryId) : -1);
   const pickedSet = useMemo(() => new Set(selection.entryIds), [selection.entryIds]);
   const pickedIds = orderedIds.filter((entryId) => pickedSet.has(entryId));
