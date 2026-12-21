@@ -104,7 +104,7 @@ const ALL_STEPS: Record<TourMode, TourStep[]> = {
     {
       target: "lineup-new",
       title: "Build a lineup",
-      body: "New lineup starts one named after the coming Sunday and opens the builder: your songs, sermons and Bible readings on the left, the running order on the right. Click to add, drag to place, and add headings like “Worship” or “Word”. It saves as you go.",
+      body: "New lineup starts one named after the coming Sunday and opens the builder: your songs, sermons and Bible readings on the left, the running order on the right. Click to add, drag to place, and add headings like “Worship” or “Word”. Press Save when you're done.",
     },
     { target: "present", title: "Go live", body: "Activate a lineup, pick a song, and hit Present (or F5) to send it to the audience display." },
   ],

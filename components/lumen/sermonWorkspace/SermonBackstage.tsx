@@ -18,6 +18,7 @@ import type { SaveSermonTemplate } from "./useSaveSermonTemplate";
 import { LiveBadge } from "../ui/LiveBadge";
 import { MoreButton } from "../workspace/MoreButton";
 import { NameDialog } from "../workspace/NameDialog";
+import { isSongLive } from "../song/liveView";
 import type { UseLumen } from "../useLumen";
 
 type BackstagePage = "home" | "new" | "open" | "info" | "export";
@@ -98,7 +99,8 @@ export function SermonBackstage({ lumen, sermonDocument }: { lumen: UseLumen; se
   const display = useSermonDisplay(lumen);
   const newSermon = useNewSermon(lumen);
   const importFlow = useSermonImportFlow(lumen);
-  const [page, setPage] = useState<BackstagePage>("home");
+  // Coming from the lineup builder for a new sermon, the templates show first.
+  const [page, setPage] = useState<BackstagePage>(() => (state.builderReturn && !state.builderReturn.entryId ? "new" : "home"));
   const [now] = useState(() => Date.now());
   const [exportError, setExportError] = useState("");
   const [menu, setMenu] = useState<{ sermonId: string; position: MenuPosition } | null>(null);
@@ -227,7 +229,7 @@ export function SermonBackstage({ lumen, sermonDocument }: { lumen: UseLumen; se
                       </div>
                       {recent.map((sermon) => {
                         const isOpen = sermon.id === openSermonId;
-                        const live = lumen.isPresenting && state.mode === "songs" && state.songId === sermon.id;
+                        const live = isSongLive(state, sermon.id);
                         const title = editedTitleOf(state.sermonEdits, sermon) || "Untitled sermon";
                         return (
                           <div key={sermon.id} role="row" className="group flex items-center hover:bg-raise" onContextMenu={sermonMenuOnRightClick(sermon.id, requestMenu)}>

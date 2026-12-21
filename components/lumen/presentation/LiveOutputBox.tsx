@@ -1,13 +1,16 @@
 "use client";
 
 import type { CSSProperties, ReactNode, RefObject } from "react";
-import type { LookOption, LyricStyle } from "../data";
+import { isCustomBackground, type LookOption, type LyricStyle } from "../data";
 import type { AudienceLayers } from "../electron-bridges/electronDisplay";
 import { cx } from "../cx";
 import { LookBackground } from "./LookBackground";
 import { SlideStage } from "./SlideStage";
 import { lyricStyleOn } from "./stage";
 import type { UseLumen } from "../useLumen";
+
+// True when a looping background has a still frame to show here, so the computer draws it only once, on the audience screen.
+const hasStillFrame = (look: LookOption) => (isCustomBackground(look) ? look.mediaType === "video" && !!look.posterUrl : !!look.still);
 
 // Minimum caption font size for the live output box.
 const LIVE_CAPTION_MIN_SIZE = "7px";
@@ -80,7 +83,7 @@ export function LiveOutputBox({
             <LookBackground
               look={curLook}
               black={black}
-              preview={presentingPreview}
+              preview={presentingPreview || (!cur.videoPlayback && hasStillFrame(curLook))}
               playback={cur.videoPlayback}
               restartKey={transitionKey + "|" + curLook.id}
             />

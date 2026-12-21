@@ -2,15 +2,25 @@
 
 **New**
 
-- **Style your Bible verses**: a new **Text** menu next to **Background** on the Bible tab sets the font, size, case, color, outline, alignment and line spacing of every verse.
-- **The reference your way**: show the reference at the top or bottom of the screen, or hide it. You can also set its size, use full book names ("Genesis 1:1") or short ones ("GEN 1:1"), and show or hide the translation.
-- **Verse numbers**: show a small verse number before the text.
-- **Long verses fit**: a long verse now shrinks to fit the screen, and a short one stays at the size you chose. The reference keeps its size.
+- **Updates without the installer window**: Lumen downloads an update while you work, then asks **Restart now?** It never asks while you're presenting or typing.
+  - **Restart now** closes Lumen, installs the update and opens it again. This takes about half a minute.
+  - **Later** keeps Lumen open. The update installs when you close Lumen, so the next time you open it, it's up to date.
+  - If you open Lumen while the update is still installing, a message asks you to wait, and Lumen opens by itself when it's done.
+  - This starts with the next update after this beta. Installing this beta still shows the installer window.
+- **End Sermon**: when you put a sermon on screen during a running lineup, **End Sermon** (next to **Stop** in the live column, and on the sermon editor's **Slide Show** tab) takes the sermon off without ending the show. The screen waits with no words until you press **Next** for the lineup's next item. **Up next** keeps showing the lineup while the sermon is on screen.
+- **Make songs and sermons from the lineup builder**: **+ New song** and **+ New sermon** open the editor with a **← Back to** bar for your lineup. When you save the song or make the sermon, it's added where you were adding. If a search finds nothing, you can start a new song or sermon with that name.
+- **Right-click a lineup row**: **Duplicate**, **Move up**, **Move down**, **Add heading above** and **Remove**, for every picked row. In the sidebar's lineup you also get **Present from here** (or **Go live**) and **Edit** or **Rename**.
+- **Find songs by their lyrics**: type a line of a song to find it in the Songs tab, the lineup builder, the sidebar's lineup library and the phone remote.
+
+**Changed**
+
+- **Smoother moving backgrounds**: moving backgrounds are drawn at about 30 frames a second, which keeps a screen shared to a TV over Wi-Fi from falling behind.
+- **Lighter live preview**: the Live output box shows a still frame of a moving or looping background, so the computer only draws it on the audience screen. A slide's own video still plays there.
+- **Performance mode** now also holds moving and looping backgrounds still on the audience screen.
+- **Highlighting is for songs only**: you can no longer highlight words in Bible verses, and highlights made on verses before are no longer shown.
 
 **Fixed**
 
-- **Screens list**: a stage screen or livestream that isn't open anywhere now shows **Offline** in the Screens list under Live output, instead of sample words.
-- **Number boxes**: you can now delete a number and type a new one. A number that's too small gets a red outline until you press Enter, and then it changes to the smallest allowed value. You can't type a number above the largest allowed value.
-- **Color picker**: dragging in the color picker no longer slows Lumen down or shows an error. Undo puts back the color from before the whole drag in one step.
+- **Live mark**: a sermon on screen from a lineup now shows as live in the Sermons tab and the sermon editor.
 
-⚠️ This is a beta. Test the new Bible styles on your own projector and stage screens before a service, and please report anything broken.
+⚠️ This is a beta. Before a service, try **End Sermon** with a sermon in your lineup, and check moving backgrounds on your projector and any Wi-Fi screen. Please report anything broken.

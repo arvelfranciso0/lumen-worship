@@ -107,9 +107,10 @@ function notPresentingState(mode: RemoteLiveState["mode"], translation: string):
   };
 }
 
-export function buildRemoteSongList(songs: Song[]) {
+// Songs for a phone by title, each with the text its search box looks in (lyrics included).
+export function buildRemoteSongList(songs: Song[], searchText: Map<string, string>) {
   return songs
-    .map((song) => ({ id: song.id, title: song.title, artist: song.artist }))
+    .map((song) => ({ id: song.id, title: song.title, artist: song.artist, searchText: searchText.get(song.id) ?? "" }))
     .sort((first, second) => first.title.localeCompare(second.title));
 }
 

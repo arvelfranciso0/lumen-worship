@@ -59,8 +59,9 @@ test("live state marks a sermon and carries its notes and slide key", () => {
 });
 
 test("song list is sorted by title", () => {
-  const songs = buildRemoteSongList([{ ...SONG, id: "b", title: "Way Maker" }, SONG]);
+  const songs = buildRemoteSongList([{ ...SONG, id: "b", title: "Way Maker" }, SONG], new Map([["amazing", "amazing grace how sweet the sound"]]));
   assert.deepEqual(songs.map((song) => song.id), ["amazing", "b"]);
+  assert.deepEqual(songs.map((song) => song.searchText), ["amazing grace how sweet the sound", ""]);
 });
 
 test("lineup list names items and missing songs", () => {

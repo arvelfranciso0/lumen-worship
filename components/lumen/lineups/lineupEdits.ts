@@ -28,6 +28,12 @@ export function insertEntries(lineup: Lineup, newEntries: LineupEntry[], atIndex
   return { ...lineup, entries };
 }
 
+// Puts entries, in order, before another entry (the end when null or no longer there).
+export function insertBefore(lineup: Lineup, newEntries: LineupEntry[], beforeEntryId: string | null): Lineup {
+  const beforeIndex = lineup.entries.findIndex((entry) => entry.id === beforeEntryId);
+  return insertEntries(lineup, newEntries, beforeIndex === -1 ? undefined : beforeIndex);
+}
+
 // Moves entries, kept in their order, to sit before another entry (the end when null); the same lineup when nothing moves.
 export function moveEntries(lineup: Lineup, entryIds: string[], beforeEntryId: string | null): Lineup {
   const moving = new Set(entryIds);
@@ -37,6 +43,15 @@ export function moveEntries(lineup: Lineup, entryIds: string[], beforeEntryId: s
   const beforeIndex = beforeEntryId ? rest.findIndex((entry) => entry.id === beforeEntryId) : -1;
   rest.splice(beforeIndex === -1 ? rest.length : beforeIndex, 0, ...moved);
   return rest.every((entry, index) => entry === lineup.entries[index]) ? lineup : { ...lineup, entries: rest };
+}
+
+// Where picked rows go for one step up or down: the entry they'd sit before (null is the end), or undefined when they can't move.
+export function nudgeTarget(orderedIds: string[], pickedIds: string[], direction: 1 | -1): string | null | undefined {
+  if (pickedIds.length === 0) return undefined;
+  if (direction < 0) return orderedIds[orderedIds.indexOf(pickedIds[0]) - 1];
+  const bottom = orderedIds.indexOf(pickedIds[pickedIds.length - 1]);
+  if (bottom === -1 || bottom === orderedIds.length - 1) return undefined;
+  return orderedIds.slice(bottom + 2).find((entryId) => !pickedIds.includes(entryId)) ?? null;
 }
 
 export function removeEntries(lineup: Lineup, entryIds: string[]): Lineup {
@@ -62,11 +77,29 @@ export function withDate(lineup: Lineup, date: string, otherNames: string[]): Li
   return updated;
 }
 
+// The same song, item or heading under a new entry id.
+function copyOfEntry(entry: LineupEntry): LineupEntry {
+  if (entry.item) return itemEntry(entry.item);
+  return typeof entry.heading === "string" ? headingEntry(entry.heading) : songEntry(entry.songId);
+}
+
+// Copies of some of a lineup's entries, in its order, and each copy's slide backgrounds.
+export function copiesOf(lineup: Lineup, entryIds: string[], looks: EntryLooks): { entries: LineupEntry[]; looks: EntryLooks } {
+  const picked = new Set(entryIds);
+  return copiedEntries({ ...lineup, entries: lineup.entries.filter((entry) => picked.has(entry.id)) }, looks);
+}
+
+// Puts copies right after the last of the entries they were made from.
+export function insertCopies(lineup: Lineup, copies: LineupEntry[], sourceIds: string[]): Lineup {
+  const lastIndex = lineup.entries.findLastIndex((entry) => sourceIds.includes(entry.id));
+  return insertEntries(lineup, copies, lastIndex === -1 ? undefined : lastIndex + 1);
+}
+
 // A copy of another lineup's running order with new entry ids, and each copied entry's slide backgrounds.
 export function copiedEntries(source: Lineup, sourceLooks: EntryLooks): { entries: LineupEntry[]; looks: EntryLooks } {
   const looks: EntryLooks = {};
   const entries = source.entries.map((entry) => {
-    const copy = entry.item ? itemEntry(entry.item) : typeof entry.heading === "string" ? headingEntry(entry.heading) : songEntry(entry.songId);
+    const copy = copyOfEntry(entry);
     if (sourceLooks[entry.id]) looks[copy.id] = sourceLooks[entry.id];
     return copy;
   });
@@ -76,6 +109,19 @@ export function copiedEntries(source: Lineup, sourceLooks: EntryLooks): { entrie
 // The lineup builder's unsaved edits: the draft lineup, the slide backgrounds of entries it copied, and its own undo steps.
 export type DraftSnapshot = { lineup: Lineup; looks: EntryLooks };
 export type LineupDraft = DraftSnapshot & { past: DraftSnapshot[]; future: DraftSnapshot[] };
+
+const UNDO_LIMIT = 100;
+
+// Applies a change to a lineup's draft (starting one from the saved lineup), keeping the step before for Undo; null when nothing changed.
+export function changedDraft(
+  currentDraft: LineupDraft | null, saved: Lineup, change: (snapshot: DraftSnapshot) => DraftSnapshot,
+): LineupDraft | null {
+  const current: LineupDraft = currentDraft?.lineup.id === saved.id ? currentDraft : { lineup: saved, looks: {}, past: [], future: [] };
+  const before: DraftSnapshot = { lineup: current.lineup, looks: current.looks };
+  const next = change(before);
+  if (next.lineup === before.lineup && next.looks === before.looks) return null;
+  return { ...next, past: [...current.past.slice(-UNDO_LIMIT), before], future: [] };
+}
 
 // Whether a draft differs from the saved lineup it was made from.
 export function draftHasChanges(draft: LineupDraft | null, lineups: Lineup[]): boolean {

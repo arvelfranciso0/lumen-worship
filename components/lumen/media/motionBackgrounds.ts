@@ -27,6 +27,7 @@ export type MotionDesign = { id: string; name: string; tints: string[] } & (
   | { draw: (tint: MotionTint, random: Random) => DesignParts; shader?: undefined }
   | { shader: ShaderSource; draw?: undefined }
 );
+export type SvgMotionDesign = Extract<MotionDesign, { shader?: undefined }>;
 
 // The same numbers every time for the same seed, so a design never changes between runs.
 function seededRandom(seed: number): Random {
@@ -646,6 +647,13 @@ function seedOf(text: string): number {
   return hash >>> 0;
 }
 
+// A design drawn in a tint as an animated SVG; idPrefix keeps its gradients apart from others on the same page.
+export function motionSvgOf(design: SvgMotionDesign, tint: MotionTint, idPrefix = ""): string {
+  const parts = design.draw(tint, seededRandom(seedOf(design.id)));
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}" viewBox="0 0 ${WIDTH} ${HEIGHT}" preserveAspectRatio="xMidYMid slice"><defs>${parts.defs}</defs>${parts.body}</svg>`;
+  return idPrefix ? svg.replace(/ id="/g, ` id="${idPrefix}`).replace(/url\(#/g, `url(#${idPrefix}`) : svg;
+}
+
 // What a shader design shows before its first frame is drawn, or where it can't be.
 const shaderFallback = (tint: MotionTint) =>
   `radial-gradient(ellipse at 50% 45%, ${tint.mid} 0%, ${tint.deep} 70%), ${tint.deep}`;
@@ -657,8 +665,7 @@ function motionLook(design: MotionDesign, tint: MotionTint): Look {
     const fallback = shaderFallback(tint);
     return { id: motionLookId(design.id, tint.id), name, kind: "Motion", swatch: fallback, css: fallback, still: fallback };
   }
-  const parts = design.draw(tint, seededRandom(seedOf(design.id)));
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}" viewBox="0 0 ${WIDTH} ${HEIGHT}" preserveAspectRatio="xMidYMid slice"><defs>${parts.defs}</defs>${parts.body}</svg>`;
+  const svg = motionSvgOf(design, tint);
   const css = (source: string) => `${svgUrl(source)} center / cover no-repeat, ${tint.deep}`;
   const still = css(withoutAnimation(svg));
   return { id: motionLookId(design.id, tint.id), name, kind: "Motion", swatch: still, css: css(svg), still };

@@ -3,10 +3,12 @@
 import { useMemo, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { cx } from "../cx";
 import type { Lineup, LineupEntry, LineupItem } from "../data";
+import { normalizeSearchText } from "../search/songSearch";
 import { sermonSubtitle, sortSermons } from "../sermons/sermons";
 import { buildScriptureItem, pickedScripture } from "../song/lineupItems";
 import { BibleTabIcon, ScreenBlankIcon, SermonsTabIcon, SongsTabIcon } from "../ui/icons";
 import type { UseLumen } from "../useLumen";
+import type { BuilderReturn } from "./builderReturn";
 import { itemEntry, songEntry } from "./lineupEdits";
 import { daysSince, lastUsedDates, RECENT_USE_DAYS, usedAgoLabel } from "./lineupNames";
 import { PickedBar } from "./PickedBar";
@@ -15,7 +17,7 @@ import { useEntrySelection } from "./useEntrySelection";
 // Adds something to the lineup at a place (the builder's insert point when not given) and returns the new entry's id.
 export type LineupAdder = (atIndex?: number) => string | undefined;
 
-type LibraryTab = "songs" | "sermons" | "bible" | "items";
+export type LibraryTab = "songs" | "sermons" | "bible" | "items";
 
 const TABS: { id: LibraryTab; label: string; Icon: (props: { className?: string }) => ReactNode }[] = [
   { id: "songs", label: "Songs", Icon: SongsTabIcon },
@@ -26,21 +28,27 @@ const TABS: { id: LibraryTab; label: string; Icon: (props: { className?: string 
 
 const INPUT_CLASS = "w-full h-8.5 px-2.5 border border-border bg-panel2 text-text text-[13px] outline-none focus:border-accent focus:shadow-[0_0_0_3px_var(--accent-soft)]";
 
+const NEW_BUTTON_CLASS = "px-3 border border-accent bg-accent-soft text-[12.5px] font-semibold text-text cursor-pointer whitespace-nowrap hover:bg-accent hover:text-white";
+
 // The builder's left side: what can go into a lineup. A click adds at the insert point; dragging places it;
 // Shift or Ctrl+click picks several songs or sermons to add together.
 export function LineupLibraryPane({
-  lumen, lineup, onInsert, onAdd, onDragAdder, onAddHeading,
+  lumen, lineup, firstTab, onInsert, onAdd, onDragAdder, onAddHeading, onMakeNew,
 }: {
   lumen: UseLumen;
   lineup: Lineup;
+  // The tab shown to begin with.
+  firstTab: LibraryTab;
   // Puts entries into the lineup being built at a place (the end when not given) and returns the last one's id.
   onInsert: (entries: LineupEntry[], atIndex?: number) => string | undefined;
   onAdd: (adder: LineupAdder) => void;
   onDragAdder: (adder: LineupAdder | null) => void;
   onAddHeading: LineupAdder;
+  // Leaves for the editor to make a song or sermon for this lineup, named title when given.
+  onMakeNew: (kind: BuilderReturn["kind"], title: string) => void;
 }) {
-  const { state, allSongs } = lumen;
-  const [tab, setTab] = useState<LibraryTab>("songs");
+  const { state, allSongs, songSearchText } = lumen;
+  const [tab, setTab] = useState<LibraryTab>(firstTab);
   const [query, setQuery] = useState("");
 
   // How many times each song or sermon is already in this lineup.
@@ -53,9 +61,10 @@ export function LineupLibraryPane({
   const lastUsed = useMemo(() => lastUsedDates(state.lineups, lineup.id), [state.lineups, lineup.id]);
 
   const normalizedQuery = query.trim().toLowerCase();
-  const songs = useMemo(() => (normalizedQuery
-    ? allSongs.filter((song) => (song.title + " " + song.artist + " " + song.tags.join(" ")).toLowerCase().includes(normalizedQuery))
-    : allSongs), [allSongs, normalizedQuery]);
+  const songs = useMemo(() => {
+    const songQuery = normalizeSearchText(query);
+    return songQuery ? allSongs.filter((song) => (songSearchText.get(song.id) ?? "").includes(songQuery)) : allSongs;
+  }, [allSongs, songSearchText, query]);
   const sortedSermons = useMemo(() => sortSermons(state.sermons), [state.sermons]);
   const sermons = useMemo(() => sortedSermons.filter((sermon) => (
     !normalizedQuery || (sermon.title + " " + sermon.preacher + " " + sermon.series).toLowerCase().includes(normalizedQuery)
@@ -96,6 +105,15 @@ export function LineupLibraryPane({
     onDragEnd: () => onDragAdder(null),
   });
 
+  // A search that finds nothing can start a new song or sermon with that name.
+  const newKind = tab === "sermons" ? "sermon" as const : "song" as const;
+  const searchedName = query.trim().slice(0, 80);
+  const newFromSearch = searchedName && (
+    <button onClick={() => onMakeNew(newKind, searchedName)} className={cx(NEW_BUTTON_CLASS, "max-w-full h-8 truncate")}>
+      + New {newKind} “{searchedName}”
+    </button>
+  );
+
   return (
     <div className="w-[42%] min-w-75 max-w-115 flex-none flex flex-col min-h-0 border-r border-border bg-panel">
       <div role="tablist" aria-label="Add from" className="flex-none flex border-b border-border">
@@ -118,15 +136,24 @@ export function LineupLibraryPane({
 
       {(tab === "songs" || tab === "sermons") && (
         <div className="flex-none p-[12px_12px_8px]">
-          <input
-            autoFocus
-            data-tour="lineup-search"
-            value={query}
-            onChange={(changeEvent) => { setQuery(changeEvent.target.value); selection.clear(); }}
-            placeholder={tab === "songs" ? "Search songs, artists, tags" : "Search sermons"}
-            aria-label={tab === "songs" ? "Search songs" : "Search sermons"}
-            className={INPUT_CLASS}
-          />
+          <div className="flex gap-2">
+            <input
+              autoFocus
+              data-tour="lineup-search"
+              value={query}
+              onChange={(changeEvent) => { setQuery(changeEvent.target.value); selection.clear(); }}
+              placeholder={tab === "songs" ? "Search songs, lyrics, tags" : "Search sermons"}
+              aria-label={tab === "songs" ? "Search songs" : "Search sermons"}
+              className={cx(INPUT_CLASS, "flex-1 min-w-0")}
+            />
+            <button
+              onClick={() => onMakeNew(newKind, "")}
+              title={"Make a new " + newKind + " for this lineup, then come back here"}
+              className={cx(NEW_BUTTON_CLASS, "flex-none h-8.5")}
+            >
+              + New {newKind}
+            </button>
+          </div>
           {pickedIds.length > 1 && (
             <PickedBar
               className="mt-2"
@@ -142,7 +169,10 @@ export function LineupLibraryPane({
 
       <div onKeyDown={onListKey} className="flex-1 min-h-0 overflow-y-auto p-[0_12px_14px]">
         {tab === "songs" && (
-          <LibraryList empty={allSongs.length === 0 ? "No songs in your library yet." : "No songs match “" + query.trim() + "”."}>
+          <LibraryList
+            empty={allSongs.length === 0 ? "No songs in your library yet." : "No songs match “" + query.trim() + "”."}
+            action={newFromSearch}
+          >
             {songs.map((song) => (
               <LibraryRow
                 key={song.id}
@@ -158,7 +188,10 @@ export function LineupLibraryPane({
         )}
 
         {tab === "sermons" && (
-          <LibraryList empty={state.sermons.length === 0 ? "No sermons yet. Make one in the Sermons tab." : "No sermons match “" + query.trim() + "”."}>
+          <LibraryList
+            empty={state.sermons.length === 0 ? "No sermons yet." : "No sermons match “" + query.trim() + "”."}
+            action={newFromSearch}
+          >
             {sermons.map((sermon) => (
               <LibraryRow
                 key={sermon.id}
@@ -197,8 +230,8 @@ export function LineupLibraryPane({
   );
 }
 
-function LibraryList({ children, empty }: { children: ReactNode[]; empty: string }) {
-  if (children.length === 0) return <div className="p-[20px_4px] text-[12.5px] text-muted">{empty}</div>;
+function LibraryList({ children, empty, action }: { children: ReactNode[]; empty: string; action?: ReactNode }) {
+  if (children.length === 0) return <div className="flex flex-col items-start gap-2.5 p-[20px_4px] text-[12.5px] text-muted">{empty}{action}</div>;
   return <div className="flex flex-col gap-1">{children}</div>;
 }
 

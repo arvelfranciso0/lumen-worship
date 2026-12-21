@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type DragEvent, type KeyboardEvent } from "react";
+import { useMemo, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { cx } from "../../cx";
 import { InteractiveButton, InteractiveInput } from "../../ui/Interactive";
 import { ResizeHandle } from "../ResizeHandle";
@@ -10,9 +10,12 @@ import { BibleTabIcon, EditIcon, ScreenBlankIcon, SermonsTabIcon } from "../../u
 import { isLineupHeading, LINEUP_ITEM_TYPES } from "../../song/lineupItems";
 import { lineupCountLabel } from "../../lineups/lineupCounts";
 import { LineupHeadingRow } from "../../lineups/LineupHeadingRow";
-import { draftHasChanges } from "../../lineups/lineupEdits";
+import { draftHasChanges, nudgeTarget } from "../../lineups/lineupEdits";
+import { lineupEntryMenu, type LineupMenuActions } from "../../lineups/lineupEntryMenu";
+import { ContextMenu, menuPositionOf, type MenuPosition } from "../../sermonWorkspace/ContextMenu";
 import { PickedBar } from "../../lineups/PickedBar";
 import { useEntrySelection } from "../../lineups/useEntrySelection";
+import { normalizeSearchText } from "../../search/songSearch";
 import { isSermonSongId } from "../../sermons/sermons";
 import { LiveBadge } from "../../ui/LiveBadge";
 import { previewPatch, sameTarget } from "../../song/liveView";
@@ -47,8 +50,9 @@ export function LineupDetail({
   canBuild: boolean;
 }) {
   const {
-    state, patch, allSongs, sermonSongs, findSong, lineupScope, moveLineupEntries, removeLineupEntries, addSongsToLineup, addLineupItem, updateLineupItem,
+    state, patch, allSongs, songSearchText, sermonSongs, findSong, lineupScope, moveLineupEntries, removeLineupEntries, addSongsToLineup, addLineupItem, updateLineupItem,
     removeSongFromLineup, renameLineup, deleteLineup, askConfirm, adjustLayoutSize, bible, isPresenting, liveTarget, renameLineupHeading,
+    duplicateLineupEntries, addLineupHeading, goLive, startPresenting,
   } = lumen;
   const [editingHeadingId, setEditingHeadingId] = useState<string | null>(null);
   const [renaming, setRenaming] = useState(false);
@@ -61,6 +65,11 @@ export function LineupDetail({
   const [draggedEntryIds, setDraggedEntryIds] = useState<string[] | null>(null);
   const [renamingEntryId, setRenamingEntryId] = useState<string | null>(null);
   const [entryNameDraft, setEntryNameDraft] = useState("");
+
+  const startEntryRename = (entry: LineupEntry) => {
+    setEntryNameDraft(entry.item?.type === "standby" ? entry.item.name ?? "" : "");
+    setRenamingEntryId(entry.id);
+  };
 
   // Saves a standby item's new name; an empty name falls back to "Standby".
   const commitEntryRename = (entryId: string) => {
@@ -104,6 +113,61 @@ export function LineupDetail({
     onDragEnd: () => setDraggedEntryIds(null),
   });
 
+  const [menu, setMenu] = useState<{ entryIds: string[]; position: MenuPosition } | null>(null);
+  // Right-clicking a picked row is for every picked row; any other row is picked first.
+  const openMenu = (entryId: string) => (mouseEvent: MouseEvent) => {
+    mouseEvent.preventDefault();
+    const entryIds = selection.isPicked(entryId) ? pickedIds : [entryId];
+    if (!selection.isPicked(entryId)) selection.selectOnly(entryId);
+    setMenu({ entryIds, position: menuPositionOf(mouseEvent) });
+  };
+  // Changes one entry: a song or sermon in its editor, a reading in its dialog, a name in place.
+  const editCommandOf = (entry: LineupEntry): LineupMenuActions["edit"] => {
+    if (isLineupHeading(entry)) return { label: "Rename heading", run: () => setEditingHeadingId(entry.id) };
+    if (entry.item?.type === "scripture") return { label: "Edit Bible reading", run: () => patch({ lineupItemDialog: { lineupId: lineup.id, entryId: entry.id } }) };
+    if (entry.item) return entry.item.type === "standby" ? { label: "Rename standby", run: () => startEntryRename(entry) } : undefined;
+    if (isSermonSongId(entry.songId)) {
+      // Phones have no sermon editor.
+      return canBuild ? {
+        label: "Edit sermon",
+        run: () => patch({
+          sidebarTab: "sermons", mediaTabOpen: false, screensTabOpen: false, phonesTabOpen: false, sidebarDrawerOpen: false,
+          openSermonId: entry.songId, sermonSlideIndex: 0, sermonRibbonTab: "home",
+        }),
+      } : undefined;
+    }
+    return {
+      label: "Edit song",
+      run: () => patch((previousState) => ({
+        views: { ...previousState.views, lineups: { kind: "song", songId: entry.songId, lineupId: lineup.id, entryId: entry.id } },
+        songEditorOpen: true, songEditorMode: "edit", songEditorTab: "lyrics", sidebarDrawerOpen: false,
+      })),
+    };
+  };
+  const menuEntries = (entryIds: string[]) => {
+    const rows = listRows.filter((row) => entryIds.includes(row.entry.id));
+    const first = rows[0];
+    if (!first) return [];
+    const nudge = (direction: 1 | -1) => {
+      const beforeEntryId = nudgeTarget(listRows.map((row) => row.entry.id), entryIds, direction);
+      return beforeEntryId === undefined ? undefined : () => moveLineupEntries(lineup.id, entryIds, beforeEntryId);
+    };
+    const target = first.song && { kind: "song" as const, songId: first.song.id, lineupId: lineup.id, entryId: first.entry.id };
+    return lineupEntryMenu(rows.map((row) => row.entry), {
+      goLive: target && {
+        label: isPresenting ? "Go live" : "Present from here",
+        disabled: isPresenting && sameTarget(liveTarget, target),
+        run: () => { goLive(target, 0); if (!isPresenting) startPresenting(); },
+      },
+      edit: editCommandOf(first.entry),
+      duplicate: () => duplicateLineupEntries(lineup, entryIds, state.lineupSongLooks[lineup.id] ?? {}),
+      moveUp: nudge(-1),
+      moveDown: nudge(1),
+      addHeadingAbove: () => setEditingHeadingId(addLineupHeading(lineup.id, first.entry.id)),
+      remove: () => { removeLineupEntries(lineup.id, entryIds); selection.clear(); },
+    });
+  };
+
   const addItem = (type: LineupItemType) => {
     if (type === "standby") addLineupItem(lineup.id, { type: "standby" });
     else patch({ lineupItemDialog: { lineupId: lineup.id, entryId: null } });
@@ -111,9 +175,11 @@ export function LineupDetail({
 
   const filteredLibrary = useMemo(() => {
     const library = [...allSongs, ...sermonSongs];
-    const query = libraryQuery.trim().toLowerCase();
-    return query ? library.filter((songEntry) => (songEntry.title + " " + songEntry.artist).toLowerCase().includes(query)) : library;
-  }, [allSongs, sermonSongs, libraryQuery]);
+    const query = normalizeSearchText(libraryQuery);
+    return query
+      ? library.filter((songEntry) => (songSearchText.get(songEntry.id) ?? normalizeSearchText(songEntry.title + " " + songEntry.artist)).includes(query))
+      : library;
+  }, [allSongs, sermonSongs, songSearchText, libraryQuery]);
   const librarySelection = useEntrySelection(filteredLibrary.map((librarySong) => librarySong.id));
   const pickedLibraryIds = librarySelection.pickedIds;
   // A picked song carries every picked one with it.
@@ -252,8 +318,9 @@ export function LineupDetail({
                   key={entry.id}
                   text={entry.heading ?? ""}
                   editing={editingHeadingId === entry.id}
-                  selected={selection.isPicked(entry.id) && pickedIds.length > 1}
+                  selected={(selection.isPicked(entry.id) && pickedIds.length > 1) || !!menu?.entryIds.includes(entry.id)}
                   onSelect={(clickEvent) => selection.click(entry.id, clickEvent)}
+                  onContextMenu={openMenu(entry.id)}
                   onEdit={() => setEditingHeadingId(entry.id)}
                   onRename={(text) => renameLineupHeading(lineup.id, entry.id, text)}
                   onDoneEditing={() => setEditingHeadingId(null)}
@@ -267,7 +334,7 @@ export function LineupDetail({
             const on = !bible && lineupScope?.lineupId === lineup.id && lineupScope.entryId === entry.id;
             const live = isPresenting && sameTarget(liveTarget, target);
             const isDragging = !!draggedEntryIds?.includes(entry.id);
-            const picked = selection.isPicked(entry.id) && pickedIds.length > 1;
+            const picked = (selection.isPicked(entry.id) && pickedIds.length > 1) || !!menu?.entryIds.includes(entry.id);
             const ItemIcon = lineupEntryIcon(entry);
             const itemTypeLabel = entry.item ? LINEUP_ITEM_TYPES.find((option) => option.type === entry.item?.type)?.label ?? "Standby" : "";
             const isEditableItem = entry.item?.type === "scripture";
@@ -282,6 +349,7 @@ export function LineupDetail({
                 onClick={(clickEvent) => {
                   if (selection.click(entry.id, clickEvent)) patch((previousState) => previewPatch(previousState, "lineups", target));
                 }}
+                onContextMenu={isRenaming ? undefined : openMenu(entry.id)}
                 onMouseDown={(mouseEvent) => { if (mouseEvent.shiftKey) mouseEvent.preventDefault(); }}
                 title={[lineupSong.title, lineupSong.artist, lineupSong.key && "Key " + lineupSong.key, lineupSong.bpm].filter(Boolean).join(" · ")}
                 className={cx(
@@ -325,8 +393,7 @@ export function LineupDetail({
                   <button
                     onClick={(clickEvent) => {
                       clickEvent.stopPropagation();
-                      setEntryNameDraft(entry.item?.type === "standby" ? entry.item.name ?? "" : "");
-                      setRenamingEntryId(entry.id);
+                      startEntryRename(entry);
                     }}
                     title="Rename standby"
                     aria-label="Rename standby"
@@ -401,7 +468,7 @@ export function LineupDetail({
             <InteractiveInput
               value={libraryQuery}
               onChange={(changeEvent) => { setLibraryQuery(changeEvent.target.value); librarySelection.clear(); }}
-              placeholder="Search songs and sermons"
+              placeholder="Search songs, lyrics, sermons"
               className="h-7.5 px-2 border border-border bg-panel2 text-[12px] outline-none"
             />
             {pickedLibraryIds.length > 1 && (
@@ -461,6 +528,9 @@ export function LineupDetail({
           </div>
         )}
       </div>
+      {menu && (
+        <ContextMenu position={menu.position} entries={menuEntries(menu.entryIds)} label="Lineup item actions" onClose={() => setMenu(null)} />
+      )}
     </div>
   );
 }

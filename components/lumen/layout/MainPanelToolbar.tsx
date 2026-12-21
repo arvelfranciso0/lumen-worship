@@ -44,7 +44,8 @@ function useWrapsToRows(containerRef: RefObject<HTMLDivElement | null>) {
 // Main toolbar: song details, highlight tools for selected words, slide grouping, the slide background, the Bible text design, and song actions.
 export function MainPanelToolbar({ lumen }: { lumen: UseLumen }) {
   const { state, patch, applyLiveHighlight, removeLiveHighlight, bible } = lumen;
-  const selection = state.liveSelection;
+  // Highlighting is for songs; Bible verses have none.
+  const selection = bible || lumen.live.bible ? null : state.liveSelection;
   const toolbarRef = useRef<HTMLDivElement>(null);
   const wraps = useWrapsToRows(toolbarRef);
 

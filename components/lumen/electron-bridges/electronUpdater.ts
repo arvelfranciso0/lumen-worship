@@ -10,7 +10,9 @@ export type UpdateStatus =
 export type ElectronUpdaterBridge = {
   getStatus: () => Promise<UpdateStatus>;
   onStatusChanged: (callback: (status: UpdateStatus) => void) => () => void;
+  // Closes Lumen, installs the update and reopens it; cancelInstall drops that when the user keeps Lumen open.
   installUpdate: () => Promise<void>;
+  cancelInstall: () => Promise<void>;
   setAutoUpdateEnabled: (enabled: boolean) => Promise<void>;
   setBetaUpdatesEnabled: (enabled: boolean) => Promise<void>;
   downloadUpdate: () => Promise<void>;

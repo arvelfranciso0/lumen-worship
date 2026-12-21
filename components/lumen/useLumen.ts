@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  bibleHighlightKey, fontClassOf, isCustomBackground, LOOKS, SONGS, type Sermon, type Song,
+  fontClassOf, isCustomBackground, LOOKS, SONGS, type Sermon, type Song,
   type Section, type SongStyle,
 } from "./data";
 import { SYSTEM_SONG_STYLE } from "./song/songStyle";
@@ -31,7 +31,7 @@ import {
   BLANK_SLIDE, HISTORY_TRACKED_KEYS, INITIAL_STATE, revealKeyOf, UNDO_STACK_CAP, type ConfirmDialogState, type LineupScope, type LumenState,
   type SidebarTab, type Slide, type ViewTarget,
 } from "./lumenState";
-import { goLivePatch, liveTargetOf, sameTarget } from "./song/liveView";
+import { endSermonPatch, goLivePatch, liveTargetOf, sameTarget, sermonOnScreen, servicePlaceOf } from "./song/liveView";
 import { normalizeSearchText, songSearchTextOf } from "./search/songSearch";
 import { useUndoRedoHistory } from "./hooks/useUndoRedoHistory";
 import { useStageLayoutHistory } from "./hooks/useStageLayoutHistory";
@@ -57,6 +57,7 @@ import { useOutputWindow } from "./hooks/useOutputWindow";
 import { usePresentationControl } from "./hooks/usePresentationControl";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 import { useAppUpdater } from "./hooks/useAppUpdater";
+import { useUpdateRestart } from "./hooks/useUpdateRestart";
 import { useGpuCompat } from "./hooks/useGpuCompat";
 import { useStageScreens } from "./hooks/useStageScreens";
 import { isOverlay, slideSettingsOf } from "./stage/stageLayout";
@@ -244,7 +245,7 @@ export function useLumen(props: LumenProps = {}) {
   );
 
   const {
-    createLineup, startNewLineup: startNewLineupNow, deleteLineup, reorderLineupSongs, moveLineupEntries, removeLineupEntries, saveLineupDraft, addSongToLineup, addSongsToLineup, addLineupItem,
+    createLineup, startNewLineup: startNewLineupNow, deleteLineup, reorderLineupSongs, moveLineupEntries, removeLineupEntries, saveLineupDraft, duplicateLineupEntries, addLineupHeading, addMadeToLineup, addSongToLineup, addSongsToLineup, addLineupItem,
     renameLineupHeading, updateLineupItem, removeSongFromLineup, renameLineup, addStandbySlide, removeStandbySlide, renameStandbySlide,
   } = useLineupActions(patch);
 
@@ -308,12 +309,11 @@ export function useLumen(props: LumenProps = {}) {
         text: verseText, compareText: compareTextAt(state.book, state.chapter, verseIndex),
         language: bibleLanguage, translationLabel: shortTransLabel(state.trans),
         compareLabel: compareTranslationBCode ? shortTransLabel(compareTranslationBCode) : undefined,
-        highlights: state.bibleHighlights[bibleHighlightKey(state.trans, state.book, state.chapter, vnum(verseIndex))] ?? [],
       }));
     }
     return slidesOfSong(song);
   }, [
-    state.mode, passage, vnum, vlabel, state.trans, state.book, state.chapter, state.bibleHighlights, state.bibleDesign,
+    state.mode, passage, vlabel, state.trans, state.book, state.chapter, state.bibleDesign,
     song, bibleLanguage, compareTextAt, compareTranslationBCode,
   ]);
 
@@ -424,9 +424,8 @@ export function useLumen(props: LumenProps = {}) {
       verseLabel: String(formatVerseLabel(verse)), text: verse.text, compareText: compareTextAt(position.book, position.chapter, position.verseIndex),
       language: bibleLanguage, translationLabel: shortTransLabel(state.trans),
       compareLabel: compareTranslationBCode ? shortTransLabel(compareTranslationBCode) : undefined,
-      highlights: state.bibleHighlights[bibleHighlightKey(state.trans, position.book, position.chapter, verse.number)] ?? [],
     });
-  }, [bibleBooks, state.trans, state.bibleHighlights, state.bibleDesign, bibleLanguage, compareTextAt, compareTranslationBCode]);
+  }, [bibleBooks, state.trans, state.bibleDesign, bibleLanguage, compareTextAt, compareTranslationBCode]);
 
   // Builds a preview Slide for a neighbouring song in the running set.
   const setSongSlideAt = useCallback((neighbour: SetSongPosition | null): Slide | undefined => {
@@ -593,9 +592,9 @@ export function useLumen(props: LumenProps = {}) {
     return isSermonSongId(song.id) ? "Start of sermon" : "Start of song";
   }, [prv, bible, lineups, song.id]);
 
-  const { applyLiveHighlight, removeLiveHighlight } = useLiveHighlighting(bible, state, idx, vnum, songBaseSections, patch, saveLiveLyrics);
+  const { applyLiveHighlight, removeLiveHighlight } = useLiveHighlighting(idx, songBaseSections, saveLiveLyrics);
 
-  // Everything the Songs search box looks at, including edited lyrics.
+  // Everything song searches look at (the Songs tab and the lineup libraries), including edited lyrics.
   const songSearchText = useMemo(() => new Map(allSongs.map((songEntry) => {
     const sections = state.songOverrides[songEntry.id] ?? songEntry.sections;
     return [songEntry.id, songSearchTextOf(songEntry, sections)];
@@ -670,6 +669,12 @@ export function useLumen(props: LumenProps = {}) {
     state, go: navigate, patch, startPresenting: presentSelection, stopPresenting, undo: activeHistory.undo, redo: activeHistory.redo, goLivePreview,
   });
 
+  // Ending a sermon during a lineup goes back to the lineup and keeps the show running; Stop still ends everything.
+  const canEndSermon = isPresenting && sermonOnScreen(state) && servicePlaceOf(state) !== null;
+  const endSermon = useCallback(() => {
+    patch((previousState) => endSermonPatch(previousState, sectionCountOf));
+  }, [patch, sectionCountOf]);
+
   // Pushes the current live slide to the output window, and to livestream sources in OBS, on every change.
   const hasSlideSource = state.stageScreens.some((screen) => isOverlay(screen) && slideSettingsOf(screen).content !== "none");
   useEffect(() => {
@@ -703,12 +708,15 @@ export function useLumen(props: LumenProps = {}) {
   // ---- Phone remote (Electron only) ----
 
   const { remoteStatus } = useRemoteControl({
-    state, patch, go, song, slides, idx, nxt, allSongs, findSong, bibleBooks, revealStep, revealTotal, presenting: isPresenting,
+    state, patch, go, song, slides, idx, nxt, allSongs, songSearchText, findSong, bibleBooks, revealStep, revealTotal, presenting: isPresenting,
   });
 
   // ---- Header Updates button (Electron only) ----
 
-  const { updateStatus, installUpdate, downloadUpdate } = useAppUpdater(state.autoUpdateEnabled, state.betaUpdatesEnabled, prefsLoaded);
+  const { updateStatus, installUpdate: restartForUpdate, downloadUpdate } = useAppUpdater(state.autoUpdateEnabled, state.betaUpdatesEnabled, prefsLoaded);
+  const { installUpdate } = useUpdateRestart({
+    updateStatus, restartForUpdate, isPresenting, touring: !!state.tourMode, askConfirm,
+  });
 
   // ---- Compatibility mode (disables GPU acceleration; Electron only); takes effect after restart ----
 
@@ -718,7 +726,7 @@ export function useLumen(props: LumenProps = {}) {
     state, patch, theme, accent, ref, passage, vnum, vlabel, look, allLooks, pickableLooks, go: navigate, idx, cur, nxt, prv, hidden,
     audienceLook, audienceLayers, logoShowing: !!logoLook,
     presentSelection,
-    list, chipBase, pill, toolBtn, lyricFamily, fit,
+    list, songSearchText, chipBase, pill, toolBtn, lyricFamily, fit,
     lyricStyle, lyricScale, songStyle, ownSongStyle, defaultSongStyle, defaultLook, defaultLyricFamily,
     // What the slides grid shows (a preview, or what's live); `live` is always what's on screen.
     song: viewSong, slides: viewSlides, bible: viewBible, lineupScope: viewScope, songBaseSections: viewSongBaseSections,
@@ -727,13 +735,14 @@ export function useLumen(props: LumenProps = {}) {
     live: { song, slides, bible, lineupScope },
     saveLyrics, saveEditedLyrics, saveEditedSlides, applyLiveHighlight, removeLiveHighlight, addSong, deleteSong, allSongs, toggleFavorite,
     createLineup, startNewLineup, deleteLineup, reorderLineupSongs, moveLineupEntries, removeLineupEntries, saveLineupDraft,
+    duplicateLineupEntries, addLineupHeading, addMadeToLineup,
     addSongToLineup, addSongsToLineup, addLineupItem, renameLineupHeading, updateLineupItem, removeSongFromLineup, renameLineup, findSong,
     addStandbySlide, removeStandbySlide, renameStandbySlide,
     lineupLibrary, collectForExport, exportLineups, openLineupImport, importLineups,
     adjustLayoutSize, toggleLayoutPanel, resetLayout, addBackground, addSlideDesign, deleteBackground, setBackgroundFraming, previewBackgroundFraming,
     bibleBooks, currentBook, currentTransMeta, shortTransLabel, outputStatus, outputAspectRatio, secondaryDisplayAvailable,
     importBibleTranslation, removeBibleTranslation, openBibleDownloadsPage, bibleImportError,
-    updateStatus, installUpdate, downloadUpdate, startPresenting, stopPresenting, isPresenting, prefsLoaded,
+    updateStatus, installUpdate, downloadUpdate, startPresenting, stopPresenting, isPresenting, canEndSermon, endSermon, prefsLoaded,
     gpuAccelerationDisabled, setGpuAccelerationDisabled, remoteStatus, stageState, stageWindows,
     undo: activeHistory.undo, redo: activeHistory.redo, canUndo: activeHistory.canUndo, canRedo: activeHistory.canRedo,
     setSongMetaOverride, duplicateSongAsReprise,

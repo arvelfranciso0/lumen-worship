@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Section, SongStyle } from "../data";
+import { nameForNew } from "../lineups/builderReturn";
 import { mergeLyricsIntoSlides } from "../song/sectionMatching";
 import { extractMetadataHeader, parseLyricsBlock, sectionsToText } from "../song/songImport";
 import type { UseLumen } from "../useLumen";
@@ -22,7 +23,7 @@ const UNDO_LIMIT = 100;
 
 // Owns the create/edit song form: details, the slides (with their designs), the song's design, undo, and saving.
 export function useSongEditorForm(lumen: UseLumen, { keepOpen = false } = {}) {
-  const { state, patch, song, songBaseSections, saveEditedSlides, setSongMetaOverride, addSong } = lumen;
+  const { state, patch, song, songBaseSections, saveEditedSlides, setSongMetaOverride, addSong, addMadeToLineup } = lumen;
   const isEdit = state.songEditorMode === "edit";
 
   const [title, setTitle] = useState("");
@@ -81,7 +82,7 @@ export function useSongEditorForm(lumen: UseLumen, { keepOpen = false } = {}) {
         tagsText: song.tags.join(", "), ccli: song.ccli || "",
       }, songBaseSections, song.style ?? null);
     } else if (openKey === "create") {
-      load(BLANK_FIELDS, EMPTY_SLIDES, state.newSongStyle);
+      load({ ...BLANK_FIELDS, title: nameForNew(state.builderReturn, "song") }, EMPTY_SLIDES, state.newSongStyle);
     }
   }
   // A template's design is for the one new song it started.
@@ -185,6 +186,7 @@ export function useSongEditorForm(lumen: UseLumen, { keepOpen = false } = {}) {
       title: title.trim(), artist: artist.trim(), key: key.trim(), bpm: bpm.trim(),
       cat: cat.trim() || "Contemporary", tags, ccli: ccli.trim(), sections: slides,
     }, { style });
+    addMadeToLineup("song", songId);
     // The editor stays open on the new song, now editing it.
     if (keepOpen) {
       patch({ songEditorMode: "edit" });

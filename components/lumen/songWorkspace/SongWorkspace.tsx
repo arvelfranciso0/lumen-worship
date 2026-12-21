@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cx } from "../cx";
 import { fontClassOf, isCustomBackground, type SongStyle } from "../data";
+import { backToBuilderPatch } from "../lineups/builderReturn";
 import type { SongEditorTab } from "../lumenState";
 import { SongEditorLyricsField } from "../modals/SongEditorLyricsField";
 import { SongEditorMetadataFields } from "../modals/SongEditorMetadataFields";
@@ -129,7 +130,13 @@ export function SongWorkspace({ lumen }: { lumen: UseLumen }) {
   useEffect(() => { saveRef.current = () => { save(); }; });
   useRegisterPresentTarget("Save this song and present it from the start (F5)", saveAndPresent);
   const unsaved = form.changed || editor.hasPendingEdits;
-  const close = () => leaveSongEditor(lumen, () => { editor.discard(); form.close(); });
+  // A song made for a lineup goes back to the lineup builder.
+  const builderReturn = state.builderReturn?.kind === "song" ? state.builderReturn : null;
+  const close = () => leaveSongEditor(lumen, () => {
+    editor.discard();
+    form.close();
+    if (builderReturn) patch(backToBuilderPatch(builderReturn));
+  });
   const discard = () => lumen.askConfirm({
     title: "Discard your changes to this song?",
     body: form.isEdit ? "The song goes back to how it was last saved." : "The new song goes back to empty.",
@@ -206,7 +213,7 @@ export function SongWorkspace({ lumen }: { lumen: UseLumen }) {
             >
               Save as template
             </EditorSecondaryButton>
-            <EditorSecondaryButton onClick={close} title="Back to the song library">Close</EditorSecondaryButton>
+            <EditorSecondaryButton onClick={close} title={builderReturn ? "Back to the lineup" : "Back to the song library"}>Close</EditorSecondaryButton>
             <EditorSaveButton onClick={save} saved={!unsaved && form.isEdit} empty={!unsaved && !form.isEdit} tourId="song-editor-save" />
           </>
         )}

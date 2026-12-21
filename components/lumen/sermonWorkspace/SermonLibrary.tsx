@@ -8,11 +8,13 @@ import { SERMON_TEMPLATE_LABELS, SERMON_TEMPLATES, sermonTemplateSlides, type Se
 import { MySermonTemplates } from "./MySermonTemplates";
 import { InteractiveInput } from "../ui/Interactive";
 import { ROW_GRID_CLASS, rowCardClass, TemplateSections } from "../workspace/TemplateSections";
+import { nameForNew } from "../lineups/builderReturn";
 import { menuPositionOf, type MenuPosition } from "./ContextMenu";
 import { SlidePicture } from "./SlidePicture";
 import { TemplatePreview } from "./TemplatePreview";
 import { LiveBadge } from "../ui/LiveBadge";
 import { MoreButton } from "../workspace/MoreButton";
+import { isSongLive } from "../song/liveView";
 import type { UseLumen } from "../useLumen";
 import type { SlideDisplay } from "./useSermonEditor";
 
@@ -21,11 +23,12 @@ export function useNewSermon(lumen: UseLumen) {
   const startFrom = (templateId: string | null) => {
     const date = todayIsoDate();
     const sections = sermonTemplateSlides(templateId, { title: "", preacher: "", date, series: "" }, lumen.sermonTextColor, lumen.sermonTemplateList);
-    const details = { title: nextSermonName(lumen.state.sermons), preacher: "", date, series: "" };
+    const details = { title: nameForNew(lumen.state.builderReturn, "sermon") || nextSermonName(lumen.state.sermons), preacher: "", date, series: "" };
     const slideFit = lumen.state.userSermonTemplates.find((template) => template.id === templateId)?.slideFit ?? "fit";
     const sermonId = lumen.saveSermon(null, {
       ...details, sections, slideFit, templateId: templateId ?? undefined, untouchedKey: slidesKey(sections),
     }, sections.map(() => null));
+    lumen.addMadeToLineup("sermon", sermonId);
     lumen.patch({ openSermonId: sermonId, sermonSlideIndex: 0, sermonRibbonTab: "home", sidebarDrawerOpen: false });
   };
   return { start: () => startFrom(null), startFrom };
@@ -163,7 +166,7 @@ export function SermonGrid({ lumen, display, onOpen, onMenu }: { lumen: UseLumen
           {visibleSermons.map((sermon) => {
             const subtitle = sermonSubtitle(sermon);
             const slideCount = sermon.sections.length;
-            const live = lumen.isPresenting && state.mode === "songs" && state.songId === sermon.id;
+            const live = isSongLive(state, sermon.id);
             const title = editedTitleOf(state.sermonEdits, sermon) || "Untitled sermon";
             return (
               <div key={sermon.id} className="group relative" onContextMenu={sermonMenuOnRightClick(sermon.id, onMenu)}>

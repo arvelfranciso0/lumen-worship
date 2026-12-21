@@ -5,8 +5,9 @@ import { getRepository } from "@/lib/repository";
 // Plain CJS module shared with the Electron main process.
 import { createEntry, createId } from "../../../electron/lineupEntries.js";
 import type { Lineup, LineupEntry, LineupItem } from "../data";
+import { addMadePatch, type BuilderReturn } from "../lineups/builderReturn";
 import {
-  insertEntries, itemEntry, moveEntries, removeEntries, renameHeading, songEntry, type DraftSnapshot, type EntryLooks, type LineupDraft,
+  copiesOf, headingEntry, insertBefore, insertCopies, insertEntries, itemEntry, moveEntries, removeEntries, renameHeading, songEntry, type DraftSnapshot, type EntryLooks, type LineupDraft,
 } from "../lineups/lineupEdits";
 import type { LumenState } from "../lumenState";
 import { nextServiceDate, uniqueServiceName } from "../lineups/lineupNames";
@@ -114,7 +115,32 @@ export function useLineupActions(patch: PatchFn<LumenState>) {
     changeLineup(lineupId, (lineup) => removeEntries(lineup, entryIds));
   }, [changeLineup]);
 
-  // Saves the lineup builder's draft, with the slide backgrounds of entries it copied from another lineup.
+  // Copies entries, with their slide backgrounds, to right after the last of them.
+  const duplicateLineupEntries = useCallback((lineup: Lineup, entryIds: string[], looks: EntryLooks) => {
+    const copies = copiesOf(lineup, entryIds, looks);
+    changeLineup(lineup.id, (current) => insertCopies(current, copies.entries, entryIds));
+    if (Object.keys(copies.looks).length === 0) return;
+    patch((previousState) => ({
+      lineupSongLooks: {
+        ...previousState.lineupSongLooks,
+        [lineup.id]: { ...previousState.lineupSongLooks[lineup.id], ...copies.looks },
+      },
+    }));
+  }, [changeLineup, patch]);
+
+  // Adds a section heading before an entry and returns its id.
+  const addLineupHeading = useCallback((lineupId: string, beforeEntryId: string) => {
+    const heading = headingEntry("New section");
+    changeLineup(lineupId, (lineup) => insertBefore(lineup, [heading], beforeEntryId));
+    return heading.id;
+  }, [changeLineup]);
+
+  // Puts a song or sermon just made into the lineup it was started from in the builder, if any.
+  const addMadeToLineup = useCallback((kind: BuilderReturn["kind"], songId: string) => {
+    const entry = songEntry(songId);
+    patch((previousState) => addMadePatch(previousState, kind, entry));
+  }, [patch]);
+
   // Writes the builder's draft of a lineup as it is when the change runs, so edits queued just before are kept, and drops the draft.
   const saveLineupDraft = useCallback((lineupId: string) => {
     patch((previousState) => {
@@ -255,6 +281,7 @@ export function useLineupActions(patch: PatchFn<LumenState>) {
 
   return {
     createLineup, startNewLineup, deleteLineup, reorderLineupSongs, moveLineupEntries, removeLineupEntries, saveLineupDraft,
+    duplicateLineupEntries, addLineupHeading, addMadeToLineup,
     addSongToLineup, addSongsToLineup, addLineupItem, renameLineupHeading, updateLineupItem, removeSongFromLineup, renameLineup,
     addStandbySlide, removeStandbySlide, renameStandbySlide,
   };

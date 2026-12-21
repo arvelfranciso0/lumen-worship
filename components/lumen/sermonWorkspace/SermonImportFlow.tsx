@@ -12,12 +12,15 @@ const BUTTON_CLASS = "h-8.5 px-3.5 text-[12.5px] cursor-pointer";
 
 // Picks a sermon file, asks what to do when this computer already has a different copy, then opens the sermon.
 export function useSermonImportFlow(lumen: UseLumen) {
-  const { readSermonFile, importSermon, patch, state } = lumen;
+  const { readSermonFile, importSermon, addMadeToLineup, patch, state } = lumen;
   const inputRef = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const open = (sermonId: string) => patch({ openSermonId: sermonId, sermonSlideIndex: 0, sermonRibbonTab: "home" });
+  const open = (sermonId: string) => {
+    addMadeToLineup("sermon", sermonId);
+    patch({ openSermonId: sermonId, sermonSlideIndex: 0, sermonRibbonTab: "home" });
+  };
 
   const finish = async (fileName: string, contents: LineupFileContents, mode: SermonImportMode) => {
     setBusy(true);

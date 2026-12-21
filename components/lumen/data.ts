@@ -34,8 +34,6 @@ export type LiveHighlightSelection = {
   startLineIndex: number; startOffset: number; endLineIndex: number; endOffset: number;
 };
 
-// Bible verse highlights, keyed by translation + reference.
-export type BibleHighlights = Record<string, HighlightRange[]>;
 
 export * from "./highlightUtils";
 export * from "./bookNames";

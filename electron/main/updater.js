@@ -1,7 +1,9 @@
 // Auto-updater status bridge for the operator window.
 
+const path = require("node:path");
 const { app, Notification } = require("electron");
 const { autoUpdater } = require("electron-updater");
+const { markInstalling } = require("./installingMessage.js");
 
 const HTML_ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", apos: "'", nbsp: " " };
 
@@ -45,9 +47,14 @@ function createUpdater({ getOperatorWindow }) {
   // Whether this install opted into beta releases; off unless the user turns it on.
   let betaUpdatesEnabled = false;
   let hasCheckedForUpdate = false;
+  // Whether the app should install and reopen once it has fully closed.
+  let restartRequested = false;
+  let installerName = null;
 
   // Stable updates download on their own; betas wait for the user to click Download.
   autoUpdater.autoDownload = false;
+  // Choosing Later still installs the update, silently, when the user closes the app.
+  autoUpdater.autoInstallOnAppQuit = true;
 
   // Points the updater at the beta or stable channel without ever allowing a downgrade.
   function applyUpdateChannel() {
@@ -86,8 +93,9 @@ function createUpdater({ getOperatorWindow }) {
   });
   autoUpdater.on("download-progress", (progress) => setUpdateStatus({ status: "downloading", percent: progress.percent }));
   autoUpdater.on("update-downloaded", (info) => {
+    if (info.downloadedFile) installerName = path.basename(info.downloadedFile);
     setUpdateStatus({ status: "downloaded", version: info.version, releaseNotes: normalizeReleaseNotes(info.releaseNotes), isBeta: isBetaVersion(info.version) });
-    new Notification({ title: "Update ready", body: app.getName() + " " + info.version + " will be installed when you restart." }).show();
+    new Notification({ title: "Update ready", body: app.getName() + " " + info.version + " will be installed when you close or restart Lumen." }).show();
   });
   autoUpdater.on("error", (error) => setUpdateStatus({ status: "error", error: error.message }));
 
@@ -123,13 +131,31 @@ function createUpdater({ getOperatorWindow }) {
     return updateStatus;
   }
 
-  function install() {
-    return autoUpdater.quitAndInstall();
+  // Asks the operator window to close; the installer only starts after it has, since it force-closes a running app.
+  function requestRestart() {
+    const operatorWindow = getOperatorWindow();
+    if (updateStatus.status !== "downloaded" || !operatorWindow || operatorWindow.isDestroyed()) return;
+    restartRequested = true;
+    operatorWindow.close();
+  }
+
+  // Forgets the restart when the user chooses to keep the app open.
+  function cancelRestart() {
+    restartRequested = false;
+  }
+
+  // Runs the installer with no wizard and reopens the app, if a restart was asked for; otherwise autoInstallOnAppQuit runs it.
+  function installAfterClose() {
+    if (updateStatus.status === "downloaded" && installerName) {
+      markInstalling(app.getPath("userData"), { version: updateStatus.version, installerName, reopens: restartRequested });
+    }
+    if (restartRequested) autoUpdater.quitAndInstall(true, true);
   }
 
   return {
     checkForUpdatesIfEnabled, setPersistedAutoUpdateEnabled, setAutoUpdateEnabled,
-    setPersistedBetaUpdatesEnabled, setBetaUpdatesEnabled, downloadUpdate, getStatus, install,
+    setPersistedBetaUpdatesEnabled, setBetaUpdatesEnabled, downloadUpdate, getStatus,
+    requestRestart, cancelRestart, installAfterClose,
   };
 }
 

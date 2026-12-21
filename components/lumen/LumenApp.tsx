@@ -2,7 +2,7 @@
 
 import { SlideImagesContext, slideImageUrls } from "./presentation/slideImages";
 import dynamic from "next/dynamic";
-import { useMemo, type CSSProperties } from "react";
+import { useEffect, useMemo, type CSSProperties } from "react";
 import { Header } from "./layout/Header";
 import { MainPanel } from "./layout/MainPanel";
 import { MobileTabBar } from "./layout/MobileTabBar";
@@ -16,6 +16,8 @@ import { useLumen, type LumenProps } from "./useLumen";
 import { useViewportBreakpoint } from "./hooks/useViewportBreakpoint";
 import { useInterfaceZoom } from "./hooks/useInterfaceZoom";
 import { useCloseGuard } from "./hooks/useCloseGuard";
+import { BuilderReturnBar } from "./lineups/BuilderReturnBar";
+import { tripIsOver } from "./lineups/builderReturn";
 
 // Lazily loads each modal/overlay so its code splits into its own chunk.
 const SettingsModal = dynamic(() => import("./modals/SettingsModal").then((mod) => mod.SettingsModal), { ssr: false });
@@ -64,6 +66,14 @@ export function LumenApp(props: LumenProps) {
   const builderLineup = lumen.state.lineups.find((lineup) => lineup.id === lumen.state.lineupBuilderId);
   const showLineupBuilder = !isMobile && !showSongWorkspace && !!builderLineup && sidebarTab === "lineups"
     && !mediaTabOpen && !screensTabOpen && !phonesTabOpen;
+  // Making a song or sermon for the lineup in the builder shows the way back above its editor.
+  const { builderReturn } = lumen.state;
+  const showReturnBar = builderReturn?.kind === "song" ? showSongWorkspace : showSermonWorkspace && !showSongWorkspace;
+  const { patch } = lumen;
+  const tripDropped = !showLineupBuilder && tripIsOver(lumen.state);
+  useEffect(() => {
+    if (tripDropped) patch({ builderReturn: null });
+  }, [tripDropped, patch]);
   const showWorkspace = showSermonWorkspace || showSongWorkspace || showMediaPanel || showLineupBuilder;
 
   // Sidebar display mode by breakpoint: inline sibling, overlay drawer, or full body.
@@ -110,6 +120,7 @@ export function LumenApp(props: LumenProps) {
 
       {showMain && (
         <main className="flex-1 flex flex-col min-w-0 min-h-0 bg-panel">
+          {showReturnBar && builderReturn && <BuilderReturnBar lumen={lumen} trip={builderReturn} />}
           {showSongWorkspace ? <SongWorkspace lumen={lumen} />
             : showSermonWorkspace ? <SermonWorkspace lumen={lumen} />
               : showMediaPanel ? <BackgroundsPanel lumen={lumen} wide />

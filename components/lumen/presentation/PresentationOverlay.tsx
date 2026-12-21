@@ -36,6 +36,7 @@ export function PresentationOverlay({ lumen }: { lumen: UseLumen }) {
         <LookBackground
           look={effectiveLook}
           black={state.black}
+          still={state.performanceMode}
           playback={lumen.logoShowing ? undefined : cur.videoPlayback}
           audible
           restartKey={lumen.logoShowing ? effectiveLook.id : lumen.live.song.id + "|" + idx}

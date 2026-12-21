@@ -9,7 +9,7 @@ type DragProps = Pick<HTMLAttributes<HTMLDivElement>, "onDragStart" | "onDragOve
 
 // A section heading in a lineup's running order: drag to move, rename in place, ✕ to remove.
 export function LineupHeadingRow({
-  text, editing, selected, asOption, onSelect, onEdit, onRename, onDoneEditing, onRemove, dragProps, className,
+  text, editing, selected, asOption, onSelect, onContextMenu, onEdit, onRename, onDoneEditing, onRemove, dragProps, className,
 }: {
   text: string;
   // Marks the row as an option of the list it sits in, for lists that pick rows.
@@ -17,6 +17,7 @@ export function LineupHeadingRow({
   editing: boolean;
   selected?: boolean;
   onSelect?: (clickEvent: MouseEvent) => void;
+  onContextMenu?: (mouseEvent: MouseEvent) => void;
   onEdit: () => void;
   onRename: (text: string) => void;
   onDoneEditing: () => void;
@@ -36,6 +37,7 @@ export function LineupHeadingRow({
       aria-selected={asOption ? !!selected : undefined}
       onClick={onSelect}
       onDoubleClick={onEdit}
+      onContextMenu={editing ? undefined : onContextMenu}
       className={cx(
         "group flex items-center gap-2 p-[10px_8px_5px] border-b-2 select-none cursor-pointer",
         selected ? "border-accent bg-accent-soft" : "border-border2",

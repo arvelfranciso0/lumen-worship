@@ -48,8 +48,9 @@ function registerIpcHandlers({
   });
 
   ipcMain.handle("update:status", () => updater.getStatus());
-  // Installs the downloaded update and restarts the app.
-  ipcMain.handle("update:install", () => updater.install());
+  // Closes the app, installs the downloaded update and reopens it.
+  ipcMain.handle("update:install", () => updater.requestRestart());
+  ipcMain.handle("update:cancelInstall", () => updater.cancelRestart());
   ipcMain.handle("update:setAutoUpdateEnabled", (_event, enabled) => updater.setAutoUpdateEnabled(enabled));
   ipcMain.handle("update:setBetaUpdatesEnabled", (_event, enabled) => updater.setBetaUpdatesEnabled(enabled === true));
   // Starts downloading an available update the user chose to get (used for betas).

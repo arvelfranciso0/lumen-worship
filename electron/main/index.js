@@ -11,6 +11,7 @@ const { createRemoteServer } = require("./remoteServer.js");
 const { createStageWindowManager } = require("./stageWindow.js");
 const { createScreenStream } = require("./screenStream.js");
 const { guardNavigation } = require("./navigationGuard.js");
+const { findRunningInstall, showInstallingMessage } = require("./installingMessage.js");
 
 let db;
 let operatorWindow;
@@ -84,6 +85,13 @@ function warnAboutDamagedData(damagedCopyPath) {
 }
 
 app.whenReady().then(() => {
+  // Opened while its update is still installing: says so and gets out of the installer's way.
+  const runningInstall = app.isPackaged ? findRunningInstall(app.getPath("userData"), app.getVersion()) : null;
+  if (runningInstall) {
+    showInstallingMessage(runningInstall, { appName: app.getName(), exePath: process.execPath });
+    app.exit(0);
+    return;
+  }
   let damagedCopyPath = null;
   try {
     ({ db, damagedCopyPath } = openDatabase(path.join(app.getPath("userData"), "lumen.db")));
@@ -128,4 +136,5 @@ app.on("will-quit", () => {
   closeStaticServer();
   remoteServer.shutdown();
   screenStream.shutdown();
+  updater.installAfterClose();
 });

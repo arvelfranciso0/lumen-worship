@@ -75,7 +75,7 @@ export function HeaderUpdatePanel({
                   {updateStatus.status === "checking"
                     ? "Checking GitHub for a newer version…"
                     : updateStatus.status === "downloading"
-                      ? "Downloading the update in the background. You can keep working — it installs when you're ready."
+                      ? "Downloading the update in the background. You can keep working. Lumen asks before it restarts."
                       : updateStatus.status === "error"
                         ? "Couldn't check for updates. Lumen will try again on next launch."
                         : "You're on the latest version — v" +
@@ -87,6 +87,11 @@ export function HeaderUpdatePanel({
             {betaAwaitingDownload && (
               <div className="mt-3 text-[12px] text-faint leading-normal">
                 This is a beta release. It may have rough edges, so it only downloads when you choose to.
+              </div>
+            )}
+            {updateReady && (
+              <div className="mt-3 text-[12px] text-faint leading-normal">
+                Restart now, or keep working: it installs by itself when you close Lumen. Either way it takes about half a minute.
               </div>
             )}
             <div className="flex items-center gap-2.5 mt-4">
@@ -106,7 +111,7 @@ export function HeaderUpdatePanel({
                   }}
                   className="h-9.5 px-4 border-none bg-accent text-white text-[13px] font-semibold cursor-pointer shadow-app-sm hover:brightness-110"
                 >
-                  Install &amp; restart
+                  Restart now
                 </button>
               )}
               <button

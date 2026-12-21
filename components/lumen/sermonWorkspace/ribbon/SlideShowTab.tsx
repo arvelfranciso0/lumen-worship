@@ -4,6 +4,7 @@ import { getElectronDisplay } from "../../electron-bridges/electronDisplay";
 import { startsAutomatically, type VideoPlayback } from "../../data";
 import type { SermonEditor } from "../useSermonEditor";
 import type { UseLumen } from "../../useLumen";
+import { END_SERMON_TITLE } from "../../presentation/PresentButton";
 import { RibbonButton, RibbonGroup, RibbonStack } from "../../workspace/RibbonParts";
 import { AddToLineupMenu } from "./AddToLineupMenu";
 import { LoopIcon, PresentHereIcon, PresentIcon, ScreenIcon, ScreenOffIcon, SoundIcon, StageIcon } from "../../workspace/ribbonIcons";
@@ -12,9 +13,7 @@ import { LoopIcon, PresentHereIcon, PresentIcon, ScreenIcon, ScreenOffIcon, Soun
 export function showSermonLive(lumen: UseLumen, editor: SermonEditor, slideIndex: number) {
   editor.flush();
   editor.commit?.();
-  lumen.patch({
-    mode: "songs", songId: editor.documentId, liveEntryId: null, liveLineupId: null, idx: slideIndex, reveal: { key: "", step: 0 },
-  });
+  lumen.goLive({ kind: "song", songId: editor.documentId }, slideIndex);
 }
 
 // Starts the show at a slide, like F5 and Shift+F5 in PowerPoint.
@@ -25,8 +24,8 @@ export function presentSermon(lumen: UseLumen, editor: SermonEditor, slideIndex:
 
 // Slide Show: present from the start or from this slide, send a slide live, set up screens, and blank the screen.
 export function SlideShowTab({ lumen, editor }: { lumen: UseLumen; editor: SermonEditor }) {
-  const { state, patch, isPresenting, stopPresenting, liveTarget } = lumen;
-  // End Show belongs to this sermon's show; a song or the Bible on screen is stopped from the live column.
+  const { state, patch, isPresenting, stopPresenting, canEndSermon, endSermon, liveTarget } = lumen;
+  // Ending belongs to this sermon's show; a song or the Bible on screen is stopped from the live column.
   const showingThisSermon = isPresenting && liveTarget.kind === "song" && liveTarget.songId === editor.documentId;
   const desktop = !!getElectronDisplay();
   const present = (slideIndex: number) => presentSermon(lumen, editor, slideIndex);
@@ -37,7 +36,9 @@ export function SlideShowTab({ lumen, editor }: { lumen: UseLumen; editor: Sermo
       <RibbonGroup label="Start Slide Show">
         <RibbonButton large icon={<PresentIcon />} label="From Beginning" onClick={() => present(0)} title="Present this sermon from its first slide (F5)" />
         <RibbonButton large icon={<PresentHereIcon />} label="From Current Slide" onClick={() => present(editor.slideIndex)} title="Present this sermon from the selected slide (Shift+F5)" />
-        {showingThisSermon && <RibbonButton large icon={<ScreenOffIcon />} label="End Show" onClick={stopPresenting} title="Stop presenting this sermon (Esc)" />}
+        {showingThisSermon && (canEndSermon
+          ? <RibbonButton large icon={<ScreenOffIcon />} label="End Sermon" onClick={endSermon} title={END_SERMON_TITLE} />
+          : <RibbonButton large icon={<ScreenOffIcon />} label="End Show" onClick={stopPresenting} title="Stop presenting this sermon (Esc)" />)}
       </RibbonGroup>
 
       <RibbonGroup label="Service">

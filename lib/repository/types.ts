@@ -6,7 +6,7 @@ import type { BibleDesign } from "@/components/lumen/bible/bibleDesign";
 import type { UserSongTemplate } from "@/components/lumen/song/userTemplates";
 import type { UserSermonTemplate } from "@/components/lumen/sermons/userSermonTemplates";
 import type { RemotePermission } from "@/components/lumen/electron-bridges/electronRemote";
-import type { BibleHighlights, BibleTranslation, CustomBackground, DownloadedBibleTranslation, Lineup, LineupEntry, LayoutSizes, LayoutVisibility, LyricFontId, LyricStyle, Section, Sermon, Song, TourSeenFlags } from "@/components/lumen/data";
+import type { BibleTranslation, CustomBackground, DownloadedBibleTranslation, Lineup, LineupEntry, LayoutSizes, LayoutVisibility, LyricFontId, LyricStyle, Section, Sermon, Song, TourSeenFlags } from "@/components/lumen/data";
 
 export type PersistedPrefs = Partial<{
   favs: Record<string, boolean>;
@@ -30,7 +30,6 @@ export type PersistedPrefs = Partial<{
   layoutSizes: LayoutSizes;
   layoutVisibility: LayoutVisibility;
   lyricStyle: LyricStyle;
-  bibleHighlights: BibleHighlights;
   // outputEnabled is not persisted; it's session-only runtime state in useLumen's LumenState.
   // Superseded by outputDisplayIds; read once on load to migrate, never written.
   outputDisplayId: number | "auto" | "window" | "none";
